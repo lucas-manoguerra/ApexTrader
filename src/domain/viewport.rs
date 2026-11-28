@@ -904,6 +904,25 @@ mod tests {
     use super::*;
 
     #[test]
+    fn zoom_step_defaults_to_eight_percent_and_accepts_user_configuration() {
+        let mut viewport = Viewport::new();
+
+        assert_eq!(viewport.zoom_step(), 0.08);
+        assert!(viewport.set_zoom_step(0.12));
+        assert_eq!(viewport.zoom_step(), 0.12);
+    }
+
+    #[test]
+    fn zoom_step_rejects_values_outside_supported_range_without_mutating() {
+        let mut viewport = Viewport::new();
+
+        for value in [0.0, 0.009, 0.501, f64::NAN, f64::INFINITY] {
+            assert!(!viewport.set_zoom_step(value));
+            assert_eq!(viewport.zoom_step(), 0.08);
+        }
+    }
+
+    #[test]
     fn automatic_price_scale_tracks_the_visible_price_range() {
         let mut viewport = Viewport::new();
 
