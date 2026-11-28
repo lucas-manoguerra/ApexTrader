@@ -335,11 +335,11 @@ impl SeriesCollection {
                 candlestick_timestamp_ms: candlestick_replacement
                     .points()
                     .get(histogram_len)
-                    .map(CandlestickPoint::timestamp_ms),
+                    .map(|point| point.timestamp_ms()),
                 histogram_timestamp_ms: histogram_replacement
                     .points()
                     .get(candlestick_len)
-                    .map(crate::histogram::HistogramPoint::timestamp_ms),
+                    .map(|point| point.timestamp_ms()),
             });
         }
 
