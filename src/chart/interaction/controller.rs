@@ -476,7 +476,7 @@ impl InteractionController {
             }
 
             let base = 1.0 + viewport.zoom_step();
-            let factor = base.powf(ev.delta_y / 100.0);
+            let factor = base.powf(ev.delta_y / 40.0);
             if !base.is_finite() || base <= 0.0 || !factor.is_finite() || factor <= 0.0 {
                 return InteractionResult::default();
             }
