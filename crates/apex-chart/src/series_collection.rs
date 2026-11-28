@@ -292,11 +292,15 @@ impl SeriesCollection {
 
         let mut candlestick_replacement = match &self.series[candlestick_index] {
             ChartSeries::Candlestick(series) => series.clone(),
-            ChartSeries::Histogram(_) => unreachable!(),
+            ChartSeries::Histogram(_) => {
+                return Err(SeriesCollectionError::UnknownSeriesId(candlestick_id));
+            }
         };
         let mut histogram_replacement = match &self.series[histogram_index] {
             ChartSeries::Histogram(series) => series.clone(),
-            ChartSeries::Candlestick(_) => unreachable!(),
+            ChartSeries::Candlestick(_) => {
+                return Err(SeriesCollectionError::UnknownSeriesId(histogram_id));
+            }
         };
 
         candlestick_replacement.replace_all(candlestick_points)?;
