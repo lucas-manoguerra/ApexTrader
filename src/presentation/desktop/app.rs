@@ -1,7 +1,7 @@
 use crate::application::commands::load_candles::{LoadCandles, LoadCandlesResult};
-use crate::application::workers::{LatestRequestWorker, RealtimeConnectionState, RealtimeWorker};
 #[cfg(test)]
 use crate::application::commands::load_historical_data::LoadHistoricalData;
+use crate::application::workers::{LatestRequestWorker, RealtimeConnectionState, RealtimeWorker};
 use crate::chart::layout::ChartLayout;
 use crate::domain::chart::chart_data::ChartDataPoint;
 use crate::domain::chart_state::ChartState;
