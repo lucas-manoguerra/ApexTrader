@@ -1,4 +1,5 @@
 use crate::application::commands::load_candles::{LoadCandles, LoadCandlesResult};
+use crate::application::session_cancellation::SessionCancellationFactory;
 #[cfg(test)]
 use crate::application::commands::load_historical_data::LoadHistoricalData;
 use crate::application::workers::{LatestRequestWorker, RealtimeConnectionState, RealtimeWorker};
@@ -75,6 +76,7 @@ pub(crate) struct ApexTraderApp {
     pending_gap: Option<HistoricalGap>,
     generation_id: u64,
     realtime_provider_factory: RealtimeProviderFactory,
+    cancellation_factory: SessionCancellationFactory,
     realtime_provider: Option<RealtimeWorker>,
     realtime_connection_state: Option<RealtimeConnectionState>,
     realtime_error: Option<String>,
@@ -542,6 +544,7 @@ impl ApexTraderApp {
                                     response.symbol,
                                     response.generation_id,
                                     &self.realtime_provider_factory,
+                                    &self.cancellation_factory,
                                 );
                                 self.fit_content_pending = true;
                             }
@@ -694,6 +697,7 @@ impl ApexTraderApp {
         cc: &eframe::CreationContext<'_>,
         market_data_provider: Box<dyn MarketDataProvider>,
         realtime_provider_factory: RealtimeProviderFactory,
+        cancellation_factory: SessionCancellationFactory,
     ) -> Self {
         super::fonts::configure(&cc.egui_ctx);
 
@@ -707,7 +711,9 @@ impl ApexTraderApp {
         let market_data_provider: Arc<dyn MarketDataProvider> = Arc::from(market_data_provider);
         let worker_provider = Arc::clone(&market_data_provider);
         let historical_worker =
-            LatestRequestWorker::spawn(move |request: HistoricalRequest, cancellation| {
+            LatestRequestWorker::spawn_with_cancellation_factory(
+                Arc::clone(&cancellation_factory),
+                move |request: HistoricalRequest, cancellation| {
                 let result = LoadCandles::execute_cancellable(
                     worker_provider.as_ref(),
                     request.symbol.clone(),
@@ -755,6 +761,7 @@ impl ApexTraderApp {
             pending_gap: None,
             generation_id,
             realtime_provider_factory,
+            cancellation_factory,
             realtime_provider,
             realtime_connection_state: None,
             realtime_error: None,
@@ -796,6 +803,7 @@ fn create_realtime_worker(
     symbol: Symbol,
     session_id: u64,
     factory: &RealtimeProviderFactory,
+    cancellation_factory: &SessionCancellationFactory,
 ) -> Option<RealtimeWorker> {
     let last_point = chart.data_points().last()?;
     let close_time_ms = last_point
@@ -813,11 +821,12 @@ fn create_realtime_worker(
         close_time_ms,
     };
     let factory = Arc::clone(factory);
-    Some(RealtimeWorker::spawn_with_session_factory(
+    Some(RealtimeWorker::spawn_with_session_cancellation_factory(
         session_id,
         move || factory(last_candle.clone()),
         REALTIME_POLL_INTERVAL,
         64,
+        Arc::clone(cancellation_factory),
     ))
 }
 #[cfg(test)]
