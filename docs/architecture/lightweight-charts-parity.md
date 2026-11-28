@@ -78,8 +78,8 @@ Auditoría estática de `main`, 2026-11-28. Describe lo observado en los módulo
 | Área | Evidencia actual | Evaluación inicial |
 |---|---|---|
 | Geometría y coordenadas | `src/chart/coordinate.rs`, `layout/mod.rs`, `domain/transforms` | Parcial. Hay conversiones y pruebas round-trip; el contrato temporal y espacial aún está ligado al viewport/índice actual. |
-| Time scale | `visible_range.rs` reexporta `domain::transforms::VisibleRange`; coordenadas X usan índice de vela | Parcial/insuficiente. No se ha identificado el contrato completo de logical range fraccional, spacing, offset y conversiones tiempo ↔ índice ↔ píxel. |
-| Series | Modelo de velas/puntos consumido por `ChartState` y `ChartScene` | Parcial. Candles son el caso principal; no se ha identificado un modelo extensible equivalente para múltiples tipos/identidades de serie. |
+| Time scale | `apex-chart::TimeScale` con timestamps ordenados, deduplicados, logical index y rangos temporales; `ChartState` aún mantiene su integración legacy | Parcial. La escala compartida reúne timestamps de múltiples series y permite conversiones tiempo ↔ índice lógico; faltan integración en `ChartState`, visible range/spacing/offset completos y conversión integral a píxel. |
+| Series | `apex-chart` contiene `SeriesId`, `CandlestickPoint`, `CandlestickSeries` y `SeriesCollection`; `ChartState` todavía usa `Vec<ChartDataPoint>` | Parcial. Existe modelo tipado de candlesticks y registro multi-serie con time scale compartida. Falta integrar la app, definir identidad de instrumento y preservar volumen sin duplicar ownership; otros tipos de series siguen fuera de alcance. |
 | Price scales | Capacidades en `Viewport` y formato de etiquetas | Parcial. Hay inversión, porcentaje y precisión; falta un subsistema independiente con múltiples escalas, overlays y autoscaling por serie. |
 | Layout y panes | `ChartLayout` contiene plot, ejes, volumen y `additional_panes` | Parcial. Los invariantes geométricos fueron reforzados en PR #98; el cálculo actual deja `additional_panes` vacío. |
 | Interacción | `crosshair.rs`, `hit_testing`, `interaction` | Parcial. Crosshair, hit testing, zoom y pan existen; falta completar contratos sobre logical range, eventos y sincronización. |
@@ -94,7 +94,7 @@ Los estados describen la base observada, no la prioridad final ni una promesa de
 
 | Dominio de referencia | Estado ApexTrader | Trabajo rastreable |
 |---|---|---|
-| Frontera de librería interna | Pendiente de extracción | [#106](https://github.com/lucas-manoguerra/ApexTrader/issues/106) |
+| Frontera de librería interna | Crate `apex-chart` creado; geometría, modelo temporal, candlesticks y colección multi-serie extraídos incrementalmente | En progreso: [#106](https://github.com/lucas-manoguerra/ApexTrader/issues/106) |
 | Layout y regiones | Parcial | [#28](https://github.com/lucas-manoguerra/ApexTrader/issues/28) |
 | Time scale y logical range | Parcial/insuficiente | [#100](https://github.com/lucas-manoguerra/ApexTrader/issues/100) |
 | Modelo de series y datos temporales | Parcial | [#101](https://github.com/lucas-manoguerra/ApexTrader/issues/101) |
@@ -122,7 +122,18 @@ Los estados describen la base observada, no la prioridad final ni una promesa de
 #81 Binance Spot ────────────────> permanece bloqueada por #34 y ADR-0007
 ```
 
-La extracción #106 es el primer hito técnico: se crea la frontera de crate y se migra la base existente en pasos controlados antes de evolucionar capacidades dentro de ella. El orden es una guía de dependencias técnicas, no obliga a esperar si una PR aislada puede aportar pruebas o reducir riesgo sin anticipar contratos inestables. El trabajo de #34 es una dependencia de infraestructura de mercado, no una etapa de rendering.
+La extracción #106 ya tiene una primera frontera funcional: el workspace contiene `apex-chart`, con geometría/layout, `TimePoint`/`TimeScale`, modelo tipado de candlesticks y colección multi-serie con escala temporal compartida (PRs #107, #108, #109 y #111). La aplicación todavía conserva `ChartState` y `ChartDataPoint` legacy; no se considera completada la integración de la librería ni la migración del estado. El orden es una guía de dependencias técnicas, no obliga a esperar si una PR aislada puede aportar pruebas o reducir riesgo sin anticipar contratos inestables. El trabajo de #34 es una dependencia de infraestructura de mercado, no una etapa de rendering.
+
+## Progreso de extracción
+
+| PR | Resultado integrado en `main` | Límite que permanece |
+|---|---|---|
+| [#107](https://github.com/lucas-manoguerra/ApexTrader/pull/107) | Crate `apex-chart`, workspace Cargo y geometría pura de layout | La aplicación conserva reexports compatibles y ownership legacy. |
+| [#108](https://github.com/lucas-manoguerra/ApexTrader/pull/108) | `TimePoint` y `TimeScale` dentro del crate, con pruebas | La integración de `ChartState` sigue en la aplicación. |
+| [#109](https://github.com/lucas-manoguerra/ApexTrader/pull/109) | `SeriesId`, `CandlestickPoint` y `CandlestickSeries` con validación OHLC y operaciones deterministas | No implementa otros tipos de series ni identidad completa de instrumento/venue/sesión. |
+| [#111](https://github.com/lucas-manoguerra/ApexTrader/pull/111) | `SeriesCollection` con identidad única y unión temporal compartida entre series | No migra `ChartState` ni resuelve todavía el modelo de volumen. |
+
+Todas estas PRs se integraron con CI multiplataforma aprobado. La siguiente integración debe definir cómo adaptar OHLCV de la aplicación al modelo chart-specific sin pérdida de volumen ni doble ownership; no debe introducir una segunda fuente de verdad temporal.
 
 ## Contratos por etapa
 
