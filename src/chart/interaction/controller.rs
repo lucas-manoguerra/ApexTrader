@@ -467,6 +467,57 @@ impl InteractionController {
             return InteractionResult::default();
         }
 
+        if let Some(axis) = ev.axis {
+            if !self.options.scale.vertical_mouse_wheel || ev.delta_y == 0.0 {
+                return InteractionResult::default();
+            }
+            let base = 1.0 + viewport.zoom_step();
+            let factor = base.powf(ev.delta_y / 40.0);
+            if !base.is_finite() || base <= 0.0 || !factor.is_finite() || factor <= 0.0 {
+                return InteractionResult::default();
+            }
+
+            let mut next = *viewport;
+            match axis {
+                ScaleAxis::Time => {
+                    next.zoom_to_at(
+                        next.zoom_x() * factor,
+                        next.zoom_y(),
+                        ev.x / self.screen_width,
+                        0.5,
+                        self.screen_width,
+                        self.screen_height,
+                    );
+                    next.clamp_zoom_to_candles(candle_count, self.screen_width);
+                    next.clamp_pan_to_candles(candle_count, self.screen_width);
+                }
+                ScaleAxis::Price => {
+                    if next.price_scale_locked() {
+                        next.set_price_scale_locked(false);
+                    }
+                    next.set_price_scale_auto(false);
+                    next.zoom_to_at(
+                        next.zoom_x(),
+                        next.zoom_y() * factor,
+                        0.5,
+                        ev.y / self.screen_height,
+                        self.screen_width,
+                        self.screen_height,
+                    );
+                }
+            }
+
+            let changed = next != *viewport;
+            if changed {
+                *viewport = next;
+            }
+            return InteractionResult {
+                viewport_changed: changed,
+                crosshair_changed: true,
+                crosshair_pos: Some((ev.x, ev.y)),
+            };
+        }
+
         let horizontal_delta = if self.options.scroll.horizontal_mouse_wheel {
             ev.delta_x
         } else {
@@ -488,11 +539,23 @@ impl InteractionController {
             if base.is_finite() && base > 0.0 {
                 let factor = base.powf(vertical_delta / 100.0);
                 if factor.is_finite() && factor > 0.0 {
+                    let adjust_price_scale = !next.price_scale_locked();
+                    if adjust_price_scale {
+                        next.set_price_scale_auto(false);
+                    }
                     next.zoom_to_at(
                         next.zoom_x() * factor,
-                        next.zoom_y(),
+                        if adjust_price_scale {
+                            next.zoom_y() * factor
+                        } else {
+                            next.zoom_y()
+                        },
                         ev.x / self.screen_width,
-                        ev.y / self.screen_height,
+                        if adjust_price_scale {
+                            ev.y / self.screen_height
+                        } else {
+                            0.5
+                        },
                         self.screen_width,
                         self.screen_height,
                     );
@@ -660,13 +723,152 @@ mod tests {
     }
 
     #[test]
+    fn price_axis_wheel_zooms_only_price_scale_around_price_cursor() {
+        let mut viewport = make_viewport();
+        viewport.update_auto_price_scale(90.0, 110.0);
+        let mut controller = InteractionController::new(1920.0, 1080.0);
+        let zoom_x_before = viewport.zoom_x();
+        let zoom_y_before = viewport.zoom_y();
+        let anchor_y = 324.0;
+        let (range, center) = viewport.price_scale_reference();
+        let price_under_cursor = transforms::screen_y_to_price(
+            anchor_y,
+            1080.0,
+            range,
+            viewport.zoom_y(),
+            viewport.offset_y(),
+            center,
+        );
+
+        let result = controller.on_event(
+            &mut viewport,
+            100,
+            &InteractionEvent::Scroll(ScrollEvent {
+                axis: Some(ScaleAxis::Price),
+                delta_x: 0.0,
+                delta_y: 100.0,
+                x: 0.0,
+                y: anchor_y,
+                modifiers: Modifiers::default(),
+            }),
+        );
+
+        let (next_range, next_center) = viewport.price_scale_reference();
+        let next_price_under_cursor = transforms::screen_y_to_price(
+            anchor_y,
+            1080.0,
+            next_range,
+            viewport.zoom_y(),
+            viewport.offset_y(),
+            next_center,
+        );
+        assert!(result.viewport_changed);
+        let expected_factor = (1.0 + viewport.zoom_step()).powf(100.0 / 40.0);
+        assert_eq!(viewport.zoom_x(), zoom_x_before);
+        assert!((viewport.zoom_y() / zoom_y_before - expected_factor).abs() < 1e-12);
+        assert!(!viewport.price_scale_auto());
+        assert!((price_under_cursor - next_price_under_cursor).abs() < 1e-8);
+    }
+
+    #[test]
+    fn time_axis_wheel_zooms_only_time_scale_around_cursor() {
+        let mut viewport = make_viewport();
+        let mut controller = InteractionController::new(1920.0, 1080.0);
+        let zoom_x_before = viewport.zoom_x();
+        let zoom_y_before = viewport.zoom_y();
+        let anchor_x = 720.0;
+        let offset_x_before = viewport.offset_x();
+
+        let result = controller.on_event(
+            &mut viewport,
+            100,
+            &InteractionEvent::Scroll(ScrollEvent {
+                axis: Some(ScaleAxis::Time),
+                delta_x: 0.0,
+                delta_y: 100.0,
+                x: anchor_x,
+                y: 0.0,
+                modifiers: Modifiers::default(),
+            }),
+        );
+
+        let expected_factor = (1.0 + viewport.zoom_step()).powf(100.0 / 40.0);
+        assert!(result.viewport_changed);
+        assert!((viewport.zoom_x() / zoom_x_before - expected_factor).abs() < 1e-12);
+        assert_eq!(viewport.zoom_y(), zoom_y_before);
+        assert_ne!(viewport.offset_x(), offset_x_before);
+    }
+
+    #[test]
+    fn price_axis_wheel_unlocks_and_zooms_price_scale() {
+        let mut viewport = make_viewport();
+        viewport.set_price_scale_locked(true);
+        let zoom_x_before = viewport.zoom_x();
+        let zoom_y_before = viewport.zoom_y();
+        let mut controller = InteractionController::new(1920.0, 1080.0);
+
+        let result = controller.on_event(
+            &mut viewport,
+            100,
+            &InteractionEvent::Scroll(ScrollEvent {
+                axis: Some(ScaleAxis::Price),
+                delta_x: 0.0,
+                delta_y: 100.0,
+                x: 0.0,
+                y: 324.0,
+                modifiers: Modifiers::default(),
+            }),
+        );
+
+        assert!(result.viewport_changed);
+        assert_eq!(viewport.zoom_x(), zoom_x_before);
+        assert!(viewport.zoom_y() > zoom_y_before);
+        assert!(!viewport.price_scale_locked());
+        assert!(!viewport.price_scale_auto());
+    }
+
+    #[test]
+    fn price_axis_wheel_respects_vertical_mouse_wheel_option() {
+        let mut viewport = make_viewport();
+        let initial = viewport;
+        let mut options = InteractionOptions::default();
+        options.scale.vertical_mouse_wheel = false;
+        let mut controller = InteractionController::with_options(1920.0, 1080.0, options);
+
+        controller.on_event(
+            &mut viewport,
+            100,
+            &InteractionEvent::Scroll(ScrollEvent {
+                axis: Some(ScaleAxis::Price),
+                delta_x: 0.0,
+                delta_y: 100.0,
+                x: 0.0,
+                y: 324.0,
+                modifiers: Modifiers::default(),
+            }),
+        );
+
+        assert_eq!(viewport, initial);
+    }
+
+    #[test]
     fn vertical_scroll_zooms_time_axis_around_the_pointer() {
         let mut viewport = make_viewport();
         let mut controller = InteractionController::new(1920.0, 1080.0);
         let zoom_x_before = viewport.zoom_x();
         let zoom_y_before = viewport.zoom_y();
         let anchor_x = 700.0;
+        let anchor_y = 324.0;
         let logical_under_cursor = viewport.screen_to_logical(anchor_x, 1920.0);
+        let (price_range, price_center) = viewport.price_scale_reference();
+        let price_under_cursor = transforms::screen_y_to_price(
+            anchor_y,
+            1080.0,
+            price_range,
+            viewport.zoom_y(),
+            viewport.offset_y(),
+            price_center,
+        );
 
         controller.on_event(
             &mut viewport,
@@ -674,18 +876,29 @@ mod tests {
             &InteractionEvent::Scroll(ScrollEvent {
                 delta_x: 0.0,
                 delta_y: 100.0,
+                axis: None,
                 x: anchor_x,
-                y: 324.0,
+                y: anchor_y,
                 modifiers: Modifiers::default(),
             }),
         );
 
         assert!(viewport.zoom_x() > zoom_x_before);
-        assert_eq!(viewport.zoom_y(), zoom_y_before);
+        assert!(viewport.zoom_y() > zoom_y_before);
         assert!(
             (viewport.screen_to_logical(anchor_x, 1920.0) - logical_under_cursor).abs() < 1e-9,
             "el zoom temporal debe conservar la coordenada lógica bajo el cursor"
         );
+        let (next_price_range, next_price_center) = viewport.price_scale_reference();
+        let next_price_under_cursor = transforms::screen_y_to_price(
+            anchor_y,
+            1080.0,
+            next_price_range,
+            viewport.zoom_y(),
+            viewport.offset_y(),
+            next_price_center,
+        );
+        assert!((price_under_cursor - next_price_under_cursor).abs() < 1e-8);
     }
 
     #[test]
@@ -702,6 +915,7 @@ mod tests {
             &InteractionEvent::Scroll(ScrollEvent {
                 delta_x: 120.0,
                 delta_y: 0.0,
+                axis: None,
                 x: 960.0,
                 y: 324.0,
                 modifiers: Modifiers::default(),
@@ -728,6 +942,7 @@ mod tests {
             &InteractionEvent::Scroll(ScrollEvent {
                 delta_x: 80.0,
                 delta_y: 100.0,
+                axis: None,
                 x: 700.0,
                 y: 324.0,
                 modifiers: Modifiers::default(),
@@ -735,7 +950,7 @@ mod tests {
         );
 
         assert!(viewport.zoom_x() > initial_zoom_x);
-        assert_eq!(viewport.zoom_y(), initial_zoom_y);
+        assert!(viewport.zoom_y() > initial_zoom_y);
         assert!(viewport.offset_x() < initial_offset);
     }
 
@@ -770,6 +985,7 @@ mod tests {
             &InteractionEvent::Scroll(ScrollEvent {
                 delta_x: 0.0,
                 delta_y: 100.0,
+                axis: None,
                 x: 700.0,
                 y: 324.0,
                 modifiers: Modifiers::default(),
@@ -783,6 +999,7 @@ mod tests {
             &InteractionEvent::Scroll(ScrollEvent {
                 delta_x: 120.0,
                 delta_y: 100.0,
+                axis: None,
                 x: 700.0,
                 y: 324.0,
                 modifiers: Modifiers::default(),
@@ -807,6 +1024,7 @@ mod tests {
             &InteractionEvent::Scroll(ScrollEvent {
                 delta_x: 120.0,
                 delta_y: 100.0,
+                axis: None,
                 x: 700.0,
                 y: 324.0,
                 modifiers: Modifiers::default(),

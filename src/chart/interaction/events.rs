@@ -62,6 +62,7 @@ pub struct PointerDragEvent {
 
 #[derive(Debug, Clone, Copy)]
 pub struct ScrollEvent {
+    pub axis: Option<ScaleAxis>,
     pub delta_x: f64,
     pub delta_y: f64,
     pub x: f64,
