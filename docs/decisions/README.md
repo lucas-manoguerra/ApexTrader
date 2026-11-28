@@ -24,5 +24,6 @@ Cada decisión nueva usa un archivo numerado `NNNN-titulo.md` con:
 - [ADR-0006: Estrategia de tipografía y renderizado de texto](0006-text-rendering-and-font-strategy.md)
 - [ADR-0007: Estrategia de integración de datos de mercado de Binance](0007-binance-market-data-integration.md)
 - [ADR-0008: Ejecución aislada para I/O de mercado](0008-market-io-worker-architecture.md)
+- [ADR-0009: Frontera de I/O remoto con deadlines y cancelación efectiva](0009-market-io-cancellation-contract.md)
 
 Las reglas operativas actuales están en los estándares de ingeniería y arquitectura.
