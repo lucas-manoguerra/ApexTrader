@@ -16,6 +16,8 @@ Esta documentación define el diseño, los estándares y los procedimientos del 
 | [Rendimiento](performance/README.md) | Benchmarks, profiling y presupuestos |
 | [Decisiones](decisions/README.md) | Architecture Decision Records |
 
+- [Hoja de ruta de paridad con Lightweight Charts 5.3](architecture/lightweight-charts-parity.md) | Matriz de brechas, dependencias y etapas de evolución del chart |
+
 ## Gobierno documental
 
 - Los documentos deben tener un responsable lógico y un alcance claro.
