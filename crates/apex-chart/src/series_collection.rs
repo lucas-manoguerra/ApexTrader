@@ -165,6 +165,12 @@ impl SeriesCollection {
                 histogram_timestamp_ms,
             });
         }
+        let timestamp_exists = self
+            .time_scale
+            .timestamps()
+            .binary_search(&candlestick_timestamp_ms)
+            .is_ok();
+        let last_shared_timestamp = self.time_scale.timestamps().last().copied();
 
         let candlestick_index = self
             .series
@@ -183,7 +189,11 @@ impl SeriesCollection {
         if let ChartSeries::Histogram(series) = &mut self.series[histogram_index] {
             series.upsert(histogram_point);
         }
-        self.rebuild_time_scale();
+        self.update_shared_time_scale(
+            candlestick_timestamp_ms,
+            timestamp_exists,
+            last_shared_timestamp,
+        );
         Ok(())
     }
 
@@ -238,7 +248,14 @@ impl SeriesCollection {
         if let ChartSeries::Histogram(series) = &mut self.series[histogram_index] {
             series.update_last(histogram_point)?;
         }
-        self.rebuild_time_scale();
+        self.update_shared_time_scale(
+            candlestick_timestamp_ms,
+            self.time_scale
+                .timestamps()
+                .binary_search(&candlestick_timestamp_ms)
+                .is_ok(),
+            self.time_scale.timestamps().last().copied(),
+        );
         Ok(())
     }
 
