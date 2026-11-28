@@ -2,7 +2,7 @@
 
 ## Estado
 
-Propuesta. No autoriza todavía la integración de Binance ni añade dependencias al producto.
+Aceptada. Autoriza la implementación del contrato de I/O descrito en esta ADR dentro de la Issue #34. No autoriza integrar Binance, credenciales privadas ni envío de órdenes.
 
 ## Contexto
 
@@ -53,7 +53,7 @@ Se descarta para esta etapa: amplía el ownership del runtime a bootstrap/aplica
 
 ## Decisión propuesta
 
-Adoptar la alternativa B para los futuros adaptadores de red, manteniendo intacta la frontera exterior de ADR-0008. Esta propuesta requiere revisión y aceptación antes de implementar dependencias o providers.
+Adoptar la alternativa B para los futuros adaptadores de red, manteniendo intacta la frontera exterior de ADR-0008. La implementación queda acotada a la Issue #34 y debe satisfacer las pruebas de aceptación de esta ADR antes de habilitar cualquier provider remoto.
 
 ### Ownership y responsabilidades
 
@@ -136,7 +136,7 @@ Las pruebas deben incluir un límite máximo medido para cada caso y comprobar q
 - La UI no espera por operaciones de red ni por el cierre de sockets.
 
 ### Costes y riesgos
-- Se agregan dependencias de runtime y clientes async cuando esta ADR sea aceptada.
+- Se agregan dependencias de runtime y clientes async en infraestructura como consecuencia de esta decisión.
 - Deben probarse diferencias de cancelación y cierre entre HTTP, TLS y WebSocket.
 - La cancelación de un future no prueba por sí sola que el sistema operativo haya liberado todos los recursos; las pruebas deben observar cierre y ausencia de tareas retenidas.
 - Los límites de tiempo deben calibrarse para latencia real y no confundirse con política de reintentos/backoff.
@@ -145,4 +145,4 @@ Las pruebas deben incluir un límite máximo medido para cada caso y comprobar q
 
 Revisar si una biblioteca síncrona demuestra mediante pruebas equivalentes deadlines por fase, interrupción durante I/O y cierre fiable en las tres plataformas, sin introducir complejidad mayor.
 
-La aceptación de esta ADR no autoriza integrar Binance. El provider Spot sigue bloqueado hasta implementar los adaptadores de transporte y pasar los tests de aceptación anteriores. No autoriza credenciales privadas, órdenes ni I/O en UI.
+Esta decisión no autoriza integrar Binance. El provider Spot sigue bloqueado hasta implementar los adaptadores de transporte y pasar los tests de aceptación anteriores. No autoriza credenciales privadas, órdenes ni I/O en UI.
