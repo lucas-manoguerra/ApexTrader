@@ -720,7 +720,6 @@ mod tests {
         let mut controller = InteractionController::new(1920.0, 1080.0);
         let zoom_x_before = viewport.zoom_x();
         let zoom_y_before = viewport.zoom_y();
-        let offset_x_before = viewport.offset_x();
         let anchor_y = 324.0;
         let (range, center) = viewport.price_scale_reference();
         let price_under_cursor = transforms::screen_y_to_price(
