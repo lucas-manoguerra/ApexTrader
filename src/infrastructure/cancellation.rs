@@ -53,22 +53,31 @@ pub async fn run_with_deadline<Operation, Output>(
 where
     Operation: Future<Output = Result<Output, MarketError>>,
 {
-    tokio::select! {
-        biased;
-        _ = cancellation.cancelled() => Err(MarketError::Cancelled),
-        result = tokio::time::timeout(timeout, operation) => {
-            result.unwrap_or_else(|_| {
-                Err(MarketError::Network("market I/O deadline exceeded".to_owned()))
-            })
+    let mut cancellation = Box::pin(cancellation.cancelled());
+    let mut deadline = Box::pin(tokio::time::sleep(timeout));
+    let mut operation = Box::pin(operation);
+
+    std::future::poll_fn(|context| {
+        if cancellation.as_mut().poll(context).is_ready() {
+            return std::task::Poll::Ready(Err(MarketError::Cancelled));
         }
-    }
+
+        if deadline.as_mut().poll(context).is_ready() {
+            return std::task::Poll::Ready(Err(MarketError::Network(
+                "market I/O deadline exceeded".to_owned(),
+            )));
+        }
+
+        operation.as_mut().poll(context).map(|result| result)
+    })
+    .await
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering};
     use tokio::sync::watch;
 
     struct TestSignal(watch::Sender<bool>);
@@ -140,14 +149,10 @@ mod tests {
                 canceller.cancel();
             });
 
-            run_with_deadline(
-                &session,
-                Duration::from_secs(1),
-                async move {
-                    let _guard = DropFlag(operation_dropped);
-                    std::future::pending::<Result<(), MarketError>>().await
-                },
-            )
+            run_with_deadline(&session, Duration::from_secs(1), async move {
+                let _guard = DropFlag(operation_dropped);
+                std::future::pending::<Result<(), MarketError>>().await
+            })
             .await
         });
 
