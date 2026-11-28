@@ -736,7 +736,8 @@ mod tests {
             next_center,
         );
         assert!(result.viewport_changed);
-        assert!(viewport.zoom_y() > zoom_y_before);
+        let expected_factor = (1.0 + viewport.zoom_step()).powf(100.0 / 40.0);
+        assert!((viewport.zoom_y() / zoom_y_before - expected_factor).abs() < 1e-12);
         assert_eq!(viewport.zoom_x(), zoom_x_before);
         assert_eq!(viewport.offset_x(), offset_x_before);
         assert!(!viewport.price_scale_auto());
