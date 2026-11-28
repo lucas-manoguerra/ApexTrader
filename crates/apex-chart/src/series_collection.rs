@@ -313,11 +313,11 @@ impl SeriesCollection {
         let candlestick_timestamps = candlestick_replacement
             .points()
             .iter()
-            .map(CandlestickPoint::timestamp_ms);
+            .map(|point| point.timestamp_ms());
         let histogram_timestamps = histogram_replacement
             .points()
             .iter()
-            .map(crate::histogram::HistogramPoint::timestamp_ms);
+            .map(|point| point.timestamp_ms());
         let mut paired_timestamps = candlestick_timestamps.zip(histogram_timestamps);
         if let Some((candlestick_timestamp_ms, histogram_timestamp_ms)) =
             paired_timestamps.find(|(candlestick, histogram)| candlestick != histogram)
