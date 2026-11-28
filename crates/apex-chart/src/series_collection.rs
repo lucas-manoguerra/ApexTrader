@@ -534,8 +534,12 @@ mod tests {
     #[test]
     fn paired_updates_reject_mismatched_timestamps_without_mutation() {
         let mut collection = SeriesCollection::new();
-        collection.add_series(candlestick_series(1, &[(0, 10.0)])).unwrap();
-        collection.add_histogram_series(histogram_series(2, &[(0, 100.0)])).unwrap();
+        collection
+            .add_series(candlestick_series(1, &[(0, 10.0)]))
+            .unwrap();
+        collection
+            .add_histogram_series(histogram_series(2, &[(0, 100.0)]))
+            .unwrap();
         let before = collection.clone();
 
         assert_eq!(
@@ -584,8 +588,12 @@ mod tests {
     #[test]
     fn paired_realtime_update_appends_and_replaces_both_series() {
         let mut collection = SeriesCollection::new();
-        collection.add_series(candlestick_series(1, &[(0, 10.0)])).unwrap();
-        collection.add_histogram_series(histogram_series(2, &[(0, 100.0)])).unwrap();
+        collection
+            .add_series(candlestick_series(1, &[(0, 10.0)]))
+            .unwrap();
+        collection
+            .add_histogram_series(histogram_series(2, &[(0, 100.0)]))
+            .unwrap();
 
         collection
             .update_last_paired_points(
