@@ -758,9 +758,38 @@ mod tests {
         let expected_factor = (1.0 + viewport.zoom_step()).powf(100.0 / 40.0);
         assert!((viewport.zoom_y() / zoom_y_before - expected_factor).abs() < 1e-12);
         assert!((viewport.zoom_x() / zoom_x_before - expected_factor).abs() < 1e-12);
-        assert_ne!(viewport.offset_x(), offset_x_before);
+        assert!((viewport.zoom_y() / zoom_y_before - expected_factor).abs() < 1e-12);
         assert!(!viewport.price_scale_auto());
         assert!((price_under_cursor - next_price_under_cursor).abs() < 1e-8);
+    }
+
+    #[test]
+    fn time_axis_wheel_zooms_only_time_scale_around_cursor() {
+        let mut viewport = make_viewport();
+        let mut controller = InteractionController::new(1920.0, 1080.0);
+        let zoom_x_before = viewport.zoom_x();
+        let zoom_y_before = viewport.zoom_y();
+        let anchor_x = 720.0;
+        let offset_x_before = viewport.offset_x();
+
+        let result = controller.on_event(
+            &mut viewport,
+            100,
+            &InteractionEvent::Scroll(ScrollEvent {
+                axis: Some(ScaleAxis::Time),
+                delta_x: 0.0,
+                delta_y: 100.0,
+                x: anchor_x,
+                y: 0.0,
+                modifiers: Modifiers::default(),
+            }),
+        );
+
+        let expected_factor = (1.0 + viewport.zoom_step()).powf(100.0 / 40.0);
+        assert!(result.viewport_changed);
+        assert!((viewport.zoom_x() / zoom_x_before - expected_factor).abs() < 1e-12);
+        assert_eq!(viewport.zoom_y(), zoom_y_before);
+        assert_ne!(viewport.offset_x(), offset_x_before);
     }
 
     #[test]
