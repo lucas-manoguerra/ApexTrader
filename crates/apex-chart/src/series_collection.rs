@@ -212,6 +212,12 @@ impl SeriesCollection {
                 histogram_timestamp_ms,
             });
         }
+        let timestamp_exists = self
+            .time_scale
+            .timestamps()
+            .binary_search(&candlestick_timestamp_ms)
+            .is_ok();
+        let last_shared_timestamp = self.time_scale.timestamps().last().copied();
 
         let candlestick_index = self
             .series
@@ -250,11 +256,8 @@ impl SeriesCollection {
         }
         self.update_shared_time_scale(
             candlestick_timestamp_ms,
-            self.time_scale
-                .timestamps()
-                .binary_search(&candlestick_timestamp_ms)
-                .is_ok(),
-            self.time_scale.timestamps().last().copied(),
+            timestamp_exists,
+            last_shared_timestamp,
         );
         Ok(())
     }
