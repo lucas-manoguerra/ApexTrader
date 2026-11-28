@@ -595,8 +595,12 @@ impl RealtimeWorker {
                             consecutive_errors = 0;
                             has_connected = true;
                             worker_mailbox.publish_status(RealtimeConnectionState::Connected);
-                            if !worker_mailbox.publish(update, &worker_cancellation.cooperative_token())
-                                || !sleep_cancellable(interval, &worker_cancellation.cooperative_token())
+                            if !worker_mailbox
+                                .publish(update, &worker_cancellation.cooperative_token())
+                                || !sleep_cancellable(
+                                    interval,
+                                    &worker_cancellation.cooperative_token(),
+                                )
                             {
                                 break;
                             }
