@@ -98,6 +98,9 @@ dependencies = [
 [[package]]
 name = "apex-chart"
 version = "0.1.0"
+dependencies = [
+ "proptest",
+]
 
 [[package]]
 name = "apex-trader"
