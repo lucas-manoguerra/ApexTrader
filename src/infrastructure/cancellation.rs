@@ -121,7 +121,7 @@ mod tests {
         let result = runtime().block_on(run_with_deadline(
             &session,
             Duration::from_secs(1),
-            std::future::pending(),
+            std::future::pending::<Result<(), MarketError>>(),
         ));
 
         assert_eq!(result, Err(MarketError::Cancelled));
