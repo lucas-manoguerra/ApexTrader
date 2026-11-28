@@ -188,11 +188,10 @@ mod tests {
     fn operation_result_is_preserved_before_deadline() {
         let session = session();
 
-        let result = runtime().block_on(run_with_deadline(
-            &session,
-            Duration::from_secs(1),
-            async { Ok(42_u32) },
-        ));
+        let result =
+            runtime().block_on(run_with_deadline(&session, Duration::from_secs(1), async {
+                Ok(42_u32)
+            }));
 
         assert_eq!(result, Ok(42));
     }
