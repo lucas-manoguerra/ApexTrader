@@ -261,7 +261,7 @@ impl eframe::App for ApexTraderApp {
             });
             ui.separator();
 
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 ui.label("Símbolo:");
                 let response = ui.text_edit_singleline(&mut self.symbol_input);
                 let recargar = response.lost_focus()
