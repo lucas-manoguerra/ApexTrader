@@ -259,6 +259,32 @@ impl eframe::App for ApexTraderApp {
                     });
 
             });
+
+            egui::CollapsingHeader::new("Interacción")
+                .default_open(false)
+                .show(ui, |ui| {
+                    ui.horizontal_wrapped(|ui| {
+                        ui.label("Paso de zoom:");
+                        let viewport = self.chart.viewport_mut();
+                        let mut zoom_step = viewport.zoom_step();
+                        let changed = ui
+                            .add(
+                                egui::Slider::new(&mut zoom_step, 0.01..=0.50)
+                                    .step_by(0.01)
+                                    .fixed_decimals(2)
+                                    .show_value(true),
+                            )
+                            .changed();
+                        if ui.small_button("Restablecer 0.08").clicked() {
+                            zoom_step = 0.08;
+                        }
+                        if changed || zoom_step != viewport.zoom_step() {
+                            let _ = viewport.set_zoom_step(zoom_step);
+                        }
+                    });
+                    ui.small("0.08 es el valor predeterminado. Un valor mayor aumenta la intensidad del zoom.");
+                });
+
             ui.separator();
 
             ui.horizontal_wrapped(|ui| {

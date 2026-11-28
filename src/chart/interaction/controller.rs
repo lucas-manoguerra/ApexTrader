@@ -828,6 +828,33 @@ mod tests {
     }
 
     #[test]
+    fn wheel_zoom_step_controls_zoom_strength() {
+        let mut gentle_viewport = make_viewport();
+        let mut strong_viewport = make_viewport();
+        assert!(gentle_viewport.set_zoom_step(0.02));
+        assert!(strong_viewport.set_zoom_step(0.16));
+        let mut gentle_controller = InteractionController::new(1920.0, 1080.0);
+        let mut strong_controller = InteractionController::new(1920.0, 1080.0);
+        let event = InteractionEvent::Scroll(ScrollEvent {
+            axis: Some(ScaleAxis::Time),
+            delta_x: 0.0,
+            delta_y: 100.0,
+            x: 720.0,
+            y: 0.0,
+            modifiers: Modifiers::default(),
+        });
+
+        gentle_controller.on_event(&mut gentle_viewport, 100, &event);
+        strong_controller.on_event(&mut strong_viewport, 100, &event);
+
+        let gentle_factor = gentle_viewport.zoom_x() / 2.0;
+        let strong_factor = strong_viewport.zoom_x() / 2.0;
+        assert!(strong_factor > gentle_factor);
+        assert!((gentle_factor - 1.02_f64.powf(100.0 / 40.0)).abs() < 1e-12);
+        assert!((strong_factor - 1.16_f64.powf(100.0 / 40.0)).abs() < 1e-12);
+    }
+
+    #[test]
     fn price_axis_wheel_respects_vertical_mouse_wheel_option() {
         let mut viewport = make_viewport();
         let initial = viewport;
