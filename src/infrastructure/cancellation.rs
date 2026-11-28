@@ -68,7 +68,7 @@ where
             )));
         }
 
-        operation.as_mut().poll(context).map(|result| result)
+        operation.as_mut().poll(context)
     })
     .await
 }
