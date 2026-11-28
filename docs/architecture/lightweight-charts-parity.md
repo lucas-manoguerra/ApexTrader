@@ -4,7 +4,7 @@
 
 ApexTrader evolucionará hacia una reimplementación idiomática en Rust de los comportamientos y contratos observables relevantes de TradingView Lightweight Charts 5.3. La biblioteca de referencia define expectativas funcionales; no será una dependencia runtime y no se copiará su implementación TypeScript.
 
-El motor gráfico objetivo es **wgpu**. El modelo de datos, las escalas, el layout, la interacción y la preparación de escenas deben poder probarse sin inicializar GPU ni UI.
+El chart se desarrollará como una **librería Rust interna e independiente del resto de ApexTrader**, integrada en el workspace (nombre de trabajo: `apex-chart`). No será una dependencia pública ni se publicará en crates.io. El motor gráfico objetivo es **wgpu**. El modelo de datos chart-specific, las escalas, el layout, la interacción y la preparación de escenas deben poder probarse sin inicializar GPU ni UI.
 
 La ejecución se divide en Issues y PRs pequeñas. Esta hoja de ruta no exige paridad total en un solo ciclo y no autoriza implementar de antemano capacidades aún no priorizadas.
 
@@ -17,7 +17,59 @@ La ejecución se divide en Issues y PRs pequeñas. Esta hoja de ruta no exige pa
 5. **Determinismo:** contratos geométricos, temporalidad y gestos deben tener pruebas sin depender de ventanas o GPU.
 6. **Evolución medida:** no agregar crates, traits, cachés ni abstracciones por estética. Medir antes de optimizar.
 7. **Paridad verificable:** cada capacidad debe tener escenarios de referencia, fixtures y criterios de aceptación propios.
-8. **PRs pequeñas:** una PR implementa un contrato o una porción cohesiva, conserva compatibilidad o documenta migración y no absorbe tareas laterales.
+8. **Librería interna:** el chart tiene crate, API pública y pruebas propias; la aplicación consume esa API y no accede a módulos internos.
+9. **PRs pequeñas:** una PR implementa un contrato o una porción cohesiva, conserva compatibilidad o documenta migración y no absorbe tareas laterales.
+
+
+## Frontera de la librería interna
+
+La Issue [#106](https://github.com/lucas-manoguerra/ApexTrader/issues/106) establece la extracción progresiva del chart a un crate de workspace interno, cuyo nombre de trabajo es `apex-chart`. Es una biblioteca privada del repositorio, no una librería de terceros ni una promesa de API pública estable.
+
+### La librería será propietaria de
+
+- Modelo chart-specific de series y puntos, identidad y contratos temporales.
+- Time scale, logical/visible ranges y conversiones de coordenadas.
+- Price scales, autoscaling, formato y márgenes.
+- Layout, panes y regiones geométricas.
+- Interacción semántica: crosshair, hit testing, zoom, pan y eventos.
+- Construcción de escena/representación intermedia.
+- Backend wgpu y lifecycle de recursos gráficos, encapsulados detrás de la API.
+- Tests, property tests, fixtures y benchmarks propios.
+
+### Permanecerá fuera de la librería
+
+- Aplicación desktop, navegación, ventanas y widgets egui/eframe.
+- Proveedores HTTP/WebSocket, credenciales, exchanges y política de conexión.
+- Orquestación de casos de uso de mercado, persistencia y bootstrap.
+- Reglas financieras canónicas que no sean específicas de visualización.
+
+La aplicación entrega datos chart-ready mediante contratos explícitos y consume eventos/salidas de la librería. `apex-chart` no conoce proveedores, símbolos de exchanges, clientes de red, tipos egui/eframe ni estado global de ApexTrader.
+
+### Reglas de dependencia
+
+```text
+ApexTrader desktop application / presentation
+                  │
+                  ▼
+          apex-chart (internal)
+          ├── chart model and series
+          ├── time and price scales
+          ├── layout, panes and interaction
+          ├── render scene/contracts
+          └── wgpu backend
+
+Market-data providers and application use cases
+                  │
+                  └── supply normalized/chart-ready data to the app
+                      which adapts it to apex-chart's public API
+```
+
+- `apex-chart` no depende de la aplicación ni de módulos application/presentation/infrastructure.
+- La API central no expone tipos egui/eframe.
+- El backend wgpu está encapsulado; los contratos puros se prueban sin GPU.
+- La UI depende de `apex-chart`, nunca al revés.
+- No dividir anticipadamente en varios crates internos sin una frontera de ownership demostrable.
+- La extracción será incremental, preservando comportamiento y pruebas; no se moverá todo el código en una sola PR.
 
 ## Auditoría de la base actual
 
@@ -42,6 +94,7 @@ Los estados describen la base observada, no la prioridad final ni una promesa de
 
 | Dominio de referencia | Estado ApexTrader | Trabajo rastreable |
 |---|---|---|
+| Frontera de librería interna | Pendiente de extracción | [#106](https://github.com/lucas-manoguerra/ApexTrader/issues/106) |
 | Layout y regiones | Parcial | [#28](https://github.com/lucas-manoguerra/ApexTrader/issues/28) |
 | Time scale y logical range | Parcial/insuficiente | [#100](https://github.com/lucas-manoguerra/ApexTrader/issues/100) |
 | Modelo de series y datos temporales | Parcial | [#101](https://github.com/lucas-manoguerra/ApexTrader/issues/101) |
@@ -55,7 +108,8 @@ Los estados describen la base observada, no la prioridad final ni una promesa de
 
 ```text
 #99 Roadmap de paridad
-  └─ #28 Layout y regiones
+  └─ #106 Extracción de apex-chart como crate interno
+       └─ #28 Layout y regiones
        └─ #100 Time scale y logical range
             └─ #101 Modelo de series
                  ├─ #102 Price scales
@@ -68,7 +122,7 @@ Los estados describen la base observada, no la prioridad final ni una promesa de
 #81 Binance Spot ────────────────> permanece bloqueada por #34 y ADR-0007
 ```
 
-El orden es una guía de dependencias técnicas, no obliga a esperar si una PR aislada puede aportar pruebas o reducir riesgo sin anticipar contratos inestables. El trabajo de #34 es una dependencia de infraestructura de mercado, no una etapa de rendering.
+La extracción #106 es el primer hito técnico: se crea la frontera de crate y se migra la base existente en pasos controlados antes de evolucionar capacidades dentro de ella. El orden es una guía de dependencias técnicas, no obliga a esperar si una PR aislada puede aportar pruebas o reducir riesgo sin anticipar contratos inestables. El trabajo de #34 es una dependencia de infraestructura de mercado, no una etapa de rendering.
 
 ## Contratos por etapa
 
