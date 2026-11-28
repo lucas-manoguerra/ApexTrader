@@ -467,6 +467,41 @@ impl InteractionController {
             return InteractionResult::default();
         }
 
+        if ev.axis == Some(ScaleAxis::Price) {
+            if !self.options.scale.vertical_mouse_wheel
+                || viewport.price_scale_locked()
+                || ev.delta_y == 0.0
+            {
+                return InteractionResult::default();
+            }
+
+            let base = 1.0 + viewport.zoom_step();
+            let factor = base.powf(ev.delta_y / 100.0);
+            if !base.is_finite() || base <= 0.0 || !factor.is_finite() || factor <= 0.0 {
+                return InteractionResult::default();
+            }
+
+            let mut next = *viewport;
+            next.set_price_scale_auto(false);
+            next.zoom_to_at(
+                next.zoom_x(),
+                next.zoom_y() * factor,
+                0.5,
+                ev.y / self.screen_height,
+                self.screen_width,
+                self.screen_height,
+            );
+            let changed = next != *viewport;
+            if changed {
+                *viewport = next;
+            }
+            return InteractionResult {
+                viewport_changed: changed,
+                crosshair_changed: true,
+                crosshair_pos: Some((ev.x, ev.y)),
+            };
+        }
+
         let horizontal_delta = if self.options.scroll.horizontal_mouse_wheel {
             ev.delta_x
         } else {
@@ -674,6 +709,7 @@ mod tests {
             &InteractionEvent::Scroll(ScrollEvent {
                 delta_x: 0.0,
                 delta_y: 100.0,
+                axis: None,
                 x: anchor_x,
                 y: 324.0,
                 modifiers: Modifiers::default(),
@@ -702,6 +738,7 @@ mod tests {
             &InteractionEvent::Scroll(ScrollEvent {
                 delta_x: 120.0,
                 delta_y: 0.0,
+                axis: None,
                 x: 960.0,
                 y: 324.0,
                 modifiers: Modifiers::default(),
@@ -728,6 +765,7 @@ mod tests {
             &InteractionEvent::Scroll(ScrollEvent {
                 delta_x: 80.0,
                 delta_y: 100.0,
+                axis: None,
                 x: 700.0,
                 y: 324.0,
                 modifiers: Modifiers::default(),
@@ -770,6 +808,7 @@ mod tests {
             &InteractionEvent::Scroll(ScrollEvent {
                 delta_x: 0.0,
                 delta_y: 100.0,
+                axis: None,
                 x: 700.0,
                 y: 324.0,
                 modifiers: Modifiers::default(),
@@ -783,6 +822,7 @@ mod tests {
             &InteractionEvent::Scroll(ScrollEvent {
                 delta_x: 120.0,
                 delta_y: 100.0,
+                axis: None,
                 x: 700.0,
                 y: 324.0,
                 modifiers: Modifiers::default(),
@@ -807,6 +847,7 @@ mod tests {
             &InteractionEvent::Scroll(ScrollEvent {
                 delta_x: 120.0,
                 delta_y: 100.0,
+                axis: None,
                 x: 700.0,
                 y: 324.0,
                 modifiers: Modifiers::default(),
