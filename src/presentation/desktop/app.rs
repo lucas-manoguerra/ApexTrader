@@ -97,161 +97,168 @@ impl eframe::App for ApexTraderApp {
             ui.heading("ApexTrader — Chart de Velas");
             ui.separator();
 
-            ui.label(format!("Renderer: {}", self.renderer.name()));
-            ui.checkbox(&mut self.follow_latest, "Seguir última vela");
             ui.horizontal_wrapped(|ui| {
-                let mut auto_scale = self.chart.viewport().price_scale_auto();
-                if ui.checkbox(&mut auto_scale, "Auto escala de precios").changed() {
-                    self.chart.viewport_mut().set_price_scale_auto(auto_scale);
-                }
+                ui.label(format!("Renderer: {}", self.renderer.name()));
+                ui.checkbox(&mut self.follow_latest, "Seguir última vela");
+            });
 
-                let mut locked = self.chart.viewport().price_scale_locked();
-                if ui.checkbox(&mut locked, "Bloquear escala vertical").changed() {
-                    self.chart.viewport_mut().set_price_scale_locked(locked);
-                }
-
-                let mut inverted = self.chart.viewport().price_scale_inverted();
-                if ui.checkbox(&mut inverted, "Invertir escala de precios").changed() {
-                    self.chart.viewport_mut().set_price_scale_inverted(inverted);
-                }
-
-                let current_mode = self.chart.viewport().price_scale_mode();
-                let mut selected_mode = current_mode;
-                egui::ComboBox::from_id_salt("price-scale-auto-mode")
-                    .selected_text(selected_mode.label())
-                    .show_ui(ui, |ui| {
-                        ui.selectable_value(
-                            &mut selected_mode,
-                            PriceScaleMode::HighLow,
-                            "Máximo/Mínimo (OHLC)",
-                        );
-                        ui.selectable_value(
-                            &mut selected_mode,
-                            PriceScaleMode::Close,
-                            "Solo cierres",
-                        );
-                    });
-                if selected_mode != current_mode {
-                    self.chart
-                        .viewport_mut()
-                        .set_price_scale_mode(selected_mode);
-                }
-
-                let current_scale_type = self.chart.viewport().price_scale_type();
-                let mut selected_scale_type = current_scale_type;
-                let (logarithmic_supported, initial_percentage_base, latest_percentage_base) = {
-                    let points = self.chart.data_points();
-                    (
-                        points.iter().all(|point| point.low() > 0.0),
-                        points
-                            .first()
-                            .map(|point| point.close())
-                            .filter(|price| price.is_finite() && *price > 0.0),
-                        points
-                            .last()
-                            .map(|point| point.close())
-                            .filter(|price| price.is_finite() && *price > 0.0),
-                    )
-                };
-
-                egui::ComboBox::from_id_salt("price-scale-type")
-                    .selected_text(selected_scale_type.label())
-                    .show_ui(ui, |ui| {
-                        ui.selectable_value(
-                            &mut selected_scale_type,
-                            PriceScaleType::Linear,
-                            "Lineal",
-                        );
-                        ui.add_enabled_ui(logarithmic_supported, |ui| {
-                            ui.selectable_value(
-                                &mut selected_scale_type,
-                                PriceScaleType::Logarithmic,
-                                "Logarítmica",
-                            );
-                        });
-                        ui.add_enabled_ui(initial_percentage_base.is_some(), |ui| {
-                            ui.selectable_value(
-                                &mut selected_scale_type,
-                                PriceScaleType::Percentage,
-                                "Porcentual (%)",
-                            );
-                        });
-                    });
-                if selected_scale_type != current_scale_type {
-                    let viewport = self.chart.viewport_mut();
-                    if selected_scale_type == PriceScaleType::Percentage
-                        && let Some(base) = initial_percentage_base
-                    {
-                        let _ = viewport.set_price_scale_percentage_base(base);
-                    }
-                    let _ = viewport.set_price_scale_type(selected_scale_type);
-                }
-
-                if selected_scale_type == PriceScaleType::Percentage {
-                    let current_base = self.chart.viewport().price_scale_percentage_base();
-                    ui.horizontal(|ui| {
-                        if let Some(base) = current_base {
-                            ui.label(format!("Base porcentual: {base}"));
+            egui::CollapsingHeader::new("Escala de precios")
+                .default_open(true)
+                .show(ui, |ui| {
+                    ui.horizontal_wrapped(|ui| {
+                        let mut auto_scale = self.chart.viewport().price_scale_auto();
+                        if ui.checkbox(&mut auto_scale, "Auto escala de precios").changed() {
+                            self.chart.viewport_mut().set_price_scale_auto(auto_scale);
                         }
-                        if let Some(base) = initial_percentage_base
-                            && ui
-                                .small_button("Inicio")
-                                .on_hover_text("Usar el cierre de la primera vela cargada como base porcentual")
-                                .clicked()
-                        {
+
+                        let mut locked = self.chart.viewport().price_scale_locked();
+                        if ui.checkbox(&mut locked, "Bloquear escala vertical").changed() {
+                            self.chart.viewport_mut().set_price_scale_locked(locked);
+                        }
+
+                        let mut inverted = self.chart.viewport().price_scale_inverted();
+                        if ui.checkbox(&mut inverted, "Invertir escala de precios").changed() {
+                            self.chart.viewport_mut().set_price_scale_inverted(inverted);
+                        }
+
+                        let current_mode = self.chart.viewport().price_scale_mode();
+                        let mut selected_mode = current_mode;
+                        egui::ComboBox::from_id_salt("price-scale-auto-mode")
+                            .selected_text(selected_mode.label())
+                            .show_ui(ui, |ui| {
+                                ui.selectable_value(
+                                    &mut selected_mode,
+                                    PriceScaleMode::HighLow,
+                                    "Máximo/Mínimo (OHLC)",
+                                );
+                                ui.selectable_value(
+                                    &mut selected_mode,
+                                    PriceScaleMode::Close,
+                                    "Solo cierres",
+                                );
+                            });
+                        if selected_mode != current_mode {
+                            self.chart
+                                .viewport_mut()
+                                .set_price_scale_mode(selected_mode);
+                        }
+
+                        let current_scale_type = self.chart.viewport().price_scale_type();
+                        let mut selected_scale_type = current_scale_type;
+                        let (logarithmic_supported, initial_percentage_base, latest_percentage_base) = {
+                            let points = self.chart.data_points();
+                            (
+                                points.iter().all(|point| point.low() > 0.0),
+                                points
+                                    .first()
+                                    .map(|point| point.close())
+                                    .filter(|price| price.is_finite() && *price > 0.0),
+                                points
+                                    .last()
+                                    .map(|point| point.close())
+                                    .filter(|price| price.is_finite() && *price > 0.0),
+                            )
+                        };
+
+                        egui::ComboBox::from_id_salt("price-scale-type")
+                            .selected_text(selected_scale_type.label())
+                            .show_ui(ui, |ui| {
+                                ui.selectable_value(
+                                    &mut selected_scale_type,
+                                    PriceScaleType::Linear,
+                                    "Lineal",
+                                );
+                                ui.add_enabled_ui(logarithmic_supported, |ui| {
+                                    ui.selectable_value(
+                                        &mut selected_scale_type,
+                                        PriceScaleType::Logarithmic,
+                                        "Logarítmica",
+                                    );
+                                });
+                                ui.add_enabled_ui(initial_percentage_base.is_some(), |ui| {
+                                    ui.selectable_value(
+                                        &mut selected_scale_type,
+                                        PriceScaleType::Percentage,
+                                        "Porcentual (%)",
+                                    );
+                                });
+                            });
+                        if selected_scale_type != current_scale_type {
+                            let viewport = self.chart.viewport_mut();
+                            if selected_scale_type == PriceScaleType::Percentage
+                                && let Some(base) = initial_percentage_base
+                            {
+                                let _ = viewport.set_price_scale_percentage_base(base);
+                            }
+                            let _ = viewport.set_price_scale_type(selected_scale_type);
+                        }
+
+                        if selected_scale_type == PriceScaleType::Percentage {
+                            let current_base = self.chart.viewport().price_scale_percentage_base();
+                            ui.horizontal_wrapped(|ui| {
+                                if let Some(base) = current_base {
+                                    ui.label(format!("Base porcentual: {base}"));
+                                }
+                                if let Some(base) = initial_percentage_base
+                                    && ui
+                                        .small_button("Inicio")
+                                        .on_hover_text("Usar el cierre de la primera vela cargada como base porcentual")
+                                        .clicked()
+                                {
+                                    let _ = self
+                                        .chart
+                                        .viewport_mut()
+                                        .set_price_scale_percentage_base(base);
+                                }
+                                if let Some(base) = latest_percentage_base
+                                    && ui
+                                        .small_button("Último cierre")
+                                        .on_hover_text("Usar el cierre de la última vela cargada como base porcentual")
+                                        .clicked()
+                                {
+                                    let _ = self
+                                        .chart
+                                        .viewport_mut()
+                                        .set_price_scale_percentage_base(base);
+                                }
+                            });
+                        }
+                    });
+
+                    ui.horizontal_wrapped(|ui| {
+                        let (top_margin, bottom_margin) = self.chart.viewport().price_scale_margins();
+                        let mut top_percent = top_margin * 100.0;
+                        let mut bottom_percent = bottom_margin * 100.0;
+
+                        ui.label("Margen superior:");
+                        let top_changed = ui
+                            .add(
+                                egui::DragValue::new(&mut top_percent)
+                                    .range(0.0..=45.0)
+                                    .suffix("%"),
+                            )
+                            .changed();
+
+                        ui.label("Inferior:");
+                        let bottom_changed = ui
+                            .add(
+                                egui::DragValue::new(&mut bottom_percent)
+                                    .range(0.0..=45.0)
+                                    .suffix("%"),
+                            )
+                            .changed();
+
+                        if ui.small_button("Restablecer 5%").clicked() {
+                            self.chart.viewport_mut().reset_price_scale_margins();
+                        } else if top_changed || bottom_changed {
                             let _ = self
                                 .chart
                                 .viewport_mut()
-                                .set_price_scale_percentage_base(base);
-                        }
-                        if let Some(base) = latest_percentage_base
-                            && ui
-                                .small_button("Último cierre")
-                                .on_hover_text("Usar el cierre de la última vela cargada como base porcentual")
-                                .clicked()
-                        {
-                            let _ = self
-                                .chart
-                                .viewport_mut()
-                                .set_price_scale_percentage_base(base);
+                                .set_price_scale_margins(top_percent / 100.0, bottom_percent / 100.0);
                         }
                     });
-                }
+
             });
-
-            ui.horizontal(|ui| {
-                let (top_margin, bottom_margin) = self.chart.viewport().price_scale_margins();
-                let mut top_percent = top_margin * 100.0;
-                let mut bottom_percent = bottom_margin * 100.0;
-
-                ui.label("Margen superior:");
-                let top_changed = ui
-                    .add(
-                        egui::DragValue::new(&mut top_percent)
-                            .range(0.0..=45.0)
-                            .suffix("%"),
-                    )
-                    .changed();
-
-                ui.label("Inferior:");
-                let bottom_changed = ui
-                    .add(
-                        egui::DragValue::new(&mut bottom_percent)
-                            .range(0.0..=45.0)
-                            .suffix("%"),
-                    )
-                    .changed();
-
-                if ui.small_button("Restablecer 5%").clicked() {
-                    self.chart.viewport_mut().reset_price_scale_margins();
-                } else if top_changed || bottom_changed {
-                    let _ = self
-                        .chart
-                        .viewport_mut()
-                        .set_price_scale_margins(top_percent / 100.0, bottom_percent / 100.0);
-                }
-            });
-
             ui.separator();
 
             ui.horizontal(|ui| {
