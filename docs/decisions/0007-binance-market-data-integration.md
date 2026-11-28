@@ -2,7 +2,9 @@
 
 ## Estado
 
-Propuesta para revisión. La decisión de producto es soportar Binance Spot y Binance USDⓈ-M Futures. La entrega se realizará incrementalmente: Spot como primer adaptador ejecutable y USDⓈ-M Futures como segundo adaptador sobre los mismos límites internos. Esta ADR no autoriza todavía I/O de red en la UI ni ejecución de órdenes.
+Aceptada. La decisión de producto es soportar Binance Spot y Binance USDⓈ-M Futures. La entrega se realizará incrementalmente: Spot como primer adaptador ejecutable y USDⓈ-M Futures como segundo adaptador sobre los mismos límites internos.
+
+La aceptación fija la arquitectura y el alcance, pero no autoriza todavía la integración de red. La implementación de cualquier provider remoto permanece bloqueada hasta que #34 defina y pruebe timeouts finitos y cancelación efectiva durante I/O; #25 ya quedó resuelta mediante ADR-0008. Tampoco autoriza I/O en la UI ni ejecución de órdenes.
 
 ## Contexto
 
