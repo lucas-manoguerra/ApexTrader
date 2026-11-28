@@ -3,6 +3,7 @@ pub mod bootstrap;
 pub mod chart;
 pub mod domain;
 pub mod errors;
+pub mod infrastructure;
 pub mod logging;
 pub mod market;
 pub mod presentation;
