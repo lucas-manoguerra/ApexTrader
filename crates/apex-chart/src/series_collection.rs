@@ -90,7 +90,11 @@ impl SeriesCollection {
         point: CandlestickPoint,
     ) -> Result<(), SeriesCollectionError> {
         let timestamp_ms = point.timestamp_ms();
-        let timestamp_exists = self.time_scale.timestamps().binary_search(&timestamp_ms).is_ok();
+        let timestamp_exists = self
+            .time_scale
+            .timestamps()
+            .binary_search(&timestamp_ms)
+            .is_ok();
         let series = self
             .series
             .iter_mut()
@@ -109,7 +113,11 @@ impl SeriesCollection {
         point: CandlestickPoint,
     ) -> Result<(), SeriesCollectionError> {
         let timestamp_ms = point.timestamp_ms();
-        let timestamp_exists = self.time_scale.timestamps().binary_search(&timestamp_ms).is_ok();
+        let timestamp_exists = self
+            .time_scale
+            .timestamps()
+            .binary_search(&timestamp_ms)
+            .is_ok();
         let last_shared_timestamp = self.time_scale.timestamps().last().copied();
         let series = self
             .series
@@ -240,8 +248,12 @@ mod tests {
     #[test]
     fn realtime_append_extends_the_shared_scale_incrementally_and_deduplicates() {
         let mut collection = SeriesCollection::new();
-        collection.add_series(series(1, &[(0, 1.0), (60_000, 2.0)])).unwrap();
-        collection.add_series(series(2, &[(60_000, 3.0), (120_000, 4.0)])).unwrap();
+        collection
+            .add_series(series(1, &[(0, 1.0), (60_000, 2.0)]))
+            .unwrap();
+        collection
+            .add_series(series(2, &[(60_000, 3.0), (120_000, 4.0)]))
+            .unwrap();
 
         collection
             .update_last(SeriesId::new(1), point(180_000, 5.0))
