@@ -147,6 +147,16 @@ mod tests {
     }
 
     #[test]
+    fn negative_volume_is_rejected() {
+        let source = market_candle(0, 60_000, 100.0, 105.0, 95.0, 102.0, -1.0);
+
+        assert!(matches!(
+            adapt_market_candle(&source),
+            Err(MarketCandleChartAdapterError::Market(_))
+        ));
+    }
+
+    #[test]
     fn non_finite_values_are_rejected() {
         let source = market_candle(0, 60_000, 100.0, f64::INFINITY, 95.0, 102.0, 10.0);
 
