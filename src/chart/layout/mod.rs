@@ -52,6 +52,11 @@ pub struct ChartLayout {
 }
 
 impl ChartLayout {
+    /// Computes all chart regions from the available drawing dimensions.
+    ///
+    /// The plot remains the primary region. Axis and bottom-panel dimensions
+    /// adapt to the available space, and the returned rectangles share their
+    /// boundaries so renderers and input handling can use the same geometry.
     pub fn compute(full_width: f64, full_height: f64) -> Self {
         if !full_width.is_finite()
             || !full_height.is_finite()
@@ -64,11 +69,16 @@ impl ChartLayout {
         let full = Rect::new(0.0, 0.0, full_width, full_height);
 
         let left_gutter = (full_width * 0.012).clamp(8.0, 16.0).min(full_width * 0.12);
-        let price_axis_width = (full_width * 0.09).clamp(64.0, 96.0).min(full_width * 0.35);
+        // Let the price axis contract slightly on compact windows instead of
+        // reserving desktop-sized label space at every width.
+        let price_axis_width = (full_width * 0.09).clamp(56.0, 96.0).min(full_width * 0.35);
         let title_height = (full_height * 0.02).clamp(4.0, 12.0);
         let mut time_axis_height = (full_height * 0.075).clamp(12.0, 40.0);
         let mut volume_panel_height = (full_height * 0.14).clamp(18.0, 72.0);
 
+        // Keep a minimum drawing area for the plot. When the window is short,
+        // shrink the two bottom regions proportionally rather than allowing
+        // them to push the plot outside the available bounds.
         let available_for_bottom = (full_height - title_height - 24.0).max(0.0);
         let reserved_bottom = time_axis_height + volume_panel_height;
         if reserved_bottom > available_for_bottom && reserved_bottom > 0.0 {
@@ -197,6 +207,18 @@ mod tests {
     }
 
     #[test]
+    fn compact_windows_reserve_less_width_for_the_price_axis() {
+        let compact = ChartLayout::compute(360.0, 600.0);
+        let desktop = ChartLayout::compute(800.0, 600.0);
+
+        assert!(compact.is_valid());
+        assert!(desktop.is_valid());
+        assert_eq!(compact.price_axis_right.width(), 56.0);
+        assert_eq!(desktop.price_axis_right.width(), 72.0);
+        assert!(compact.plot.width() > 360.0 - 64.0 - 8.0);
+    }
+
+    #[test]
     fn volume_and_time_axis_have_separate_non_overlapping_regions() {
         let layout = ChartLayout::compute(1024.0, 480.0);
         assert!(layout.volume_panel.height() > 40.0);
@@ -211,6 +233,43 @@ mod tests {
         assert!(layout.is_valid());
         assert!(layout.plot.width() >= 24.0);
         assert!(layout.plot.height() >= 16.0);
+    }
+
+    #[test]
+    fn layout_regions_remain_aligned_across_responsive_dimensions() {
+        let dimensions = [
+            (360.0, 180.0),
+            (480.0, 900.0),
+            (800.0, 600.0),
+            (1024.0, 300.0),
+            (1280.0, 720.0),
+            (1920.0, 1080.0),
+            (2560.0, 1080.0),
+        ];
+
+        for (width, height) in dimensions {
+            let layout = ChartLayout::compute(width, height);
+            assert!(layout.is_valid(), "layout inválido para {width}x{height}");
+            assert!(layout.plot.width() >= 24.0);
+            assert!(layout.plot.height() >= 16.0);
+
+            assert!((layout.plot.bottom - layout.volume_panel.top).abs() < 1.0);
+            assert!((layout.volume_panel.bottom - layout.time_axis.top).abs() < 1.0);
+            assert!((layout.plot.left - layout.volume_panel.left).abs() < 1.0);
+            assert!((layout.plot.right - layout.volume_panel.right).abs() < 1.0);
+            assert!((layout.time_axis.bottom - height).abs() < 1.0);
+
+            for rect in [
+                layout.plot,
+                layout.price_axis_left,
+                layout.price_axis_right,
+                layout.volume_panel,
+                layout.time_axis,
+            ] {
+                assert!(rect.left >= 0.0 && rect.top >= 0.0);
+                assert!(rect.right <= width && rect.bottom <= height);
+            }
+        }
     }
 
     #[test]
