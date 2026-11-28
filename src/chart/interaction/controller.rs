@@ -472,8 +472,7 @@ impl InteractionController {
                 return InteractionResult::default();
             }
             let base = 1.0 + viewport.zoom_step();
-            let sensitivity = self.options.scale.wheel_zoom_sensitivity_percent.clamp(25, 600) as f64 / 100.0;
-            let factor = base.powf(ev.delta_y / 40.0 * sensitivity);
+            let factor = base.powf(ev.delta_y / 40.0);
             if !base.is_finite() || base <= 0.0 || !factor.is_finite() || factor <= 0.0 {
                 return InteractionResult::default();
             }
@@ -538,8 +537,7 @@ impl InteractionController {
         if vertical_delta != 0.0 {
             let base = 1.0 + viewport.zoom_step();
             if base.is_finite() && base > 0.0 {
-                let sensitivity = self.options.scale.wheel_zoom_sensitivity_percent.clamp(25, 600) as f64 / 100.0;
-                let factor = base.powf(vertical_delta / 100.0 * sensitivity);
+                let factor = base.powf(vertical_delta / 100.0);
                 if factor.is_finite() && factor > 0.0 {
                     let adjust_price_scale = !next.price_scale_locked();
                     if adjust_price_scale {
@@ -765,7 +763,7 @@ mod tests {
             next_center,
         );
         assert!(result.viewport_changed);
-        let expected_factor = (1.0 + viewport.zoom_step()).powf(100.0 / 40.0 * 2.5);
+        let expected_factor = (1.0 + viewport.zoom_step()).powf(100.0 / 40.0);
         assert_eq!(viewport.zoom_x(), zoom_x_before);
         assert!((viewport.zoom_y() / zoom_y_before - expected_factor).abs() < 1e-12);
         assert!(!viewport.price_scale_auto());
@@ -794,7 +792,7 @@ mod tests {
             }),
         );
 
-        let expected_factor = (1.0 + viewport.zoom_step()).powf(100.0 / 40.0 * 2.5);
+        let expected_factor = (1.0 + viewport.zoom_step()).powf(100.0 / 40.0);
         assert!(result.viewport_changed);
         assert!((viewport.zoom_x() / zoom_x_before - expected_factor).abs() < 1e-12);
         assert_eq!(viewport.zoom_y(), zoom_y_before);
@@ -830,17 +828,13 @@ mod tests {
     }
 
     #[test]
-    fn wheel_zoom_sensitivity_controls_zoom_strength() {
-        let mut standard_viewport = make_viewport();
+    fn wheel_zoom_step_controls_zoom_strength() {
+        let mut gentle_viewport = make_viewport();
         let mut strong_viewport = make_viewport();
-        let mut standard_options = InteractionOptions::default();
-        standard_options.scale.wheel_zoom_sensitivity_percent = 100;
-        let mut strong_options = InteractionOptions::default();
-        strong_options.scale.wheel_zoom_sensitivity_percent = 300;
-        let mut standard_controller =
-            InteractionController::with_options(1920.0, 1080.0, standard_options);
-        let mut strong_controller =
-            InteractionController::with_options(1920.0, 1080.0, strong_options);
+        assert!(gentle_viewport.set_zoom_step(0.02));
+        assert!(strong_viewport.set_zoom_step(0.16));
+        let mut gentle_controller = InteractionController::new(1920.0, 1080.0);
+        let mut strong_controller = InteractionController::new(1920.0, 1080.0);
         let event = InteractionEvent::Scroll(ScrollEvent {
             axis: Some(ScaleAxis::Time),
             delta_x: 0.0,
@@ -850,21 +844,14 @@ mod tests {
             modifiers: Modifiers::default(),
         });
 
-        standard_controller.on_event(&mut standard_viewport, 100, &event);
+        gentle_controller.on_event(&mut gentle_viewport, 100, &event);
         strong_controller.on_event(&mut strong_viewport, 100, &event);
 
-        let standard_factor = standard_viewport.zoom_x() / 2.0;
+        let gentle_factor = gentle_viewport.zoom_x() / 2.0;
         let strong_factor = strong_viewport.zoom_x() / 2.0;
-        assert!(strong_factor > standard_factor);
-        assert!(
-            (standard_factor - (1.0 + standard_viewport.zoom_step()).powf(100.0 / 40.0)).abs()
-                < 1e-12
-        );
-        assert!(
-            (strong_factor - (1.0 + strong_viewport.zoom_step()).powf(100.0 / 40.0 * 3.0))
-                .abs()
-                < 1e-12
-        );
+        assert!(strong_factor > gentle_factor);
+        assert!((gentle_factor - 1.02_f64.powf(100.0 / 40.0)).abs() < 1e-12);
+        assert!((strong_factor - 1.16_f64.powf(100.0 / 40.0)).abs() < 1e-12);
     }
 
     #[test]
