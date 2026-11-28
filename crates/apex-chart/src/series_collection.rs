@@ -231,20 +231,26 @@ impl SeriesCollection {
             .ok_or(SeriesCollectionError::UnknownSeriesId(histogram_id))?;
 
         let candlestick_last = match &self.series[candlestick_index] {
-            ChartSeries::Candlestick(series) => series.points().last().map(|point| point.timestamp_ms()),
+            ChartSeries::Candlestick(series) => {
+                series.points().last().map(|point| point.timestamp_ms())
+            }
             ChartSeries::Histogram(_) => None,
         };
         let histogram_last = match &self.series[histogram_index] {
-            ChartSeries::Histogram(series) => series.points().last().map(|point| point.timestamp_ms()),
+            ChartSeries::Histogram(series) => {
+                series.points().last().map(|point| point.timestamp_ms())
+            }
             ChartSeries::Candlestick(_) => None,
         };
 
         for last_timestamp_ms in [candlestick_last, histogram_last].into_iter().flatten() {
             if candlestick_timestamp_ms < last_timestamp_ms {
-                return Err(SeriesCollectionError::Series(SeriesError::OutOfOrderUpdate {
-                    last_timestamp_ms,
-                    incoming_timestamp_ms: candlestick_timestamp_ms,
-                }));
+                return Err(SeriesCollectionError::Series(
+                    SeriesError::OutOfOrderUpdate {
+                        last_timestamp_ms,
+                        incoming_timestamp_ms: candlestick_timestamp_ms,
+                    },
+                ));
             }
         }
 
@@ -495,12 +501,15 @@ mod tests {
         series
     }
 
-
     #[test]
     fn paired_upsert_updates_both_series_with_one_shared_timestamp() {
         let mut collection = SeriesCollection::new();
-        collection.add_series(candlestick_series(1, &[(0, 10.0)])).unwrap();
-        collection.add_histogram_series(histogram_series(2, &[(0, 100.0)])).unwrap();
+        collection
+            .add_series(candlestick_series(1, &[(0, 10.0)]))
+            .unwrap();
+        collection
+            .add_histogram_series(histogram_series(2, &[(0, 100.0)]))
+            .unwrap();
 
         collection
             .upsert_paired_points(
@@ -547,8 +556,12 @@ mod tests {
     #[test]
     fn paired_realtime_update_is_atomic_when_either_series_rejects_order() {
         let mut collection = SeriesCollection::new();
-        collection.add_series(candlestick_series(1, &[(0, 10.0), (120_000, 12.0)])).unwrap();
-        collection.add_histogram_series(histogram_series(2, &[(0, 100.0), (60_000, 110.0)])).unwrap();
+        collection
+            .add_series(candlestick_series(1, &[(0, 10.0), (120_000, 12.0)]))
+            .unwrap();
+        collection
+            .add_histogram_series(histogram_series(2, &[(0, 100.0), (60_000, 110.0)]))
+            .unwrap();
         let before = collection.clone();
 
         assert_eq!(
@@ -558,10 +571,12 @@ mod tests {
                 SeriesId::new(2),
                 histogram_point(180_000, 120.0),
             ),
-            Err(SeriesCollectionError::Series(SeriesError::OutOfOrderUpdate {
-                last_timestamp_ms: 60_000,
-                incoming_timestamp_ms: 180_000,
-            }))
+            Err(SeriesCollectionError::Series(
+                SeriesError::OutOfOrderUpdate {
+                    last_timestamp_ms: 60_000,
+                    incoming_timestamp_ms: 180_000,
+                }
+            ))
         );
         assert_eq!(collection, before);
     }
