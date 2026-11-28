@@ -1,7 +1,6 @@
 use crate::infrastructure::cancellation::AsyncCancellationSignal;
 use crate::market::cancellation::CancellationToken;
 
-/// Couples the legacy cooperative flag with a wakeable async signal for one worker session.
 #[derive(Clone, Debug)]
 pub struct SessionCancellation {
     cooperative: CancellationToken,
@@ -16,7 +15,6 @@ impl SessionCancellation {
         }
     }
 
-    /// Publishes both cancellation signals as one session transition.
     pub fn cancel(&self) {
         self.cooperative.cancel();
         self.asynchronous.cancel();
@@ -26,12 +24,10 @@ impl SessionCancellation {
         self.cooperative.is_cancelled()
     }
 
-    /// Returns the compatibility token for existing synchronous provider contracts.
     pub fn cooperative_token(&self) -> CancellationToken {
         self.cooperative.clone()
     }
 
-    /// Waits without polling until this session is cancelled.
     pub async fn cancelled(&self) {
         self.asynchronous.cancelled().await;
     }
