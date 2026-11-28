@@ -145,10 +145,10 @@ mod tests {
     fn shared_time_scale_is_the_sorted_union_of_all_series_timestamps() {
         let mut collection = SeriesCollection::new();
         collection
-            .add_series(&series(1, &[(0, 1.0), (120_000, 3.0)]))
+            .add_series(series(1, &[(0, 1.0), (120_000, 3.0)]))
             .unwrap();
         collection
-            .add_series(&series(2, &[(60_000, 2.0), (120_000, 4.0), (180_000, 5.0)]))
+            .add_series(series(2, &[(60_000, 2.0), (120_000, 4.0), (180_000, 5.0)]))
             .unwrap();
 
         assert_eq!(
