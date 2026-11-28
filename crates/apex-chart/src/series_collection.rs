@@ -560,7 +560,10 @@ mod tests {
                 SeriesId::new(1),
                 [candle_point(120_000, 12.0), candle_point(180_000, 13.0)],
                 SeriesId::new(2),
-                [histogram_point(120_000, 120.0), histogram_point(180_000, 130.0)],
+                [
+                    histogram_point(120_000, 120.0),
+                    histogram_point(180_000, 130.0),
+                ],
             )
             .unwrap();
 
@@ -597,9 +600,14 @@ mod tests {
                 SeriesId::new(1),
                 [candle_point(60_000, 11.0)],
                 SeriesId::new(2),
-                [histogram_point(60_000, 110.0), histogram_point(60_000, 120.0)],
+                [
+                    histogram_point(60_000, 110.0),
+                    histogram_point(60_000, 120.0)
+                ],
             ),
-            Err(SeriesCollectionError::Series(SeriesError::DuplicateTimestamp(60_000)))
+            Err(SeriesCollectionError::Series(
+                SeriesError::DuplicateTimestamp(60_000)
+            ))
         );
         assert_eq!(collection, before);
     }
