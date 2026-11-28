@@ -88,13 +88,17 @@ impl SeriesCollection {
         id: SeriesId,
         point: CandlestickPoint,
     ) -> Result<(), SeriesCollectionError> {
+        let timestamp_ms = point.timestamp_ms();
+        let timestamp_exists = self.time_scale.logical_index(timestamp_ms).is_some();
         let series = self
             .series
             .iter_mut()
             .find(|series| series.id() == id)
             .ok_or(SeriesCollectionError::UnknownSeriesId(id))?;
         series.upsert(point);
-        self.rebuild_time_scale();
+        if !timestamp_exists {
+            self.rebuild_time_scale();
+        }
         Ok(())
     }
 
@@ -103,13 +107,23 @@ impl SeriesCollection {
         id: SeriesId,
         point: CandlestickPoint,
     ) -> Result<(), SeriesCollectionError> {
+        let timestamp_ms = point.timestamp_ms();
+        let timestamp_exists = self.time_scale.logical_index(timestamp_ms).is_some();
+        let last_shared_timestamp = self.time_scale.timestamps().last().copied();
         let series = self
             .series
             .iter_mut()
             .find(|series| series.id() == id)
             .ok_or(SeriesCollectionError::UnknownSeriesId(id))?;
         series.update_last(point)?;
-        self.rebuild_time_scale();
+        if timestamp_exists {
+            return Ok(());
+        }
+        if last_shared_timestamp.is_none_or(|last| timestamp_ms > last) {
+            self.time_scale.push(timestamp_ms);
+        } else {
+            self.rebuild_time_scale();
+        }
         Ok(())
     }
 
