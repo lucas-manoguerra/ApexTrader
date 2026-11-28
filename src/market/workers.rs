@@ -1010,7 +1010,6 @@ mod realtime_tests {
         assert_eq!(batch.updates[0].candle.close, 199.0);
     }
 
- 
     #[test]
     fn realtime_worker_publishes_connection_lifecycle_transitions() {
         struct WorkingProvider;
