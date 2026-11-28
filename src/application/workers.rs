@@ -32,7 +32,10 @@ where
     where
         Execute: FnMut(Request, CancellationToken) -> Response + Send + 'static,
     {
-        Self::spawn_with_cancellation_factory(crate::application::session_cancellation::test_factory(), execute)
+        Self::spawn_with_cancellation_factory(
+            crate::application::session_cancellation::test_factory(),
+            execute,
+        )
     }
 
     pub fn spawn_with_cancellation_factory<Execute>(
