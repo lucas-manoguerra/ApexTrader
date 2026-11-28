@@ -74,9 +74,7 @@ pub fn handle_input(
     if (scroll_delta.x != 0.0 || scroll_delta.y != 0.0)
         && let Some(pos) = ui.input(|input| input.pointer.hover_pos())
     {
-        if let Some((axis, point)) =
-            axis_pointer_coordinates(pos, interaction_rect, &layout)
-        {
+        if let Some((axis, point)) = axis_pointer_coordinates(pos, interaction_rect, &layout) {
             let event = InteractionEvent::Scroll(ScrollEvent {
                 axis: Some(axis),
                 delta_x: scroll_delta.x as f64,
