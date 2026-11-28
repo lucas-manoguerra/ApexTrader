@@ -1,26 +1,27 @@
-use tokio_util::sync::CancellationToken;
+use tokio::sync::watch;
 
 /// Async notification primitive kept inside the infrastructure boundary.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub(crate) struct AsyncCancellationSignal {
-    token: CancellationToken,
+    sender: watch::Sender<bool>,
 }
 
 impl AsyncCancellationSignal {
     pub(crate) fn new() -> Self {
-        Self::default()
+        let (sender, _) = watch::channel(false);
+        Self { sender }
     }
 
     pub(crate) fn cancel(&self) {
-        self.token.cancel();
+        self.sender.send_replace(true);
     }
 
     pub(crate) async fn cancelled(&self) {
-        self.token.cancelled().await;
-    }
-
-    #[cfg(test)]
-    pub(crate) fn is_cancelled(&self) -> bool {
-        self.token.is_cancelled()
+        let mut receiver = self.sender.subscribe();
+        if *receiver.borrow_and_update() {
+            return;
+        }
+        // changed observes updates that race with the initial state check.
+        let _ = receiver.changed().await;
     }
 }
