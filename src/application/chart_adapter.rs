@@ -22,9 +22,9 @@ pub enum MarketCandleChartAdapterError {
         close_time_ms: i64,
     },
     #[error("punto OHLC incompatible con apex-chart: {0:?}")]
-    Candlestick(#[from] CandlestickPointError),
+    Candlestick(CandlestickPointError),
     #[error("punto de volumen incompatible con apex-chart: {0:?}")]
-    Histogram(#[from] HistogramPointError),
+    Histogram(HistogramPointError),
 }
 
 pub fn adapt_market_candle(
@@ -55,8 +55,10 @@ pub fn adapt_market_candle(
         candle.high(),
         candle.low(),
         candle.close(),
-    )?;
-    let histogram = HistogramPoint::new(time, candle.volume())?;
+    )
+    .map_err(MarketCandleChartAdapterError::Candlestick)?;
+    let histogram = HistogramPoint::new(time, candle.volume())
+        .map_err(MarketCandleChartAdapterError::Histogram)?;
 
     Ok(MarketCandleChartPoints {
         candlestick,
@@ -158,15 +160,7 @@ mod tests {
     fn invalid_and_overflowing_time_ranges_are_rejected() {
         let zero_duration = market_candle(1_000, 1_000, 100.0, 105.0, 95.0, 102.0, 10.0);
         let inverted = market_candle(2_000, 1_000, 100.0, 105.0, 95.0, 102.0, 10.0);
-        let overflowing = market_candle(
-            i64::MIN,
-            i64::MAX,
-            100.0,
-            105.0,
-            95.0,
-            102.0,
-            10.0,
-        );
+        let overflowing = market_candle(i64::MIN, i64::MAX, 100.0, 105.0, 95.0, 102.0, 10.0);
 
         for source in [zero_duration, inverted, overflowing] {
             assert!(matches!(
