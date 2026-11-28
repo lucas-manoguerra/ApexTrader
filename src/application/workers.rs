@@ -6,7 +6,7 @@ fn join_in_background(thread: JoinHandle<()>) {
         });
 }
 
-use crate::application::session_cancellation::SessionCancellation;
+use crate::application::session_cancellation::{SessionCancellation, SessionCancellationFactory};
 use crate::market::cancellation::CancellationToken;
 use std::sync::{Arc, Condvar, Mutex, mpsc};
 use std::thread::{self, JoinHandle};
@@ -27,7 +27,18 @@ where
     Request: Send + 'static,
     Response: Send + 'static,
 {
-    pub fn spawn<Execute>(mut execute: Execute) -> Self
+    #[cfg(test)]
+    fn spawn<Execute>(execute: Execute) -> Self
+    where
+        Execute: FnMut(Request, CancellationToken) -> Response + Send + 'static,
+    {
+        Self::spawn_with_cancellation_factory(crate::application::session_cancellation::test_factory(), execute)
+    }
+
+    pub fn spawn_with_cancellation_factory<Execute>(
+        cancellation_factory: SessionCancellationFactory,
+        mut execute: Execute,
+    ) -> Self
     where
         Execute: FnMut(Request, CancellationToken) -> Response + Send + 'static,
     {
@@ -40,6 +51,7 @@ where
             Condvar::new(),
         ));
         let worker_state = Arc::clone(&state);
+        let worker_cancellation_factory = Arc::clone(&cancellation_factory);
         let (result_tx, results) = mpsc::sync_channel(1);
 
         let thread = thread::Builder::new()
@@ -57,7 +69,7 @@ where
                         }
 
                         let request = state.pending.take().expect("pending request checked");
-                        let cancellation = SessionCancellation::new();
+                        let cancellation = worker_cancellation_factory();
                         state.active = Some(cancellation.clone());
                         (request, cancellation)
                     };
@@ -513,7 +525,8 @@ pub struct RealtimeWorker {
 }
 
 impl RealtimeWorker {
-    pub fn spawn(
+    #[cfg(test)]
+    fn spawn(
         provider: Box<dyn RealtimeMarketDataProvider>,
         interval: Duration,
         capacity: usize,
@@ -526,7 +539,8 @@ impl RealtimeWorker {
         )
     }
 
-    pub fn spawn_with_factory<Initialize>(
+    #[cfg(test)]
+    fn spawn_with_factory<Initialize>(
         initialize: Initialize,
         interval: Duration,
         capacity: usize,
@@ -538,7 +552,8 @@ impl RealtimeWorker {
         Self::spawn_with_session_factory(0, initialize, interval, capacity)
     }
 
-    pub fn spawn_with_session_factory<Initialize>(
+    #[cfg(test)]
+    fn spawn_with_session_factory<Initialize>(
         session_id: u64,
         mut initialize: Initialize,
         interval: Duration,
@@ -548,7 +563,27 @@ impl RealtimeWorker {
         Initialize:
             FnMut() -> Result<Box<dyn RealtimeMarketDataProvider>, MarketError> + Send + 'static,
     {
-        let cancellation = SessionCancellation::new();
+        Self::spawn_with_session_cancellation_factory(
+            session_id,
+            initialize,
+            interval,
+            capacity,
+            crate::application::session_cancellation::test_factory(),
+        )
+    }
+
+    pub fn spawn_with_session_cancellation_factory<Initialize>(
+        session_id: u64,
+        mut initialize: Initialize,
+        interval: Duration,
+        capacity: usize,
+        cancellation_factory: SessionCancellationFactory,
+    ) -> Self
+    where
+        Initialize:
+            FnMut() -> Result<Box<dyn RealtimeMarketDataProvider>, MarketError> + Send + 'static,
+    {
+        let cancellation = cancellation_factory();
         let worker_cancellation = cancellation.clone();
         let mailbox = RealtimeMailbox::new(capacity);
         let worker_mailbox = mailbox.clone();
