@@ -558,7 +558,7 @@ impl RealtimeWorker {
     #[cfg(test)]
     fn spawn_with_session_factory<Initialize>(
         session_id: u64,
-        mut initialize: Initialize,
+        initialize: Initialize,
         interval: Duration,
         capacity: usize,
     ) -> Self
