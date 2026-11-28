@@ -25,6 +25,7 @@ impl Default for ScrollOptions {
 pub struct ScaleOptions {
     pub secondary_mouse_drag: bool,
     pub vertical_mouse_wheel: bool,
+    pub wheel_zoom_sensitivity_percent: u16,
     pub axis_pressed_mouse_move: AxisPressedMouseMoveOptions,
     pub axis_double_click_reset: AxisDoubleClickResetOptions,
 }
@@ -34,6 +35,7 @@ impl Default for ScaleOptions {
         Self {
             secondary_mouse_drag: true,
             vertical_mouse_wheel: true,
+            wheel_zoom_sensitivity_percent: 250,
             axis_pressed_mouse_move: AxisPressedMouseMoveOptions::default(),
             axis_double_click_reset: AxisDoubleClickResetOptions::default(),
         }
