@@ -25,11 +25,12 @@ impl SeriesCollection {
         Self::default()
     }
 
-    pub fn add_series(
-        &mut self,
-        series: CandlestickSeries,
-    ) -> Result<(), SeriesCollectionError> {
-        if self.series.iter().any(|existing| existing.id() == series.id()) {
+    pub fn add_series(&mut self, series: CandlestickSeries) -> Result<(), SeriesCollectionError> {
+        if self
+            .series
+            .iter()
+            .any(|existing| existing.id() == series.id())
+        {
             return Err(SeriesCollectionError::DuplicateSeriesId(series.id()));
         }
 
@@ -89,7 +90,7 @@ impl SeriesCollection {
         point: CandlestickPoint,
     ) -> Result<(), SeriesCollectionError> {
         let timestamp_ms = point.timestamp_ms();
-        let timestamp_exists = self.time_scale.logical_index(timestamp_ms).is_some();
+        let timestamp_exists = self.time_scale.timestamps().binary_search(&timestamp_ms).is_ok();
         let series = self
             .series
             .iter_mut()
@@ -108,7 +109,7 @@ impl SeriesCollection {
         point: CandlestickPoint,
     ) -> Result<(), SeriesCollectionError> {
         let timestamp_ms = point.timestamp_ms();
-        let timestamp_exists = self.time_scale.logical_index(timestamp_ms).is_some();
+        let timestamp_exists = self.time_scale.timestamps().binary_search(&timestamp_ms).is_ok();
         let last_shared_timestamp = self.time_scale.timestamps().last().copied();
         let series = self
             .series
@@ -128,12 +129,11 @@ impl SeriesCollection {
     }
 
     fn rebuild_time_scale(&mut self) {
-        self.time_scale.rebuild_from_series(self.series.iter().map(|series| {
-            series
-                .points()
+        self.time_scale.rebuild_from_series(
+            self.series
                 .iter()
-                .map(|point| point.timestamp_ms())
-        }));
+                .map(|series| series.points().iter().map(|point| point.timestamp_ms())),
+        );
     }
 }
 
@@ -150,7 +150,11 @@ mod tests {
     fn series(id: u64, points: &[(i64, f64)]) -> CandlestickSeries {
         let mut series = CandlestickSeries::new(SeriesId::new(id));
         series
-            .replace_all(points.iter().map(|(timestamp, close)| point(*timestamp, *close)))
+            .replace_all(
+                points
+                    .iter()
+                    .map(|(timestamp, close)| point(*timestamp, *close)),
+            )
             .unwrap();
         series
     }
@@ -188,8 +192,12 @@ mod tests {
     #[test]
     fn removing_a_series_rebuilds_the_shared_time_scale() {
         let mut collection = SeriesCollection::new();
-        collection.add_series(series(1, &[(0, 1.0), (60_000, 2.0)])).unwrap();
-        collection.add_series(series(2, &[(60_000, 3.0), (120_000, 4.0)])).unwrap();
+        collection
+            .add_series(series(1, &[(0, 1.0), (60_000, 2.0)]))
+            .unwrap();
+        collection
+            .add_series(series(2, &[(60_000, 3.0), (120_000, 4.0)]))
+            .unwrap();
 
         let removed = collection.remove_series(SeriesId::new(1)).unwrap();
 
@@ -213,7 +221,9 @@ mod tests {
         collection.add_series(series(1, &[(0, 1.0)])).unwrap();
         collection.add_series(series(2, &[(60_000, 2.0)])).unwrap();
 
-        collection.upsert_point(SeriesId::new(1), point(120_000, 3.0)).unwrap();
+        collection
+            .upsert_point(SeriesId::new(1), point(120_000, 3.0))
+            .unwrap();
         assert_eq!(collection.time_scale().timestamps(), &[0, 60_000, 120_000]);
 
         collection
@@ -221,7 +231,9 @@ mod tests {
             .unwrap();
         assert_eq!(collection.time_scale().timestamps(), &[60_000, 180_000]);
 
-        collection.update_last(SeriesId::new(2), point(120_000, 5.0)).unwrap();
+        collection
+            .update_last(SeriesId::new(2), point(120_000, 5.0))
+            .unwrap();
         assert_eq!(collection.time_scale().timestamps(), &[120_000, 180_000]);
     }
 
