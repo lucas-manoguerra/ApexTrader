@@ -637,7 +637,10 @@ mod tests {
                 SeriesId::new(1),
                 [candle_point(60_000, 11.0), candle_point(120_000, 12.0)],
                 SeriesId::new(2),
-                [histogram_point(60_000, 110.0), histogram_point(180_000, 130.0)],
+                [
+                    histogram_point(60_000, 110.0),
+                    histogram_point(180_000, 130.0)
+                ],
             ),
             Err(SeriesCollectionError::MismatchedPairedSeriesTimestamps {
                 candlestick_timestamp_ms: Some(120_000),
