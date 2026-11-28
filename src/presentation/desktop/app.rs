@@ -1,7 +1,7 @@
 use crate::application::commands::load_candles::{LoadCandles, LoadCandlesResult};
-use crate::application::session_cancellation::SessionCancellationFactory;
 #[cfg(test)]
 use crate::application::commands::load_historical_data::LoadHistoricalData;
+use crate::application::session_cancellation::SessionCancellationFactory;
 use crate::application::workers::{LatestRequestWorker, RealtimeConnectionState, RealtimeWorker};
 use crate::chart::layout::ChartLayout;
 use crate::domain::chart::chart_data::ChartDataPoint;
@@ -710,10 +710,9 @@ impl ApexTraderApp {
 
         let market_data_provider: Arc<dyn MarketDataProvider> = Arc::from(market_data_provider);
         let worker_provider = Arc::clone(&market_data_provider);
-        let historical_worker =
-            LatestRequestWorker::spawn_with_cancellation_factory(
-                Arc::clone(&cancellation_factory),
-                move |request: HistoricalRequest, cancellation| {
+        let historical_worker = LatestRequestWorker::spawn_with_cancellation_factory(
+            Arc::clone(&cancellation_factory),
+            move |request: HistoricalRequest, cancellation| {
                 let result = LoadCandles::execute_cancellable(
                     worker_provider.as_ref(),
                     request.symbol.clone(),
@@ -726,7 +725,8 @@ impl ApexTraderApp {
                     symbol: request.symbol,
                     result,
                 }
-            });
+            },
+        );
         let active_symbol = symbol.clone();
         let generation_id = 1;
         historical_worker.request(HistoricalRequest {
