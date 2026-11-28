@@ -858,7 +858,17 @@ mod tests {
         let zoom_x_before = viewport.zoom_x();
         let zoom_y_before = viewport.zoom_y();
         let anchor_x = 700.0;
+        let anchor_y = 324.0;
         let logical_under_cursor = viewport.screen_to_logical(anchor_x, 1920.0);
+        let (price_range, price_center) = viewport.price_scale_reference();
+        let price_under_cursor = transforms::screen_y_to_price(
+            anchor_y,
+            1080.0,
+            price_range,
+            viewport.zoom_y(),
+            viewport.offset_y(),
+            price_center,
+        );
 
         controller.on_event(
             &mut viewport,
@@ -868,17 +878,27 @@ mod tests {
                 delta_y: 100.0,
                 axis: None,
                 x: anchor_x,
-                y: 324.0,
+                y: anchor_y,
                 modifiers: Modifiers::default(),
             }),
         );
 
         assert!(viewport.zoom_x() > zoom_x_before);
-        assert_eq!(viewport.zoom_y(), zoom_y_before);
+        assert!(viewport.zoom_y() > zoom_y_before);
         assert!(
             (viewport.screen_to_logical(anchor_x, 1920.0) - logical_under_cursor).abs() < 1e-9,
             "el zoom temporal debe conservar la coordenada lógica bajo el cursor"
         );
+        let (next_price_range, next_price_center) = viewport.price_scale_reference();
+        let next_price_under_cursor = transforms::screen_y_to_price(
+            anchor_y,
+            1080.0,
+            next_price_range,
+            viewport.zoom_y(),
+            viewport.offset_y(),
+            next_price_center,
+        );
+        assert!((price_under_cursor - next_price_under_cursor).abs() < 1e-8);
     }
 
     #[test]
@@ -930,7 +950,7 @@ mod tests {
         );
 
         assert!(viewport.zoom_x() > initial_zoom_x);
-        assert_eq!(viewport.zoom_y(), initial_zoom_y);
+        assert!(viewport.zoom_y() > initial_zoom_y);
         assert!(viewport.offset_x() < initial_offset);
     }
 
