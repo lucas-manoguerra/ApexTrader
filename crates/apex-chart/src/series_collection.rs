@@ -242,7 +242,10 @@ mod tests {
         collection
             .update_last(SeriesId::new(2), point(120_000, 5.0))
             .unwrap();
-        assert_eq!(collection.time_scale().timestamps(), &[60_000, 120_000, 180_000]);
+        assert_eq!(
+            collection.time_scale().timestamps(),
+            &[60_000, 120_000, 180_000]
+        );
     }
 
     #[test]
