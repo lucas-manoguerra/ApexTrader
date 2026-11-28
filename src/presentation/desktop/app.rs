@@ -1,6 +1,7 @@
 use crate::application::commands::load_candles::{LoadCandles, LoadCandlesResult};
 #[cfg(test)]
 use crate::application::commands::load_historical_data::LoadHistoricalData;
+use crate::application::workers::{LatestRequestWorker, RealtimeConnectionState, RealtimeWorker};
 use crate::chart::layout::ChartLayout;
 use crate::domain::chart::chart_data::ChartDataPoint;
 use crate::domain::chart_state::ChartState;
@@ -15,7 +16,6 @@ use crate::market::errors::MarketError;
 use crate::market::gap_recovery::{HistoricalGap, detect_gap};
 use crate::market::provider::{MarketDataProvider, RealtimeMarketDataProvider};
 use crate::market::symbol::Symbol;
-use crate::market::workers::{LatestRequestWorker, RealtimeConnectionState, RealtimeWorker};
 use crate::presentation::input::egui::{self as input_egui, InputHandler};
 use crate::renderer::{
     ChartRenderer, ChartScene, InvalidationMask, InvalidationReason, create_renderer,
