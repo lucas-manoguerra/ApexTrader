@@ -108,7 +108,7 @@ impl Viewport {
             zoom_y: 1.0,
             offset_x: 0.0,
             offset_y: 0.0,
-            zoom_step: 0.01,
+            zoom_step: 0.08,
             min_zoom: 0.1,
             max_zoom: 10.0,
             price_scale_range: 1.0,
@@ -365,6 +365,14 @@ impl Viewport {
 
     pub fn zoom_step(&self) -> f64 {
         self.zoom_step
+    }
+
+    pub fn set_zoom_step(&mut self, value: f64) -> bool {
+        if !value.is_finite() || !(0.01..=0.50).contains(&value) {
+            return false;
+        }
+        self.zoom_step = value;
+        true
     }
 
     pub fn min_zoom(&self) -> f64 {
@@ -894,6 +902,25 @@ impl Default for Viewport {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn zoom_step_defaults_to_eight_percent_and_accepts_user_configuration() {
+        let mut viewport = Viewport::new();
+
+        assert_eq!(viewport.zoom_step(), 0.08);
+        assert!(viewport.set_zoom_step(0.12));
+        assert_eq!(viewport.zoom_step(), 0.12);
+    }
+
+    #[test]
+    fn zoom_step_rejects_values_outside_supported_range_without_mutating() {
+        let mut viewport = Viewport::new();
+
+        for value in [0.0, 0.009, 0.501, f64::NAN, f64::INFINITY] {
+            assert!(!viewport.set_zoom_step(value));
+            assert_eq!(viewport.zoom_step(), 0.08);
+        }
+    }
 
     #[test]
     fn automatic_price_scale_tracks_the_visible_price_range() {
