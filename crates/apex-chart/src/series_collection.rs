@@ -226,6 +226,29 @@ mod tests {
     }
 
     #[test]
+    fn realtime_append_extends_the_shared_scale_incrementally_and_deduplicates() {
+        let mut collection = SeriesCollection::new();
+        collection.add_series(series(1, &[(0, 1.0), (60_000, 2.0)])).unwrap();
+        collection.add_series(series(2, &[(60_000, 3.0), (120_000, 4.0)])).unwrap();
+
+        collection
+            .update_last(SeriesId::new(1), point(180_000, 5.0))
+            .unwrap();
+        assert_eq!(
+            collection.time_scale().timestamps(),
+            &[0, 60_000, 120_000, 180_000]
+        );
+
+        collection
+            .update_last(SeriesId::new(2), point(180_000, 6.0))
+            .unwrap();
+        assert_eq!(
+            collection.time_scale().timestamps(),
+            &[0, 60_000, 120_000, 180_000]
+        );
+    }
+
+    #[test]
     fn unknown_series_updates_return_an_error_without_changing_the_scale() {
         let mut collection = SeriesCollection::new();
         collection.add_series(series(1, &[(0, 1.0)])).unwrap();
