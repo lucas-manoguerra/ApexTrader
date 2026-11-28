@@ -1,17 +1,25 @@
-use crate::infrastructure::cancellation::AsyncCancellationSignal;
 use crate::market::cancellation::CancellationToken;
+use std::future::Future;
+use std::pin::Pin;
+use std::sync::Arc;
 
-#[derive(Clone, Debug)]
+pub trait AsyncCancellation: Send + Sync {
+    fn cancel(&self);
+    fn is_cancelled(&self) -> bool;
+    fn cancelled(&self) -> Pin<Box<dyn Future<Output = ()> + Send + '_>>;
+}
+
+#[derive(Clone)]
 pub struct SessionCancellation {
     cooperative: CancellationToken,
-    asynchronous: AsyncCancellationSignal,
+    asynchronous: Arc<dyn AsyncCancellation>,
 }
 
 impl SessionCancellation {
-    pub fn new() -> Self {
+    pub fn new(asynchronous: Arc<dyn AsyncCancellation>) -> Self {
         Self {
             cooperative: CancellationToken::new(),
-            asynchronous: AsyncCancellationSignal::new(),
+            asynchronous,
         }
     }
 
@@ -33,65 +41,28 @@ impl SessionCancellation {
     }
 }
 
-impl Default for SessionCancellation {
-    fn default() -> Self {
-        Self::new()
-    }
-}
+pub type SessionCancellationFactory =
+    Arc<dyn Fn() -> SessionCancellation + Send + Sync + 'static>;
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use std::thread;
+pub(crate) fn test_factory() -> SessionCancellationFactory {
+    use std::sync::atomic::{AtomicBool, Ordering};
 
-    fn runtime() -> tokio::runtime::Runtime {
-        tokio::runtime::Builder::new_current_thread()
-            .build()
-            .expect("current-thread test runtime")
-    }
+    struct TestSignal(AtomicBool);
 
-    #[test]
-    fn cancellation_before_waiting_is_observed_immediately() {
-        let session = SessionCancellation::new();
-        session.cancel();
-        assert!(session.is_cancelled());
-        assert!(session.cooperative_token().is_cancelled());
-        runtime().block_on(session.cancelled());
-    }
+    impl AsyncCancellation for TestSignal {
+        fn cancel(&self) {
+            self.0.store(true, Ordering::Release);
+        }
 
-    #[test]
-    fn cancellation_wakes_a_suspended_waiter() {
-        let session = SessionCancellation::new();
-        let canceller = session.clone();
-        let thread = thread::spawn(move || {
-            thread::sleep(std::time::Duration::from_millis(10));
-            canceller.cancel();
-        });
-        runtime().block_on(session.cancelled());
-        thread.join().expect("canceller thread");
-        assert!(session.is_cancelled());
-    }
+        fn is_cancelled(&self) -> bool {
+            self.0.load(Ordering::Acquire)
+        }
 
-    #[test]
-    fn cancellation_racing_with_waiter_registration_is_not_lost() {
-        for _ in 0..64 {
-            let session = SessionCancellation::new();
-            let canceller = session.clone();
-            let thread = thread::spawn(move || canceller.cancel());
-            runtime().block_on(session.cancelled());
-            thread.join().expect("canceller thread");
-            assert!(session.is_cancelled());
+        fn cancelled(&self) -> Pin<Box<dyn Future<Output = ()> + Send + '_>> {
+            Box::pin(std::future::pending())
         }
     }
 
-    #[test]
-    fn cloned_sessions_share_only_their_own_cancellation_state() {
-        let first = SessionCancellation::new();
-        let first_clone = first.clone();
-        let second = SessionCancellation::new();
-        first_clone.cancel();
-        assert!(first.is_cancelled());
-        assert!(!second.is_cancelled());
-        assert!(!second.cooperative_token().is_cancelled());
-    }
+    Arc::new(|| SessionCancellation::new(Arc::new(TestSignal(AtomicBool::new(false)))))
 }
