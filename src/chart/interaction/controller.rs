@@ -467,11 +467,11 @@ impl InteractionController {
             return InteractionResult::default();
         }
 
-        if ev.axis == Some(ScaleAxis::Price) {
-            if !self.options.scale.vertical_mouse_wheel
-                || viewport.price_scale_locked()
-                || ev.delta_y == 0.0
-            {
+        if let Some(axis) = ev.axis {
+            if !self.options.scale.vertical_mouse_wheel || ev.delta_y == 0.0 {
+                return InteractionResult::default();
+            }
+            if matches!(axis, ScaleAxis::Price) && viewport.price_scale_locked() {
                 return InteractionResult::default();
             }
 
@@ -482,15 +482,34 @@ impl InteractionController {
             }
 
             let mut next = *viewport;
-            next.set_price_scale_auto(false);
+            let (zoom_x, zoom_y, center_x, center_y) = match axis {
+                ScaleAxis::Time => (
+                    next.zoom_x() * factor,
+                    next.zoom_y(),
+                    ev.x / self.screen_width,
+                    0.5,
+                ),
+                ScaleAxis::Price => {
+                    next.set_price_scale_auto(false);
+                    (
+                        next.zoom_x() * factor,
+                        next.zoom_y() * factor,
+                        0.5,
+                        ev.y / self.screen_height,
+                    )
+                }
+            };
             next.zoom_to_at(
-                next.zoom_x(),
-                next.zoom_y() * factor,
-                0.5,
-                ev.y / self.screen_height,
+                zoom_x,
+                zoom_y,
+                center_x,
+                center_y,
                 self.screen_width,
                 self.screen_height,
             );
+            next.clamp_zoom_to_candles(candle_count, self.screen_width);
+            next.clamp_pan_to_candles(candle_count, self.screen_width);
+
             let changed = next != *viewport;
             if changed {
                 *viewport = next;
@@ -695,7 +714,7 @@ mod tests {
     }
 
     #[test]
-    fn price_axis_wheel_zooms_vertical_scale_around_cursor_without_changing_time_scale() {
+    fn price_axis_wheel_zooms_both_scales_around_price_cursor() {
         let mut viewport = make_viewport();
         viewport.update_auto_price_scale(90.0, 110.0);
         let mut controller = InteractionController::new(1920.0, 1080.0);
@@ -738,8 +757,8 @@ mod tests {
         assert!(result.viewport_changed);
         let expected_factor = (1.0 + viewport.zoom_step()).powf(100.0 / 40.0);
         assert!((viewport.zoom_y() / zoom_y_before - expected_factor).abs() < 1e-12);
-        assert_eq!(viewport.zoom_x(), zoom_x_before);
-        assert_eq!(viewport.offset_x(), offset_x_before);
+        assert!((viewport.zoom_x() / zoom_x_before - expected_factor).abs() < 1e-12);
+        assert_ne!(viewport.offset_x(), offset_x_before);
         assert!(!viewport.price_scale_auto());
         assert!((price_under_cursor - next_price_under_cursor).abs() < 1e-8);
     }
