@@ -6,13 +6,14 @@ fn join_in_background(thread: JoinHandle<()>) {
         });
 }
 
+use crate::application::session_cancellation::SessionCancellation;
 use crate::market::cancellation::CancellationToken;
 use std::sync::{Arc, Condvar, Mutex, mpsc};
 use std::thread::{self, JoinHandle};
 
 struct WorkerState<Request> {
     pending: Option<Request>,
-    active: Option<CancellationToken>,
+    active: Option<SessionCancellation>,
     shutdown: bool,
 }
 pub struct LatestRequestWorker<Request, Response> {
@@ -56,13 +57,13 @@ where
                         }
 
                         let request = state.pending.take().expect("pending request checked");
-                        let cancellation = CancellationToken::new();
+                        let cancellation = SessionCancellation::new();
                         state.active = Some(cancellation.clone());
                         (request, cancellation)
                     };
 
                     let (request, cancellation) = request;
-                    let response = execute(request, cancellation.clone());
+                    let response = execute(request, cancellation.cooperative_token());
                     let shutting_down = {
                         let (lock, _) = &*worker_state;
                         let mut state = lock.lock().expect("market worker mutex poisoned");
@@ -506,7 +507,7 @@ impl RealtimeMailbox {
 }
 pub struct RealtimeWorker {
     session_id: u64,
-    cancellation: CancellationToken,
+    cancellation: SessionCancellation,
     mailbox: RealtimeMailbox,
     thread: Option<JoinHandle<()>>,
 }
@@ -547,7 +548,7 @@ impl RealtimeWorker {
         Initialize:
             FnMut() -> Result<Box<dyn RealtimeMarketDataProvider>, MarketError> + Send + 'static,
     {
-        let cancellation = CancellationToken::new();
+        let cancellation = SessionCancellation::new();
         let worker_cancellation = cancellation.clone();
         let mailbox = RealtimeMailbox::new(capacity);
         let worker_mailbox = mailbox.clone();
@@ -576,7 +577,7 @@ impl RealtimeWorker {
                                 consecutive_errors = consecutive_errors.saturating_add(1);
                                 if !sleep_cancellable(
                                     retry_delay(interval, consecutive_errors),
-                                    &worker_cancellation,
+                                    &worker_cancellation.cooperative_token(),
                                 ) {
                                     break;
                                 }
@@ -588,14 +589,14 @@ impl RealtimeWorker {
                     let result = provider
                         .as_mut()
                         .expect("provider initialized")
-                        .next_update_cancellable(&worker_cancellation);
+                        .next_update_cancellable(&worker_cancellation.cooperative_token());
                     match result {
                         Ok(update) => {
                             consecutive_errors = 0;
                             has_connected = true;
                             worker_mailbox.publish_status(RealtimeConnectionState::Connected);
-                            if !worker_mailbox.publish(update, &worker_cancellation)
-                                || !sleep_cancellable(interval, &worker_cancellation)
+                            if !worker_mailbox.publish(update, &worker_cancellation.cooperative_token())
+                                || !sleep_cancellable(interval, &worker_cancellation.cooperative_token())
                             {
                                 break;
                             }
@@ -608,7 +609,7 @@ impl RealtimeWorker {
                             consecutive_errors = consecutive_errors.saturating_add(1);
                             if !sleep_cancellable(
                                 retry_delay(interval, consecutive_errors),
-                                &worker_cancellation,
+                                &worker_cancellation.cooperative_token(),
                             ) {
                                 break;
                             }
