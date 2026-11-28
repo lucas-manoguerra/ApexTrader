@@ -163,7 +163,7 @@ impl ChartLayout {
             self.time_axis,
         ]
         .into_iter()
-        .all(|rect| within_full(rect))
+        .all(&within_full)
             && self.price_axis_left.left == self.full.left
             && self.price_axis_left.right == self.plot.left
             && self.price_axis_left.top == self.plot.top
