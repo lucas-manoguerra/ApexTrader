@@ -1,3 +1,4 @@
+use crate::infrastructure::cancellation::session_cancellation_factory;
 use crate::logging::init as init_logging;
 use crate::market::mock::MockMarketDataProvider;
 use crate::market::mock_realtime::MockRealtimeMarketDataProvider;
@@ -14,6 +15,8 @@ pub fn run() -> eframe::Result {
     }
 
     tracing::info!("Iniciando ApexTrader");
+
+    let cancellation_factory = session_cancellation_factory();
 
     let native_options = eframe::NativeOptions {
         renderer: eframe::Renderer::Wgpu,
@@ -47,6 +50,7 @@ pub fn run() -> eframe::Result {
                 creation_context,
                 market_data_provider,
                 realtime_provider_factory,
+                cancellation_factory,
             )))
         }),
     )
