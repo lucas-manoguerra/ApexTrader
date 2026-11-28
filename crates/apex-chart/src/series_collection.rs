@@ -31,9 +31,7 @@ impl ChartSeries {
 
     fn timestamps(&self) -> impl Iterator<Item = i64> + '_ {
         match self {
-            Self::Candlestick(series) => {
-                SeriesTimestamps::Candlestick(series.points().iter())
-            }
+            Self::Candlestick(series) => SeriesTimestamps::Candlestick(series.points().iter()),
             Self::Histogram(series) => SeriesTimestamps::Histogram(series.points().iter()),
         }
     }
@@ -92,10 +90,7 @@ impl SeriesCollection {
         self.add_chart_series(ChartSeries::Histogram(series))
     }
 
-    pub fn add_chart_series(
-        &mut self,
-        series: ChartSeries,
-    ) -> Result<(), SeriesCollectionError> {
+    pub fn add_chart_series(&mut self, series: ChartSeries) -> Result<(), SeriesCollectionError> {
         let id = series.id();
         if self.series.iter().any(|existing| existing.id() == id) {
             return Err(SeriesCollectionError::DuplicateSeriesId(id));
@@ -475,10 +470,7 @@ mod tests {
             .replace_histogram_points(SeriesId::new(2), [histogram_point(180_000, 4.0)])
             .unwrap();
 
-        assert_eq!(
-            collection.time_scale().timestamps(),
-            &[0, 180_000]
-        );
+        assert_eq!(collection.time_scale().timestamps(), &[0, 180_000]);
     }
 
     #[test]
@@ -547,18 +539,12 @@ mod tests {
         collection
             .upsert_point(SeriesId::new(1), candle_point(120_000, 3.0))
             .unwrap();
-        assert_eq!(
-            collection.time_scale().timestamps(),
-            &[0, 60_000, 120_000]
-        );
+        assert_eq!(collection.time_scale().timestamps(), &[0, 60_000, 120_000]);
 
         collection
             .replace_series_points(SeriesId::new(1), [candle_point(180_000, 4.0)])
             .unwrap();
-        assert_eq!(
-            collection.time_scale().timestamps(),
-            &[60_000, 180_000]
-        );
+        assert_eq!(collection.time_scale().timestamps(), &[60_000, 180_000]);
 
         collection
             .update_last(SeriesId::new(2), candle_point(120_000, 5.0))
