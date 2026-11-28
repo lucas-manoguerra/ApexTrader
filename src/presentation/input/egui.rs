@@ -73,21 +73,37 @@ pub fn handle_input(
     let scroll_delta = ui.input(|input| input.smooth_scroll_delta);
     if (scroll_delta.x != 0.0 || scroll_delta.y != 0.0)
         && let Some(pos) = ui.input(|input| input.pointer.hover_pos())
-        && let Some((screen_point, chart_point)) =
-            pointer_coordinates(pos, interaction_rect, &layout)
     {
-        let event = InteractionEvent::Scroll(ScrollEvent {
-            delta_x: scroll_delta.x as f64,
-            delta_y: scroll_delta.y as f64,
-            x: chart_point.x,
-            y: chart_point.y,
-            modifiers: Modifiers::default(),
-        });
-        input_handler
-            .controller
-            .on_event(chart.viewport_mut(), candle_count, &event);
-
-        input_handler.crosshair_pos = Some(screen_point);
+        if let Some((ScaleAxis::Price, point)) =
+            axis_pointer_coordinates(pos, interaction_rect, &layout)
+        {
+            let event = InteractionEvent::Scroll(ScrollEvent {
+                axis: Some(ScaleAxis::Price),
+                delta_x: scroll_delta.x as f64,
+                delta_y: scroll_delta.y as f64,
+                x: point.x,
+                y: point.y,
+                modifiers: Modifiers::default(),
+            });
+            input_handler
+                .controller
+                .on_event(chart.viewport_mut(), candle_count, &event);
+        } else if let Some((screen_point, chart_point)) =
+            pointer_coordinates(pos, interaction_rect, &layout)
+        {
+            let event = InteractionEvent::Scroll(ScrollEvent {
+                axis: None,
+                delta_x: scroll_delta.x as f64,
+                delta_y: scroll_delta.y as f64,
+                x: chart_point.x,
+                y: chart_point.y,
+                modifiers: Modifiers::default(),
+            });
+            input_handler
+                .controller
+                .on_event(chart.viewport_mut(), candle_count, &event);
+            input_handler.crosshair_pos = Some(screen_point);
+        }
     }
 
     if response.double_clicked_by(egui::PointerButton::Primary)
