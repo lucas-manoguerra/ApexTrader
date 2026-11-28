@@ -96,9 +96,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "apex-chart"
+version = "0.1.0"
+
+[[package]]
 name = "apex-trader"
 version = "0.1.0"
 dependencies = [
+ "apex-chart",
  "bytemuck",
  "bytemuck_derive",
  "eframe",
