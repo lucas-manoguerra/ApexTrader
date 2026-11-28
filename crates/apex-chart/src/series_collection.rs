@@ -564,7 +564,7 @@ mod tests {
             .add_series(candlestick_series(1, &[(0, 10.0), (120_000, 12.0)]))
             .unwrap();
         collection
-            .add_histogram_series(histogram_series(2, &[(0, 100.0), (60_000, 110.0)]))
+            .add_histogram_series(histogram_series(2, &[(0, 100.0), (240_000, 110.0)]))
             .unwrap();
         let before = collection.clone();
 
@@ -577,7 +577,7 @@ mod tests {
             ),
             Err(SeriesCollectionError::Series(
                 SeriesError::OutOfOrderUpdate {
-                    last_timestamp_ms: 60_000,
+                    last_timestamp_ms: 240_000,
                     incoming_timestamp_ms: 180_000,
                 }
             ))
@@ -626,8 +626,12 @@ mod tests {
     #[test]
     fn clear_removes_all_series_and_shared_time_coordinates() {
         let mut collection = SeriesCollection::new();
-        collection.add_series(candlestick_series(1, &[(0, 10.0)])).unwrap();
-        collection.add_histogram_series(histogram_series(2, &[(60_000, 100.0)])).unwrap();
+        collection
+            .add_series(candlestick_series(1, &[(0, 10.0)]))
+            .unwrap();
+        collection
+            .add_histogram_series(histogram_series(2, &[(60_000, 100.0)]))
+            .unwrap();
 
         assert!(collection.clear());
         assert!(!collection.clear());
