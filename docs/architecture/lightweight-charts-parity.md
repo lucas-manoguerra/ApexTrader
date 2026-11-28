@@ -1,0 +1,162 @@
+# Hoja de ruta de paridad con Lightweight Charts 5.3
+
+## Propósito y alcance
+
+ApexTrader evolucionará hacia una reimplementación idiomática en Rust de los comportamientos y contratos observables relevantes de TradingView Lightweight Charts 5.3. La biblioteca de referencia define expectativas funcionales; no será una dependencia runtime y no se copiará su implementación TypeScript.
+
+El motor gráfico objetivo es **wgpu**. El modelo de datos, las escalas, el layout, la interacción y la preparación de escenas deben poder probarse sin inicializar GPU ni UI.
+
+La ejecución se divide en Issues y PRs pequeñas. Esta hoja de ruta no exige paridad total en un solo ciclo y no autoriza implementar de antemano capacidades aún no priorizadas.
+
+## Principios de arquitectura
+
+1. **Comportamiento antes que estructura:** replicar contratos públicos observables, no la organización interna de Lightweight Charts.
+2. **Separación del renderer:** reglas de tiempo, precios, series, layout e interacción no viven en shaders ni en adaptadores de UI.
+3. **wgpu como destino:** la ruta de renderizado principal debe terminar en un backend wgpu real, con ciclo de vida explícito de recursos.
+4. **Exactitud financiera:** no introducir pérdidas de precisión antes de la frontera visual; no sintetizar datos ausentes ni alterar su procedencia.
+5. **Determinismo:** contratos geométricos, temporalidad y gestos deben tener pruebas sin depender de ventanas o GPU.
+6. **Evolución medida:** no agregar crates, traits, cachés ni abstracciones por estética. Medir antes de optimizar.
+7. **Paridad verificable:** cada capacidad debe tener escenarios de referencia, fixtures y criterios de aceptación propios.
+8. **PRs pequeñas:** una PR implementa un contrato o una porción cohesiva, conserva compatibilidad o documenta migración y no absorbe tareas laterales.
+
+## Auditoría de la base actual
+
+Auditoría estática de `main`, 2026-11-28. Describe lo observado en los módulos inspeccionados; no sustituye una auditoría exhaustiva de cada flujo.
+
+| Área | Evidencia actual | Evaluación inicial |
+|---|---|---|
+| Geometría y coordenadas | `src/chart/coordinate.rs`, `layout/mod.rs`, `domain/transforms` | Parcial. Hay conversiones y pruebas round-trip; el contrato temporal y espacial aún está ligado al viewport/índice actual. |
+| Time scale | `visible_range.rs` reexporta `domain::transforms::VisibleRange`; coordenadas X usan índice de vela | Parcial/insuficiente. No se ha identificado el contrato completo de logical range fraccional, spacing, offset y conversiones tiempo ↔ índice ↔ píxel. |
+| Series | Modelo de velas/puntos consumido por `ChartState` y `ChartScene` | Parcial. Candles son el caso principal; no se ha identificado un modelo extensible equivalente para múltiples tipos/identidades de serie. |
+| Price scales | Capacidades en `Viewport` y formato de etiquetas | Parcial. Hay inversión, porcentaje y precisión; falta un subsistema independiente con múltiples escalas, overlays y autoscaling por serie. |
+| Layout y panes | `ChartLayout` contiene plot, ejes, volumen y `additional_panes` | Parcial. Los invariantes geométricos fueron reforzados en PR #98; el cálculo actual deja `additional_panes` vacío. |
+| Interacción | `crosshair.rs`, `hit_testing`, `interaction` | Parcial. Crosshair, hit testing, zoom y pan existen; falta completar contratos sobre logical range, eventos y sincronización. |
+| Escena de render | `src/renderer/ir.rs`, `ChartScene`, geometría | Parcial. Existe representación intermedia backend-neutral y construcción de geometría. |
+| Backend wgpu | `wgpu_callback.rs`, `chart.wgsl`, `create_renderer` | Incompleto. La factoría actual devuelve `EguiPainterChartRenderer` aun con target format disponible; no declarar wgpu como backend de chart terminado. |
+| Primitives/extensión | No se identificó un contrato general equivalente | Ausente/no auditado. Diseñar después de estabilizar escena, series y panes. |
+| Validación visual | CI multiplataforma y pruebas unitarias/property existentes | Parcial. Faltan escenarios de paridad visual reproducibles y una matriz de resultados contra la referencia. |
+
+## Matriz de paridad y trabajo rastreable
+
+Los estados describen la base observada, no la prioridad final ni una promesa de equivalencia total.
+
+| Dominio de referencia | Estado ApexTrader | Trabajo rastreable |
+|---|---|---|
+| Layout y regiones | Parcial | [#28](https://github.com/lucas-manoguerra/ApexTrader/issues/28) |
+| Time scale y logical range | Parcial/insuficiente | [#100](https://github.com/lucas-manoguerra/ApexTrader/issues/100) |
+| Modelo de series y datos temporales | Parcial | [#101](https://github.com/lucas-manoguerra/ApexTrader/issues/101) |
+| Price scales y autoscaling | Parcial | [#102](https://github.com/lucas-manoguerra/ApexTrader/issues/102) |
+| Crosshair, zoom, pan y eventos | Parcial | [#103](https://github.com/lucas-manoguerra/ApexTrader/issues/103) |
+| Panes múltiples | Base geométrica parcial; composición ausente | [#104](https://github.com/lucas-manoguerra/ApexTrader/issues/104) |
+| Backend wgpu y primitives | Incompleto | [#105](https://github.com/lucas-manoguerra/ApexTrader/issues/105) |
+| Transporte realtime cancelable | Infraestructura parcial; cancelación efectiva en transporte pendiente | [#34](https://github.com/lucas-manoguerra/ApexTrader/issues/34) |
+
+## Secuencia de implementación y dependencias
+
+```text
+#99 Roadmap de paridad
+  └─ #28 Layout y regiones
+       └─ #100 Time scale y logical range
+            └─ #101 Modelo de series
+                 ├─ #102 Price scales
+                 │    └─ #103 Interacción completa
+                 │         └─ #104 Panes múltiples
+                 │              └─ #105 Backend wgpu y primitives
+                 └──────────────────────────────────────────────┘
+
+#34 Cancelación efectiva de I/O ──> habilita proveedores remotos fiables
+#81 Binance Spot ────────────────> permanece bloqueada por #34 y ADR-0007
+```
+
+El orden es una guía de dependencias técnicas, no obliga a esperar si una PR aislada puede aportar pruebas o reducir riesgo sin anticipar contratos inestables. El trabajo de #34 es una dependencia de infraestructura de mercado, no una etapa de rendering.
+
+## Contratos por etapa
+
+### 1. Layout y geometría
+
+- Regiones finitas, válidas, contenidas, alineadas y sin solapamiento.
+- Mínimos explícitos y resultado definido cuando el espacio no alcanza.
+- Medición de etiquetas y ejes en vez de dimensiones mágicas como contrato permanente.
+- Escenarios visuales fijos para ventanas pequeñas, medianas y grandes.
+
+### 2. Time scale
+
+- Tiempo, índice lógico y coordenada con conversiones bidireccionales.
+- Logical range fraccional y visible range.
+- Bar spacing, right offset, fit-content, límites y comportamiento de datos vacíos.
+- Timestamps duplicados, huecos y puntos fuera de rango con política explícita.
+
+### 3. Series y datos
+
+- Identidad estable de serie e instrumento.
+- Política determinista de orden, duplicados, reemplazo, append y actualización.
+- Separación entre datos normalizados, modelo de serie y proyección visual.
+- Candlestick primero; otros tipos se incorporan solo con alcance y criterios propios.
+
+### 4. Price scales
+
+- Escalas independientes y asignación izquierda/derecha/overlay.
+- Autoscaling, márgenes, rangos explícitos, inversión y formatos.
+- Modos lineal y porcentaje; logarítmico cuando sus restricciones estén definidas.
+- Tests de extremos, rangos degenerados, valores negativos y series superpuestas.
+
+### 5. Interacción
+
+- Crosshair y hit testing definidos en coordenadas de chart.
+- Zoom y pan anclados al cursor y coherentes con cada región.
+- Eventos semánticos y límites del viewport.
+- Invariantes de anclaje y ausencia de saltos demostradas con tests.
+
+### 6. Panes
+
+- Identidad, orden, altura y resize.
+- Series y price scales asignadas por pane.
+- Time scale compartida con alineación geométrica.
+- Comportamiento definido para panes vacíos y dimensiones insuficientes.
+
+### 7. Rendering y extensibilidad
+
+- Flujo real de escena a backend wgpu, no solo disponibilidad de callback/shader.
+- Recursos GPU con ownership y lifecycle explícitos.
+- Escena y geometría testeables sin GPU.
+- Invalidación/caché solo con evidencia de profiling.
+- Primitives/overlays mediante contratos mínimos; texto GPU se evalúa con prototipo medido.
+
+## Protocolo de comparación con Lightweight Charts
+
+Para cada contrato que se implemente:
+
+1. Seleccionar un comportamiento documentado de Lightweight Charts 5.3.
+2. Registrar entradas, opciones, datos y dimensiones del escenario.
+3. Crear fixture reproducible para ApexTrader y un escenario equivalente de referencia.
+4. Comparar resultados numéricos/geométricos cuando sea posible.
+5. Comparar capturas para comportamiento visual, anotando diferencias aceptadas.
+6. Incorporar regresión automatizada para el contrato estable.
+7. Registrar diferencias no cubiertas como Issues; no ocultarlas mediante snapshots actualizados sin revisión.
+
+La referencia no implica igualdad píxel a píxel entre tecnologías de render distintas. La prioridad es equivalencia funcional, geométrica y de interacción; las diferencias de rasterización deben documentarse.
+
+## Definition of Done para cada PR
+
+- Issue y alcance explícitos; dependencias actualizadas.
+- Cambio cohesivo, sin refactorizaciones ajenas al objetivo.
+- Ownership, invariantes, errores y lifecycle claros.
+- Tests unitarios y property tests proporcionales al riesgo.
+- Fixtures o evidencia visual cuando el contrato sea observable.
+- CI multiplataforma verde y validaciones pertinentes ejecutadas.
+- Sin comentarios en código, Rustdoc, TODO/FIXME ni código comentado.
+- Documentación actualizada solo en la fuente canónica afectada.
+- La matriz de paridad cambia de estado únicamente cuando existe evidencia.
+
+## Fuera de alcance de esta hoja de ruta
+
+No incluye por defecto indicadores técnicos, trading/órdenes, backtesting, sincronización multi-chart, dashboards, proveedor Binance, persistencia de workspace ni selección de librería de texto. Esas capacidades requerirán decisiones y Issues separadas cuando exista una necesidad concreta.
+
+## Referencias oficiales
+
+- [Repositorio Lightweight Charts](https://github.com/tradingview/lightweight-charts)
+- [Time scale](https://tradingview.github.io/lightweight-charts/docs/time-scale)
+- [Price scale](https://tradingview.github.io/lightweight-charts/docs/price-scale)
+- [Panes](https://tradingview.github.io/lightweight-charts/tutorials/how_to/panes)
+- [Plugins y primitives](https://tradingview.github.io/lightweight-charts/docs/plugins/intro)
+- [Release notes](https://tradingview.github.io/lightweight-charts/docs/release-notes)
