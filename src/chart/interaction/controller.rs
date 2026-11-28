@@ -471,10 +471,6 @@ impl InteractionController {
             if !self.options.scale.vertical_mouse_wheel || ev.delta_y == 0.0 {
                 return InteractionResult::default();
             }
-            if matches!(axis, ScaleAxis::Price) && viewport.price_scale_locked() {
-                return InteractionResult::default();
-            }
-
             let base = 1.0 + viewport.zoom_step();
             let factor = base.powf(ev.delta_y / 40.0);
             if !base.is_finite() || base <= 0.0 || !factor.is_finite() || factor <= 0.0 {
@@ -490,10 +486,15 @@ impl InteractionController {
                     0.5,
                 ),
                 ScaleAxis::Price => {
-                    next.set_price_scale_auto(false);
+                    let zoom_y = if next.price_scale_locked() {
+                        next.zoom_y()
+                    } else {
+                        next.set_price_scale_auto(false);
+                        next.zoom_y() * factor
+                    };
                     (
                         next.zoom_x() * factor,
-                        next.zoom_y() * factor,
+                        zoom_y,
                         0.5,
                         ev.y / self.screen_height,
                     )
@@ -791,10 +792,11 @@ mod tests {
     }
 
     #[test]
-    fn price_axis_wheel_does_not_change_a_locked_price_scale() {
+    fn price_axis_wheel_keeps_locked_price_scale_while_zooming_time() {
         let mut viewport = make_viewport();
         viewport.set_price_scale_locked(true);
-        let initial = viewport;
+        let zoom_x_before = viewport.zoom_x();
+        let zoom_y_before = viewport.zoom_y();
         let mut controller = InteractionController::new(1920.0, 1080.0);
 
         let result = controller.on_event(
@@ -810,8 +812,10 @@ mod tests {
             }),
         );
 
-        assert!(!result.viewport_changed);
-        assert_eq!(viewport, initial);
+        assert!(result.viewport_changed);
+        assert!(viewport.zoom_x() > zoom_x_before);
+        assert_eq!(viewport.zoom_y(), zoom_y_before);
+        assert!(viewport.price_scale_locked());
     }
 
     #[test]
