@@ -123,7 +123,10 @@ mod tests {
         assert_eq!(points.candlestick.time(), points.histogram.time());
         assert_eq!(points.candlestick.timestamp_ms(), source.open_time_ms);
         assert_eq!(points.histogram.timestamp_ms(), source.open_time_ms);
-        assert_eq!(points.candlestick.time().close_time_ms(), source.close_time_ms);
+        assert_eq!(
+            points.candlestick.time().close_time_ms(),
+            source.close_time_ms
+        );
         assert_eq!(points.candlestick.time().interval_ms(), 60_000);
     }
 
