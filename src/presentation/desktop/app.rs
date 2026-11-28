@@ -263,27 +263,26 @@ impl eframe::App for ApexTraderApp {
             egui::CollapsingHeader::new("Interacción")
                 .default_open(false)
                 .show(ui, |ui| {
-                    let mut options = self.input_handler.options();
                     ui.horizontal_wrapped(|ui| {
-                        ui.label("Sensibilidad del zoom con rueda:");
-                        let mut sensitivity =
-                            options.scale.wheel_zoom_sensitivity_percent.clamp(25, 600);
+                        ui.label("Paso de zoom:");
+                        let viewport = self.chart.viewport_mut();
+                        let mut zoom_step = viewport.zoom_step();
                         let changed = ui
                             .add(
-                                egui::Slider::new(&mut sensitivity, 25..=600)
-                                    .suffix("%")
+                                egui::Slider::new(&mut zoom_step, 0.01..=0.50)
+                                    .step_by(0.01)
+                                    .fixed_decimals(2)
                                     .show_value(true),
                             )
                             .changed();
-                        if ui.small_button("Restablecer").clicked() {
-                            sensitivity = 250;
+                        if ui.small_button("Restablecer 0.08").clicked() {
+                            zoom_step = 0.08;
                         }
-                        if changed || sensitivity != options.scale.wheel_zoom_sensitivity_percent {
-                            options.scale.wheel_zoom_sensitivity_percent = sensitivity;
-                            self.input_handler.set_options(options);
+                        if changed || zoom_step != viewport.zoom_step() {
+                            let _ = viewport.set_zoom_step(zoom_step);
                         }
                     });
-                    ui.small("100% = sensibilidad estándar; 250% = zoom más intenso");
+                    ui.small("0.08 es el valor predeterminado. Un valor mayor aumenta la intensidad del zoom.");
                 });
 
             ui.separator();
