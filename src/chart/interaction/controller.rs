@@ -794,7 +794,7 @@ mod tests {
             }),
         );
 
-        let expected_factor = (1.0 + viewport.zoom_step()).powf(100.0 / 40.0);
+        let expected_factor = (1.0 + viewport.zoom_step()).powf(100.0 / 40.0 * 2.5);
         assert!(result.viewport_changed);
         assert!((viewport.zoom_x() / zoom_x_before - expected_factor).abs() < 1e-12);
         assert_eq!(viewport.zoom_y(), zoom_y_before);
@@ -827,6 +827,44 @@ mod tests {
         assert!(viewport.zoom_y() > zoom_y_before);
         assert!(!viewport.price_scale_locked());
         assert!(!viewport.price_scale_auto());
+    }
+
+    #[test]
+    fn wheel_zoom_sensitivity_controls_zoom_strength() {
+        let mut standard_viewport = make_viewport();
+        let mut strong_viewport = make_viewport();
+        let mut standard_options = InteractionOptions::default();
+        standard_options.scale.wheel_zoom_sensitivity_percent = 100;
+        let mut strong_options = InteractionOptions::default();
+        strong_options.scale.wheel_zoom_sensitivity_percent = 300;
+        let mut standard_controller =
+            InteractionController::with_options(1920.0, 1080.0, standard_options);
+        let mut strong_controller =
+            InteractionController::with_options(1920.0, 1080.0, strong_options);
+        let event = InteractionEvent::Scroll(ScrollEvent {
+            axis: Some(ScaleAxis::Time),
+            delta_x: 0.0,
+            delta_y: 100.0,
+            x: 720.0,
+            y: 0.0,
+            modifiers: Modifiers::default(),
+        });
+
+        standard_controller.on_event(&mut standard_viewport, 100, &event);
+        strong_controller.on_event(&mut strong_viewport, 100, &event);
+
+        let standard_factor = standard_viewport.zoom_x() / 2.0;
+        let strong_factor = strong_viewport.zoom_x() / 2.0;
+        assert!(strong_factor > standard_factor);
+        assert!(
+            (standard_factor - (1.0 + standard_viewport.zoom_step()).powf(100.0 / 40.0)).abs()
+                < 1e-12
+        );
+        assert!(
+            (strong_factor - (1.0 + strong_viewport.zoom_step()).powf(100.0 / 40.0 * 3.0))
+                .abs()
+                < 1e-12
+        );
     }
 
     #[test]
