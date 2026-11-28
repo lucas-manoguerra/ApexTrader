@@ -218,7 +218,7 @@ mod tests {
             Err(CandlestickPointError::InvalidHighLow)
         );
         assert_eq!(
-            CandlestickPoint::new(time, 3.0, 4.0, 1.0, 2.0),
+            CandlestickPoint::new(time, 5.0, 4.0, 1.0, 2.0),
             Err(CandlestickPointError::OpenOutsideRange)
         );
         assert_eq!(
@@ -261,7 +261,9 @@ mod tests {
     #[test]
     fn upsert_replaces_existing_points_and_inserts_historical_points() {
         let mut series = CandlestickSeries::new(SeriesId::new(1));
-        series.replace_all([point(0, 1.0), point(120_000, 3.0)]).unwrap();
+        series
+            .replace_all([point(0, 1.0), point(120_000, 3.0)])
+            .unwrap();
 
         series.upsert(point(120_000, 4.0));
         series.upsert(point(60_000, 2.0));
