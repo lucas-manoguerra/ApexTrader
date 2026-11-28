@@ -78,7 +78,23 @@ Cada operación de transporte debe recibir un deadline absoluto o un timeout der
 
 El timeout total de operación limita el tiempo completo, además de los límites por fase. No depender únicamente de timeouts de lectura inactiva: un servidor que envía bytes lentamente no debe extender indefinidamente una operación.
 
-El worker selecciona entre el future de I/O, el token async de cancelación y el deadline. La cancelación debe abandonar el future activo y comenzar el cierre/descartado del recurso. Si la cancelación ocurre durante una escritura WebSocket, descartar la conexión y crear una sesión nueva; no continuar usando un sink cuyo estado tras cancelar la escritura sea incierto.
+El worker selecciona entre el future de I/O, la señal async de cancelación y el deadline. La cancelación debe abandonar el future activo y comenzar el cierre/descartado del recurso. Si la cancelación ocurre durante una escritura WebSocket, descartar la conexión y crear una sesión nueva; no continuar usando un sink cuyo estado tras cancelar la escritura sea incierto.
+
+#### Contrato de señalización de cancelación
+
+El `CancellationToken` actual de `market` es un `AtomicBool`: permite consultar estado, pero no despierta un future suspendido. **No** se debe usar directamente como rama de `select!`, ni envolverlo en un bucle de polling para simular cancelación async.
+
+La implementación debe introducir un control de cancelación de sesión en la capa de aplicación/worker que señalice, en una misma transición, (a) el token cooperativo existente para código síncrono y (b) una primitiva notificable compatible con el runtime para operaciones async. La primitiva async (por ejemplo, un token de cancelación de `tokio-util` o una abstracción equivalente) y sus tipos permanecen en infraestructura; no se exportan a dominio ni a UI. El worker es propietario de ambas señales y las entrega al adaptador de transporte mediante un puerto interno.
+
+El contrato debe garantizar:
+- Cancelar antes de que la operación registre su waiter sigue produciendo cancelación inmediata al iniciar la operación.
+- Cancelar mientras HTTP/WebSocket está suspendido despierta la rama de cancelación sin esperar tráfico de red ni un intervalo de polling.
+- Cancelación concurrente con el registro del waiter no se pierde (no hay lost wakeup).
+- La señal se propaga a todas las operaciones/tareas de la misma sesión y no puede cancelar otra generación.
+- No se crean threads de monitor ni tareas de polling por conexión para traducir el booleano a una señal async.
+- Los adaptadores convierten la cancelación a `MarketError::Cancelled`/resultado neutral; ningún tipo Tokio cruza el límite de infraestructura.
+
+El punto de señalización debe ser el mismo que hoy cancela la sesión activa al cambiar símbolo/timeframe o apagar el worker. Por ello, la implementación puede requerir evolucionar el tipo interno que almacena `WorkerState.active`; no debe añadir dependencias de Tokio a `market::cancellation` ni hacer que UI conozca la señal async.
 
 Los futures/tareas de una sesión no pueden publicar resultados después de su cancelación. Cada resultado conserva `session_id`/generación; el consumidor sigue validando identidad como defensa adicional.
 
