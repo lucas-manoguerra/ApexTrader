@@ -41,8 +41,7 @@ impl SessionCancellation {
     }
 }
 
-pub type SessionCancellationFactory =
-    Arc<dyn Fn() -> SessionCancellation + Send + Sync + 'static>;
+pub type SessionCancellationFactory = Arc<dyn Fn() -> SessionCancellation + Send + Sync + 'static>;
 
 #[cfg(test)]
 pub(crate) fn test_factory() -> SessionCancellationFactory {
