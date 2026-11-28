@@ -66,3 +66,88 @@ pub(crate) fn test_factory() -> SessionCancellationFactory {
 
     Arc::new(|| SessionCancellation::new(Arc::new(TestSignal(AtomicBool::new(false)))))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::thread;
+    use tokio::sync::watch;
+
+    struct TestSignal(watch::Sender<bool>);
+
+    impl AsyncCancellation for TestSignal {
+        fn cancel(&self) {
+            self.0.send_replace(true);
+        }
+
+        fn is_cancelled(&self) -> bool {
+            *self.0.borrow()
+        }
+
+        fn cancelled(&self) -> Pin<Box<dyn Future<Output = ()> + Send + '_>> {
+            Box::pin(async move {
+                let mut receiver = self.0.subscribe();
+                if *receiver.borrow_and_update() {
+                    return;
+                }
+                let _ = receiver.changed().await;
+            })
+        }
+    }
+
+    fn session() -> SessionCancellation {
+        let (sender, _) = watch::channel(false);
+        SessionCancellation::new(Arc::new(TestSignal(sender)))
+    }
+
+    fn runtime() -> tokio::runtime::Runtime {
+        tokio::runtime::Builder::new_current_thread()
+            .build()
+            .expect("current-thread test runtime")
+    }
+
+    #[test]
+    fn cancellation_before_waiting_is_observed_immediately() {
+        let session = session();
+        session.cancel();
+        assert!(session.is_cancelled());
+        assert!(session.cooperative_token().is_cancelled());
+        runtime().block_on(session.cancelled());
+    }
+
+    #[test]
+    fn cancellation_wakes_a_suspended_waiter() {
+        let session = session();
+        let canceller = session.clone();
+        let thread = thread::spawn(move || {
+            thread::sleep(std::time::Duration::from_millis(10));
+            canceller.cancel();
+        });
+        runtime().block_on(session.cancelled());
+        thread.join().expect("canceller thread");
+        assert!(session.is_cancelled());
+    }
+
+    #[test]
+    fn cancellation_racing_with_waiter_registration_is_not_lost() {
+        for _ in 0..64 {
+            let session = session();
+            let canceller = session.clone();
+            let thread = thread::spawn(move || canceller.cancel());
+            runtime().block_on(session.cancelled());
+            thread.join().expect("canceller thread");
+            assert!(session.is_cancelled());
+        }
+    }
+
+    #[test]
+    fn cloned_sessions_share_only_their_own_cancellation_state() {
+        let first = session();
+        let first_clone = first.clone();
+        let second = session();
+        first_clone.cancel();
+        assert!(first.is_cancelled());
+        assert!(!second.is_cancelled());
+        assert!(!second.cooperative_token().is_cancelled());
+    }
+}
