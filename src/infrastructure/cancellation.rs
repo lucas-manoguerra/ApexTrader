@@ -1,6 +1,5 @@
 use tokio::sync::watch;
 
-/// Async notification primitive kept inside the infrastructure boundary.
 #[derive(Clone, Debug)]
 pub(crate) struct AsyncCancellationSignal {
     sender: watch::Sender<bool>,
@@ -21,7 +20,6 @@ impl AsyncCancellationSignal {
         if *receiver.borrow_and_update() {
             return;
         }
-        // changed observes updates that race with the initial state check.
         let _ = receiver.changed().await;
     }
 }
