@@ -52,11 +52,6 @@ pub struct ChartLayout {
 }
 
 impl ChartLayout {
-    /// Computes all chart regions from the available drawing dimensions.
-    ///
-    /// The plot remains the primary region. Axis and bottom-panel dimensions
-    /// adapt to the available space, and the returned rectangles share their
-    /// boundaries so renderers and input handling can use the same geometry.
     pub fn compute(full_width: f64, full_height: f64) -> Self {
         if !full_width.is_finite()
             || !full_height.is_finite()
@@ -69,16 +64,11 @@ impl ChartLayout {
         let full = Rect::new(0.0, 0.0, full_width, full_height);
 
         let left_gutter = (full_width * 0.012).clamp(8.0, 16.0).min(full_width * 0.12);
-        // Let the price axis contract slightly on compact windows instead of
-        // reserving desktop-sized label space at every width.
         let price_axis_width = (full_width * 0.09).clamp(56.0, 96.0).min(full_width * 0.35);
         let title_height = (full_height * 0.02).clamp(4.0, 12.0);
         let mut time_axis_height = (full_height * 0.075).clamp(12.0, 40.0);
         let mut volume_panel_height = (full_height * 0.14).clamp(18.0, 72.0);
 
-        // Keep a minimum drawing area for the plot. When the window is short,
-        // shrink the two bottom regions proportionally rather than allowing
-        // them to push the plot outside the available bounds.
         let available_for_bottom = (full_height - title_height - 24.0).max(0.0);
         let reserved_bottom = time_axis_height + volume_panel_height;
         if reserved_bottom > available_for_bottom && reserved_bottom > 0.0 {
