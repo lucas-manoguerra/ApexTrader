@@ -123,15 +123,23 @@ impl HorizontalViewport {
         {
             return false;
         }
-        let next_spacing = self.bar_spacing * next_width / previous_width;
-        if !next_spacing.is_finite()
-            || next_spacing < self.min_bar_spacing
-            || next_spacing > self.max_bar_spacing
-            || next_spacing == self.bar_spacing
+        let requested_spacing = self.bar_spacing * next_width / previous_width;
+        if !requested_spacing.is_finite() {
+            return false;
+        }
+        let next_spacing = requested_spacing.clamp(self.min_bar_spacing, self.max_bar_spacing);
+        let last = last_logical_index.unwrap_or_default() as f64;
+        let visible_center =
+            last + self.right_offset - previous_width / (2.0 * self.bar_spacing) + 0.5;
+        let next_right_offset =
+            visible_center - last + next_width / (2.0 * next_spacing) - 0.5;
+        if !next_right_offset.is_finite()
+            || (next_spacing == self.bar_spacing && next_right_offset == self.right_offset)
         {
             return false;
         }
         self.bar_spacing = next_spacing;
+        self.right_offset = next_right_offset;
         true
     }
 
@@ -422,9 +430,11 @@ mod tests {
         assert_eq!(viewport, before);
 
         viewport.set_bar_spacing(40.0);
-        let before = viewport;
-        assert!(!viewport.resize_preserving_visible_range(800.0, 1_200.0, Some(99)));
-        assert_eq!(viewport, before);
+        let before = viewport.visible_range(Some(99), 800.0).unwrap();
+        assert!(viewport.resize_preserving_visible_range(800.0, 1_200.0, Some(99)));
+        let after = viewport.visible_range(Some(99), 1_200.0).unwrap();
+        assert_eq!(viewport.bar_spacing(), MAX_BAR_SPACING);
+        assert!((before.center() - after.center()).abs() < 1e-10);
     }
 
     #[test]
