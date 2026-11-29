@@ -1294,24 +1294,24 @@ mod tests {
 
     #[test]
     fn each_visible_candle_generates_wick_body_and_volume_shapes() {
-        use crate::domain::candle::Candle;
+        use apex_chart::histogram::HistogramPoint;
         use apex_chart::series::CandlestickPoint;
-        use crate::domain::chart::time_point::TimePoint;
+        use apex_chart::time_point::TimePoint;
         use crate::domain::viewport::Viewport;
 
-        let time = TimePoint::new(0, 60_000, 60_000).expect("intervalo válido");
+        let time_a = TimePoint::new(0, 60_000, 60_000).unwrap();
+        let time_b = TimePoint::new(60_000, 120_000, 60_000).unwrap();
         let candles = [
-            ChartDataPoint::new(
-                Candle::new(100.0, 105.0, 98.0, 103.0, 500.0).expect("vela alcista válida"),
-                time,
-            ),
-            ChartDataPoint::new(
-                Candle::new(103.0, 106.0, 99.0, 101.0, 1_000.0).expect("vela bajista válida"),
-                time,
-            ),
+            CandlestickPoint::new(time_a, 100.0, 105.0, 98.0, 103.0).unwrap(),
+            CandlestickPoint::new(time_b, 103.0, 106.0, 99.0, 101.0).unwrap(),
+        ];
+        let volumes = [
+            HistogramPoint::new(time_a, 500.0).unwrap(),
+            HistogramPoint::new(time_b, 1_000.0).unwrap(),
         ];
         let scene = ChartScene {
             candlestick_points: &candles,
+            histogram_points: &volumes,
             viewport: Viewport::new(),
             price_range: 10.0,
             center_price: 102.0,
@@ -1334,18 +1334,11 @@ mod tests {
                 egui::Order::Middle,
                 egui::Id::unique("egui-painter-renderer-candle-cache"),
             ));
-            renderer
-                .draw(&painter, rect, &scene)
-                .expect("escena válida");
+            renderer.draw(&painter, rect, &scene).expect("escena válida");
         });
-
         output.textures_delta.clear();
 
-        assert_eq!(
-            renderer.cached_series_shapes.len(),
-            candles.len() * 3,
-            "cada vela visible debe generar wick, cuerpo y barra de volumen"
-        );
+        assert_eq!(renderer.cached_series_shapes.len(), candles.len() * 3);
         assert!(renderer.series_cache_valid);
     }
 
