@@ -464,7 +464,6 @@ impl eframe::App for ApexTraderApp {
             let scene = ChartScene {
                 candlestick_points: points,
                 histogram_points,
-                time_scale: self.chart.time_scale(),
                 viewport: *viewport,
                 price_range,
                 center_price,
@@ -842,10 +841,7 @@ fn create_realtime_worker(
 ) -> Option<RealtimeWorker> {
     let last_point = chart.candlestick_points().last()?;
     let last_volume = chart.histogram_points().last()?.value();
-    let close_time_ms = last_point
-        .time_point
-        .open_time_ms()
-        .checked_add(last_point.time().interval_ms())?;
+    let close_time_ms = last_point.timestamp_ms().checked_add(last_point.time().interval_ms())?;
     let last_candle = MarketCandle {
         symbol,
         open_time_ms: last_point.timestamp_ms(),
