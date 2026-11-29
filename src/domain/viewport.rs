@@ -2,7 +2,9 @@ use crate::domain::price::Price;
 use crate::domain::price_range::PriceRange;
 use crate::domain::transforms;
 use apex_chart::time_scale::TimeScale;
-use apex_chart::horizontal_viewport::{DEFAULT_BAR_SPACING, HorizontalViewport};
+use apex_chart::horizontal_viewport::{
+    DEFAULT_BAR_SPACING, MAX_BAR_SPACING, MIN_BAR_SPACING, HorizontalViewport,
+};
 use apex_chart::logical_range::LogicalRange;
 use rust_decimal::Decimal;
 use rust_decimal::prelude::{FromPrimitive, ToPrimitive};
@@ -396,8 +398,8 @@ impl Viewport {
         }
 
         self.horizontal.set_bar_spacing_limits(
-            DEFAULT_BAR_SPACING * self.min_zoom,
-            DEFAULT_BAR_SPACING * self.max_zoom.min(2.5),
+            (DEFAULT_BAR_SPACING * self.min_zoom).max(MIN_BAR_SPACING),
+            (DEFAULT_BAR_SPACING * self.max_zoom.min(2.5)).min(MAX_BAR_SPACING),
         );
         self.zoom_y = self.zoom_y.clamp(self.min_zoom, self.max_zoom);
     }
@@ -412,8 +414,8 @@ impl Viewport {
         }
 
         self.horizontal.set_bar_spacing_limits(
-            DEFAULT_BAR_SPACING * self.min_zoom.min(2.5),
-            DEFAULT_BAR_SPACING * self.max_zoom.min(2.5).max(self.min_zoom.min(2.5)),
+            (DEFAULT_BAR_SPACING * self.min_zoom.min(2.5)).max(MIN_BAR_SPACING),
+            (DEFAULT_BAR_SPACING * self.max_zoom.min(2.5).max(self.min_zoom.min(2.5))).min(MAX_BAR_SPACING),
         );
         self.zoom_y = self.zoom_y.clamp(self.min_zoom, self.max_zoom);
     }
@@ -499,7 +501,7 @@ impl Viewport {
         if !zoom_x.is_finite() || !zoom_y.is_finite() || zoom_x <= 0.0 || zoom_y <= 0.0
             || !center_x.is_finite() || !center_y.is_finite() || !screen_width.is_finite()
             || !screen_height.is_finite() || screen_width <= 0.0 || screen_height <= 0.0 { return false; }
-        let min_horizontal_zoom = self.min_zoom.min(2.5);
+        let min_horizontal_zoom = self.min_zoom.min(2.5).max(MIN_BAR_SPACING / DEFAULT_BAR_SPACING);
         let max_horizontal_zoom = self.max_zoom.min(2.5).max(min_horizontal_zoom);
         let new_zoom_x = zoom_x.clamp(min_horizontal_zoom, max_horizontal_zoom);
         let new_zoom_y = zoom_y.clamp(self.min_zoom, self.max_zoom);
