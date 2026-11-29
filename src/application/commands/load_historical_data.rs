@@ -74,7 +74,9 @@ mod tests {
             volume: 1_000.0,
         };
         let points = crate::application::chart_adapter::adapt_market_candle(&candle).unwrap();
-        chart.upsert_paired_points(points.candlestick, points.histogram).unwrap();
+        chart
+            .upsert_paired_points(points.candlestick, points.histogram)
+            .unwrap();
         chart
     }
 
