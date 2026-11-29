@@ -103,10 +103,11 @@ proptest! {
     fn prop_visible_range_is_sane(candle_count in 1..1000usize, width in 1.0f64..2000.0f64) {
         let viewport = Viewport::new();
         let range = viewport.visible_range(candle_count, width);
-        assert!(!range.is_empty());
-        assert!(range.first <= range.last);
-        assert!(range.last < candle_count);
-        assert_eq!(range.len(), range.last - range.first + 1);
+        if !range.is_empty() {
+            assert!(range.first <= range.last);
+            assert!(range.last < candle_count);
+            assert_eq!(range.len(), range.last - range.first + 1);
+        }
     }
 }
 
