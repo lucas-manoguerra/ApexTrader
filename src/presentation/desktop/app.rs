@@ -12,6 +12,7 @@ use crate::domain::price::Price;
 use crate::domain::price_range::PriceRange;
 use crate::domain::transforms::ScreenPoint;
 use crate::domain::viewport::{PriceScaleMode, PriceScaleType, Viewport};
+use apex_chart::autoscale::calculate_candlestick_price_range;
 use crate::market::candle::MarketCandle;
 use crate::market::errors::MarketError;
 use crate::market::gap_recovery::{HistoricalGap, detect_gap};
@@ -139,7 +140,10 @@ impl eframe::App for ApexTraderApp {
                         let current_mode = self.chart.viewport().price_scale_mode();
                         let mut selected_mode = current_mode;
                         egui::ComboBox::from_id_salt("price-scale-auto-mode")
-                            .selected_text(selected_mode.label())
+                            .selected_text(match selected_mode {
+                                PriceScaleMode::HighLow => "Máximo/Mínimo (OHLC)",
+                                PriceScaleMode::Close => "Solo cierres",
+                            })
                             .show_ui(ui, |ui| {
                                 ui.selectable_value(
                                     &mut selected_mode,
@@ -419,7 +423,7 @@ impl eframe::App for ApexTraderApp {
                     let points = self.chart.candlestick_points();
                     let visible_points =
                         &points[pre_input_visible.first..=pre_input_visible.last];
-                    visible_price_range(
+                    calculate_candlestick_price_range(
                         visible_points,
                         self.chart.viewport().price_scale_mode(),
                     )
@@ -458,7 +462,7 @@ impl eframe::App for ApexTraderApp {
                 let points = self.chart.candlestick_points();
                 let visible_points = &points[visible_before_scale_update.first
                     ..=visible_before_scale_update.last];
-                visible_price_range(
+                calculate_candlestick_price_range(
                     visible_points,
                     self.chart.viewport().price_scale_mode(),
                 )
@@ -976,30 +980,6 @@ fn refresh_price_scale_type_for_data(chart: &mut ChartState) {
     }
 }
 
-fn visible_price_range(
-    points: &[apex_chart::series::CandlestickPoint],
-    mode: PriceScaleMode,
-) -> Option<(f64, f64)> {
-    let mut range: Option<(f64, f64)> = None;
-
-    for point in points {
-        let (point_min, point_max) = match mode {
-            PriceScaleMode::HighLow => (point.low(), point.high()),
-            PriceScaleMode::Close => (point.close(), point.close()),
-        };
-        if !point_min.is_finite() || !point_max.is_finite() {
-            continue;
-        }
-
-        range = Some(match range {
-            Some((min_price, max_price)) => (min_price.min(point_min), max_price.max(point_max)),
-            None => (point_min, point_max),
-        });
-    }
-
-    range
-}
-
 #[cfg(test)]
 fn price_range_from_data_points(chart: &ChartState) -> Option<PriceRange> {
     let points = chart.candlestick_points();
@@ -1045,47 +1025,6 @@ mod price_tick_tests {
             price_tick_size_for_symbol(&Symbol::from_str("USD/JPY").unwrap()),
             0.001
         );
-    }
-}
-
-#[cfg(test)]
-mod price_scale_mode_tests {
-    use super::*;
-    use crate::domain::chart::time_point::TimePoint;
-    use apex_chart::series::CandlestickPoint;
-
-    fn sample_points() -> Vec<CandlestickPoint> {
-        let first_time = TimePoint::new(0, 60_000, 60_000).expect("intervalo válido");
-        let second_time = TimePoint::new(60_000, 120_000, 60_000).expect("intervalo válido");
-        vec![
-            CandlestickPoint::new(first_time, 100.0, 120.0, 80.0, 110.0).unwrap(),
-            CandlestickPoint::new(second_time, 112.0, 130.0, 90.0, 105.0).unwrap(),
-        ]
-    }
-
-    #[test]
-    fn high_low_auto_scale_includes_visible_wicks() {
-        let points = sample_points();
-
-        assert_eq!(
-            visible_price_range(&points, PriceScaleMode::HighLow),
-            Some((80.0, 130.0))
-        );
-    }
-
-    #[test]
-    fn close_auto_scale_ignores_wicks_outside_visible_closes() {
-        let points = sample_points();
-
-        assert_eq!(
-            visible_price_range(&points, PriceScaleMode::Close),
-            Some((105.0, 110.0))
-        );
-    }
-
-    #[test]
-    fn auto_scale_range_is_empty_without_valid_points() {
-        assert_eq!(visible_price_range(&[], PriceScaleMode::HighLow), None);
     }
 }
 
