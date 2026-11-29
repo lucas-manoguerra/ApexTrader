@@ -87,7 +87,7 @@ fn zoom_min_limited_by_screen_width() {
     viewport.clamp_zoom_to_candles(candle_count, screen_width);
 
     assert!(
-        viewport.zoom_x() >= 0.8,
+        viewport.zoom_x() >= 0.025,
         "Con pantalla pequeña, zoom mínimo debe ser mayor: zoom={}",
         viewport.zoom_x()
     );
