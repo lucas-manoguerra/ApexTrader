@@ -50,32 +50,32 @@ impl Default for EguiPainterChartRenderer {
 }
 
 fn time_label_at_logical(
-    data_points: &[crate::domain::chart::chart_data::ChartDataPoint],
+    candlestick_points: &[apex_chart::series::CandlestickPoint],
     logical_index: f64,
 ) -> String {
-    if data_points.is_empty() || !logical_index.is_finite() {
+    if candlestick_points.is_empty() || !logical_index.is_finite() {
         return String::new();
     }
 
-    let bounded_index = logical_index.clamp(0.0, (data_points.len() - 1) as f64);
+    let bounded_index = logical_index.clamp(0.0, (candlestick_points.len() - 1) as f64);
     let left_index = bounded_index.floor() as usize;
     let right_index = bounded_index.ceil() as usize;
-    let Some(left) = data_points.get(left_index) else {
+    let Some(left) = candlestick_points.get(left_index) else {
         return String::new();
     };
 
     if left_index == right_index {
-        return TimeScale::format_time_point(left.time_point)
+        return TimeScale::format_time_point(left.time())
             .trim_end_matches(" UTC")
             .to_owned();
     }
 
-    let Some(right) = data_points.get(right_index) else {
+    let Some(right) = candlestick_points.get(right_index) else {
         return String::new();
     };
     let fraction = bounded_index - left_index as f64;
-    let start = left.time_point.open_time_ms() as i128;
-    let end = right.time_point.open_time_ms() as i128;
+    let start = left.time().open_time_ms() as i128;
+    let end = right.time().open_time_ms() as i128;
     let timestamp = (start as f64 + (end - start) as f64 * fraction).round();
 
     if !timestamp.is_finite() || timestamp < i64::MIN as f64 || timestamp > i64::MAX as f64 {
@@ -181,7 +181,7 @@ struct VolumeAxisParams {
 
 struct TimeAxisParams<'a> {
     viewport: &'a Viewport,
-    data_points: &'a [crate::domain::chart::chart_data::ChartDataPoint],
+    candlestick_points: &'a [apex_chart::series::CandlestickPoint],
     logical_count: usize,
 }
 
@@ -353,10 +353,10 @@ fn time_axis_ticks(left: f64, right: f64, params: &TimeAxisParams<'_>) -> Vec<Ti
         .clamp(1.0, usize::MAX as f64) as usize;
 
     let base_interval_ms = params
-        .data_points
+        .candlestick_points
         .iter()
-        .find(|point| point.time_point.interval_ms() > 0)
-        .map(|point| point.time_point.interval_ms())
+        .find(|point| point.time().interval_ms() > 0)
+        .map(|point| point.time().interval_ms())
         .unwrap_or(1);
     let tick_interval_ms = base_interval_ms
         .saturating_mul(bar_step.min(i64::MAX as usize) as i64)
@@ -367,15 +367,12 @@ fn time_axis_ticks(left: f64, right: f64, params: &TimeAxisParams<'_>) -> Vec<Ti
     let mut previous_tick_timestamp: Option<i64> = None;
     let mut last_screen_x: Option<f64> = None;
 
-    for point in params.data_points {
-        let Some(index) = point.logical_index else {
-            continue;
-        };
+    for (index, point) in params.candlestick_points.iter().enumerate() {
         if index > visible.last {
             break;
         }
 
-        let timestamp = point.time_point.open_time_ms();
+        let timestamp = point.timestamp_ms();
         let bucket = timestamp.div_euclid(tick_interval_ms);
         if index < visible.first {
             previous_bucket = Some(bucket);
@@ -762,13 +759,13 @@ impl ChartRenderer for EguiPainterChartRenderer {
 
         tracing::debug!(
             "Renderizando {} puntos con backend WGPU en rect {:?} (zoom_x={:.2}, zoom_y={:.2})",
-            scene.data_points.len(),
+            scene.candlestick_points.len(),
             rect,
             scene.viewport.zoom_x(),
             scene.viewport.zoom_y()
         );
 
-        if scene.data_points.is_empty() {
+        if scene.candlestick_points.is_empty() {
             self.cached_series_layer = RenderLayer::default();
             self.cached_series_shapes.clear();
             self.cached_gpu_vertices = Arc::from([]);
@@ -825,7 +822,7 @@ impl ChartRenderer for EguiPainterChartRenderer {
         let price_ticks = price_axis_ticks(top, bottom, price_params);
         let time_params = TimeAxisParams {
             viewport: &scene.viewport,
-            data_points: scene.data_points,
+            candlestick_points: scene.candlestick_points,
             logical_count: scene.candle_count,
         };
         let time_ticks = time_axis_ticks(left, right, &time_params);
@@ -870,7 +867,7 @@ impl ChartRenderer for EguiPainterChartRenderer {
         }
 
         let font_id = egui::FontId::proportional(11.0);
-        let last_point = scene.data_points.last();
+        let last_point = scene.candlestick_points.last();
         let current_price = last_point.map(|point| {
             let color = if point.close() >= point.open() {
                 egui::Color32::from_rgb(8, 153, 129)
@@ -949,7 +946,7 @@ impl ChartRenderer for EguiPainterChartRenderer {
                 let logical_at_cursor = scene
                     .viewport
                     .screen_to_logical(chart_point.x, layout.plot_width());
-                let time_label = time_label_at_logical(scene.data_points, logical_at_cursor);
+                let time_label = time_label_at_logical(scene.candlestick_points, logical_at_cursor);
 
                 let price_axis_left = (layout.price_axis_right.left + ox) as f32;
                 let price_axis_right = (layout.price_axis_right.right + ox) as f32;
@@ -1114,9 +1111,9 @@ mod tests {
         start_ms: i64,
         interval_ms: i64,
         count: usize,
-    ) -> Vec<crate::domain::chart::chart_data::ChartDataPoint> {
+    ) -> Vec<apex_chart::series::CandlestickPoint> {
         use crate::domain::candle::Candle;
-        use crate::domain::chart::chart_data::ChartDataPoint;
+        use apex_chart::series::CandlestickPoint;
         use crate::domain::chart::time_point::TimePoint;
 
         let candle = Candle::new(100.0, 101.0, 99.0, 100.5, 1_000.0).expect("vela válida");
@@ -1140,7 +1137,7 @@ mod tests {
         viewport.set_offset_x(-29.5);
         let params = TimeAxisParams {
             viewport: &viewport,
-            data_points: &points,
+            candlestick_points: &points,
             logical_count: points.len(),
         };
 
@@ -1167,7 +1164,7 @@ mod tests {
         viewport.set_offset_x(-14.5);
         let params = TimeAxisParams {
             viewport: &viewport,
-            data_points: &points,
+            candlestick_points: &points,
             logical_count: points.len(),
         };
 
@@ -1184,7 +1181,6 @@ mod tests {
         let gap_start = 10 * 3_600_000;
         let gap_points = minute_points(gap_start, 60_000, 20);
         for (offset, mut point) in gap_points.into_iter().enumerate() {
-            point.logical_index = Some(20 + offset);
             points.push(point);
         }
 
@@ -1192,7 +1188,7 @@ mod tests {
         viewport.set_offset_x(-19.5);
         let params = TimeAxisParams {
             viewport: &viewport,
-            data_points: &points,
+            candlestick_points: &points,
             logical_count: points.len(),
         };
         let ticks = time_axis_ticks(0.0, 800.0, &params);
@@ -1226,7 +1222,7 @@ mod tests {
     #[test]
     fn crosshair_time_label_interpolates_irregular_time_intervals() {
         use crate::domain::candle::Candle;
-        use crate::domain::chart::chart_data::ChartDataPoint;
+        use apex_chart::series::CandlestickPoint;
         use crate::domain::chart::time_point::TimePoint;
 
         let candle = Candle::new(100.0, 105.0, 99.0, 103.0, 1_000.0).unwrap();
@@ -1249,7 +1245,7 @@ mod tests {
     #[test]
     fn crosshair_time_label_clamps_to_history_and_handles_invalid_input() {
         use crate::domain::candle::Candle;
-        use crate::domain::chart::chart_data::ChartDataPoint;
+        use apex_chart::series::CandlestickPoint;
         use crate::domain::chart::time_point::TimePoint;
 
         let candle = Candle::new(100.0, 105.0, 99.0, 103.0, 1_000.0).unwrap();
@@ -1299,7 +1295,7 @@ mod tests {
     #[test]
     fn each_visible_candle_generates_wick_body_and_volume_shapes() {
         use crate::domain::candle::Candle;
-        use crate::domain::chart::chart_data::ChartDataPoint;
+        use apex_chart::series::CandlestickPoint;
         use crate::domain::chart::time_point::TimePoint;
         use crate::domain::viewport::Viewport;
 
@@ -1315,7 +1311,7 @@ mod tests {
             ),
         ];
         let scene = ChartScene {
-            data_points: &candles,
+            candlestick_points: &candles,
             viewport: Viewport::new(),
             price_range: 10.0,
             center_price: 102.0,
