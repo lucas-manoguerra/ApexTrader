@@ -50,6 +50,9 @@ impl ChartState {
         candlesticks: Vec<CandlestickPoint>,
         histograms: Vec<HistogramPoint>,
     ) -> Result<(), ChartError> {
+        if candlesticks.is_empty() && histograms.is_empty() && self.is_empty() {
+            return Ok(());
+        }
         self.series.replace_paired_points(
             CANDLESTICK_SERIES_ID, candlesticks, HISTOGRAM_SERIES_ID, histograms
         )?;
@@ -67,6 +70,9 @@ impl ChartState {
                 candlesticks: candlesticks.len(),
                 histograms: histograms.len(),
             });
+        }
+        if candlesticks.is_empty() && self.is_empty() {
+            return Ok(());
         }
         use std::collections::BTreeMap;
 
