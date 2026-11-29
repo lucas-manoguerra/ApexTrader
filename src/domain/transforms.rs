@@ -63,37 +63,6 @@ pub struct DataPoint {
     pub price: f64,
 }
 
-pub fn screen_to_chart_point(screen: ScreenPoint, left: f64, top: f64) -> ChartPoint {
-    ChartPoint {
-        x: screen.x - left,
-        y: screen.y - top,
-    }
-}
-
-#[allow(clippy::too_many_arguments)]
-pub fn chart_point_to_data_point(
-    chart: ChartPoint,
-    screen_width: f64,
-    screen_height: f64,
-    zoom_level: f64,
-    offset_x: f64,
-    offset_y: f64,
-    price_range: f64,
-    center_price: f64,
-    candle_count: usize,
-) -> DataPoint {
-    let index = screen_x_to_data(chart.x, screen_width, zoom_level, offset_x, candle_count) as f64;
-    let price = screen_y_to_price(
-        chart.y,
-        screen_height,
-        price_range,
-        zoom_level,
-        offset_y,
-        center_price,
-    );
-    DataPoint { index, price }
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct VisibleRange {
     pub first: usize,
