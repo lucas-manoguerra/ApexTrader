@@ -62,8 +62,20 @@ impl ChartState {
         candlesticks: Vec<CandlestickPoint>,
         histograms: Vec<HistogramPoint>,
     ) -> Result<(), ChartError> {
+        if candlesticks.len() != histograms.len() {
+            return Err(ChartError::MismatchedSeriesLengths {
+                candlesticks: candlesticks.len(),
+                histograms: histograms.len(),
+            });
+        }
         use std::collections::BTreeMap;
 
+        if self.candlestick_points().len() != self.histogram_points().len() {
+            return Err(ChartError::MismatchedSeriesLengths {
+                candlesticks: self.candlestick_points().len(),
+                histograms: self.histogram_points().len(),
+            });
+        }
         let mut merged = BTreeMap::new();
         for (candlestick, histogram) in self.candlestick_points().iter().copied().zip(self.histogram_points().iter().copied()) {
             merged.insert(candlestick.timestamp_ms(), (candlestick, histogram));
@@ -131,6 +143,91 @@ impl ChartState {
     pub fn data_revision(&self) -> u64 { self.data_revision }
     pub fn len(&self) -> usize { self.candlestick_points().len() }
     pub fn is_empty(&self) -> bool { self.candlestick_points().is_empty() }
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use apex_chart::histogram::HistogramPoint;
+    use apex_chart::series::CandlestickPoint;
+    use apex_chart::time_point::TimePoint;
+
+    fn pair(timestamp_ms: i64, close: f64, volume: f64) -> (CandlestickPoint, HistogramPoint) {
+        let time = TimePoint::new(timestamp_ms, timestamp_ms + 60_000, 60_000).unwrap();
+        (
+            CandlestickPoint::new(time, close, close + 2.0, close - 2.0, close + 1.0).unwrap(),
+            HistogramPoint::new(time, volume).unwrap(),
+        )
+    }
+
+    #[test]
+    fn chart_state_owns_two_stable_typed_series() {
+        let mut chart = ChartState::new();
+        let candle_id = chart.candlestick_series_id();
+        let histogram_id = chart.histogram_series_id();
+        let (candle, volume) = pair(0, 100.0, 25.0);
+        chart.upsert_paired_points(candle, volume).unwrap();
+        chart.clear();
+        assert_eq!(chart.candlestick_series_id(), candle_id);
+        assert_eq!(chart.histogram_series_id(), histogram_id);
+        assert!(chart.is_empty());
+        assert!(chart.time_scale().is_empty());
+    }
+
+    #[test]
+    fn paired_realtime_updates_keep_series_and_shared_time_scale_aligned() {
+        let mut chart = ChartState::new();
+        let first = pair(0, 100.0, 25.0);
+        let second = pair(60_000, 101.0, 30.0);
+        chart.upsert_paired_points(first.0, first.1).unwrap();
+        chart.update_last_paired_points(second.0, second.1).unwrap();
+        assert_eq!(chart.candlestick_points().len(), 2);
+        assert_eq!(chart.histogram_points().len(), 2);
+        assert_eq!(chart.time_scale().timestamps(), &[0, 60_000]);
+        assert_eq!(chart.candlestick_points()[1].timestamp_ms(), chart.histogram_points()[1].timestamp_ms());
+    }
+
+    #[test]
+    fn historical_merge_sorts_and_replaces_both_series_at_matching_timestamps() {
+        let mut chart = ChartState::new();
+        let first = pair(0, 100.0, 25.0);
+        let latest = pair(120_000, 102.0, 40.0);
+        let replacement = pair(120_000, 103.0, 45.0);
+        chart.upsert_paired_points(first.0, first.1).unwrap();
+        chart.upsert_paired_points(latest.0, latest.1).unwrap();
+        let middle = pair(60_000, 101.0, 30.0);
+        chart.merge_paired_points(vec![middle.0, replacement.0], vec![middle.1, replacement.1]).unwrap();
+        assert_eq!(chart.time_scale().timestamps(), &[0, 60_000, 120_000]);
+        assert_eq!(chart.candlestick_points()[2].close(), 104.0);
+        assert_eq!(chart.histogram_points()[2].value(), 45.0);
+    }
+
+    #[test]
+    fn mismatched_historical_batches_are_rejected_without_mutating_chart() {
+        let mut chart = ChartState::new();
+        let first = pair(0, 100.0, 25.0);
+        chart.upsert_paired_points(first.0, first.1).unwrap();
+        let revision = chart.data_revision();
+        let second = pair(60_000, 101.0, 30.0);
+        assert!(matches!(
+            chart.merge_paired_points(vec![second.0], Vec::new()),
+            Err(ChartError::MismatchedSeriesLengths { .. })
+        ));
+        assert_eq!(chart.data_revision(), revision);
+        assert_eq!(chart.len(), 1);
+    }
+
+    #[test]
+    fn mismatched_point_timestamps_do_not_partially_update_series() {
+        let mut chart = ChartState::new();
+        let first = pair(0, 100.0, 25.0);
+        let second = pair(60_000, 101.0, 30.0);
+        let revision = chart.data_revision();
+        assert!(chart.upsert_paired_points(first.0, second.1).is_err());
+        assert_eq!(chart.data_revision(), revision);
+        assert!(chart.is_empty());
+    }
 }
 
 impl Default for ChartState {
