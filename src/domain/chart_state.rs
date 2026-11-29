@@ -57,6 +57,24 @@ impl ChartState {
         Ok(())
     }
 
+    pub fn merge_paired_points(
+        &mut self,
+        candlesticks: Vec<CandlestickPoint>,
+        histograms: Vec<HistogramPoint>,
+    ) -> Result<(), ChartError> {
+        use std::collections::BTreeMap;
+
+        let mut merged = BTreeMap::new();
+        for (candlestick, histogram) in self.candlestick_points().iter().copied().zip(self.histogram_points().iter().copied()) {
+            merged.insert(candlestick.timestamp_ms(), (candlestick, histogram));
+        }
+        for (candlestick, histogram) in candlesticks.into_iter().zip(histograms) {
+            merged.insert(candlestick.timestamp_ms(), (candlestick, histogram));
+        }
+        let (candlesticks, histograms): (Vec<_>, Vec<_>) = merged.into_values().unzip();
+        self.replace_paired_points(candlesticks, histograms)
+    }
+
     pub fn upsert_paired_points(
         &mut self,
         candlestick: CandlestickPoint,
