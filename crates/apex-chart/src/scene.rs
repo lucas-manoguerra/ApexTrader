@@ -113,6 +113,14 @@ pub struct VolumeAxisLabel {
     pub y: f32,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct GridLineRender {
+    pub start_x: f32,
+    pub start_y: f32,
+    pub end_x: f32,
+    pub end_y: f32,
+}
+
 #[derive(Debug, Clone)]
 pub struct CurrentPriceMarker {
     pub price: f64,
@@ -262,6 +270,17 @@ mod tests {
                 && label.y >= layout.volume_panel.top as f32
                 && label.y <= layout.volume_panel.bottom as f32
         }));
+        assert!(!overlay.grid_lines.is_empty());
+        assert!(overlay.grid_lines.iter().all(|line| {
+            line.start_x.is_finite()
+                && line.start_y.is_finite()
+                && line.end_x.is_finite()
+                && line.end_y.is_finite()
+                && line.start_x >= layout.plot.left as f32
+                && line.end_x <= layout.plot.right as f32
+                && line.start_y >= layout.plot.top as f32
+                && line.end_y <= layout.volume_panel.bottom as f32
+        }));
         assert!(overlay.crosshair.is_some());
         let marker = overlay.current_price_marker.as_ref().unwrap();
         assert_eq!(marker.price, 106.0);
@@ -349,6 +368,7 @@ pub struct RenderLayer {
     pub price_axis_labels: Vec<PriceAxisLabel>,
     pub time_axis_labels: Vec<TimeAxisLabel>,
     pub volume_axis_labels: Vec<VolumeAxisLabel>,
+    pub grid_lines: Vec<GridLineRender>,
     pub current_price_marker: Option<CurrentPriceMarker>,
     pub crosshair: Option<CrosshairRender>,
 }
@@ -430,40 +450,65 @@ impl ChartScene<'_> {
             max_volume: self.max_volume,
         });
 
-        RenderLayer {
-            price_axis_labels: price_ticks
-                .into_iter()
-                .map(|tick| {
-                    let value = if self.viewport.price_scale_type() == PriceScaleType::Percentage {
-                        tick.scale_value
-                    } else {
-                        tick.value
-                    };
-                    PriceAxisLabel {
-                        text: format_price_axis_label(
-                            value,
-                            tick.label_step,
-                            self.price_tick_size,
-                            self.viewport.price_scale_type(),
-                        ),
-                        y: tick.coordinate as f32,
-                    }
-                })
-                .collect(),
-            time_axis_labels: time_ticks
-                .into_iter()
-                .map(|tick| TimeAxisLabel {
-                    text: tick.label,
-                    x: tick.coordinate as f32,
-                })
-                .collect(),
-            volume_axis_labels: volume_ticks
-                .into_iter()
-                .map(|tick| VolumeAxisLabel {
-                    text: tick.label,
+        let price_axis_labels: Vec<_> = price_ticks
+            .into_iter()
+            .map(|tick| {
+                let value = if self.viewport.price_scale_type() == PriceScaleType::Percentage {
+                    tick.scale_value
+                } else {
+                    tick.value
+                };
+                PriceAxisLabel {
+                    text: format_price_axis_label(
+                        value,
+                        tick.label_step,
+                        self.price_tick_size,
+                        self.viewport.price_scale_type(),
+                    ),
                     y: tick.coordinate as f32,
-                })
-                .collect(),
+                }
+            })
+            .collect();
+        let time_axis_labels: Vec<_> = time_ticks
+            .into_iter()
+            .map(|tick| TimeAxisLabel {
+                text: tick.label,
+                x: tick.coordinate as f32,
+            })
+            .collect();
+        let volume_axis_labels = volume_ticks
+            .into_iter()
+            .map(|tick| VolumeAxisLabel {
+                text: tick.label,
+                y: tick.coordinate as f32,
+            })
+            .collect();
+        let mut grid_lines = Vec::with_capacity(price_axis_labels.len() + time_axis_labels.len());
+        for tick in &price_axis_labels {
+            if tick.y >= layout.plot.top as f32 && tick.y <= layout.plot.bottom as f32 {
+                grid_lines.push(GridLineRender {
+                    start_x: layout.plot.left as f32,
+                    start_y: tick.y,
+                    end_x: layout.plot.right as f32,
+                    end_y: tick.y,
+                });
+            }
+        }
+        for tick in &time_axis_labels {
+            if tick.x >= layout.plot.left as f32 && tick.x <= layout.plot.right as f32 {
+                grid_lines.push(GridLineRender {
+                    start_x: tick.x,
+                    start_y: layout.plot.top as f32,
+                    end_x: tick.x,
+                    end_y: layout.volume_panel.bottom as f32,
+                });
+            }
+        }
+        RenderLayer {
+            price_axis_labels,
+            time_axis_labels,
+            volume_axis_labels,
+            grid_lines,
             current_price_marker: self.build_current_price_marker(layout),
             crosshair: self.build_crosshair_render(layout),
             ..RenderLayer::default()

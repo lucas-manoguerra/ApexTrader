@@ -230,30 +230,21 @@ fn draw_chart_surfaces(
 
 fn draw_grid(
     painter: &egui::Painter,
-    layout: &crate::chart::layout::ChartLayout,
+    lines: &[apex_chart::scene::GridLineRender],
     origin: ScreenPoint,
-    price_ticks: &[PriceAxisLabel],
-    time_ticks: &[TimeAxisLabel],
 ) {
-    let grid = egui::Color32::from_rgb(232, 236, 242);
-    let stroke = egui::Stroke::new(1.0, grid);
-    let left = (layout.plot.left + origin.x) as f32;
-    let right = (layout.plot.right + origin.x) as f32;
-    let top = (layout.plot.top + origin.y) as f32;
-    let volume_bottom = (layout.volume_panel.bottom + origin.y) as f32;
-
-    for tick in price_ticks {
-        let y = tick.y + origin.y as f32;
-        if y >= layout.plot.top as f32 + origin.y as f32
-            && y <= layout.plot.bottom as f32 + origin.y as f32
-        {
-            painter.line_segment([egui::pos2(left, y), egui::pos2(right, y)], stroke);
-        }
-    }
-
-    for tick in time_ticks {
-        let x = tick.x + origin.x as f32;
-        painter.line_segment([egui::pos2(x, top), egui::pos2(x, volume_bottom)], stroke);
+    let stroke = egui::Stroke::new(1.0, egui::Color32::from_rgb(232, 236, 242));
+    for line in lines {
+        painter.line_segment(
+            [
+                egui::pos2(
+                    line.start_x + origin.x as f32,
+                    line.start_y + origin.y as f32,
+                ),
+                egui::pos2(line.end_x + origin.x as f32, line.end_y + origin.y as f32),
+            ],
+            stroke,
+        );
     }
 }
 
@@ -508,13 +499,7 @@ impl ChartRenderer for EguiPainterChartRenderer {
 
         let overlay_layer = scene.build_overlay_layer(layout);
         draw_chart_surfaces(painter, layout, frame.origin);
-        draw_grid(
-            painter,
-            layout,
-            frame.origin,
-            &overlay_layer.price_axis_labels,
-            &overlay_layer.time_axis_labels,
-        );
+        draw_grid(painter, &overlay_layer.grid_lines, frame.origin);
 
         if rebuild_series {
             self.cached_series_layer = frame.layers.first().cloned().unwrap_or_default();
