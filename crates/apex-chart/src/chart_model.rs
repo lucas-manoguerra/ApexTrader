@@ -39,10 +39,7 @@ impl ChartModel {
         Ok(())
     }
 
-    pub fn add_histogram_series(
-        &mut self,
-        series: HistogramSeries,
-    ) -> Result<(), ChartModelError> {
+    pub fn add_histogram_series(&mut self, series: HistogramSeries) -> Result<(), ChartModelError> {
         self.series.add_histogram_series(series)?;
         Ok(())
     }
@@ -105,17 +102,19 @@ mod tests {
         let mut model = ChartModel::new();
         let series_id = SeriesId::new(1);
         let scale_id = PriceScaleId::new(10);
-        model
-            .add_series(CandlestickSeries::new(series_id))
-            .unwrap();
-        model
-            .add_price_scale(PriceScale::new(scale_id))
-            .unwrap();
+        model.add_series(CandlestickSeries::new(series_id)).unwrap();
+        model.add_price_scale(PriceScale::new(scale_id)).unwrap();
         model.assign_series_to_scale(series_id, scale_id).unwrap();
 
         assert!(model.remove_series(series_id).is_some());
         assert_eq!(model.price_scales().scale_for_series(series_id), None);
-        assert!(model.price_scales().series_for_scale(scale_id).next().is_none());
+        assert!(
+            model
+                .price_scales()
+                .series_for_scale(scale_id)
+                .next()
+                .is_none()
+        );
         assert!(model.series().is_empty());
     }
 
@@ -123,24 +122,23 @@ mod tests {
     fn unknown_series_cannot_be_assigned_to_a_scale() {
         let mut model = ChartModel::new();
         let scale_id = PriceScaleId::new(10);
-        model
-            .add_price_scale(PriceScale::new(scale_id))
-            .unwrap();
+        model.add_price_scale(PriceScale::new(scale_id)).unwrap();
 
         assert_eq!(
             model.assign_series_to_scale(SeriesId::new(99), scale_id),
             Err(ChartModelError::UnknownSeriesId(SeriesId::new(99)))
         );
-        assert_eq!(model.price_scales().scale_for_series(SeriesId::new(99)), None);
+        assert_eq!(
+            model.price_scales().scale_for_series(SeriesId::new(99)),
+            None
+        );
     }
 
     #[test]
     fn unknown_scale_does_not_change_series_assignments() {
         let mut model = ChartModel::new();
         let series_id = SeriesId::new(1);
-        model
-            .add_series(CandlestickSeries::new(series_id))
-            .unwrap();
+        model.add_series(CandlestickSeries::new(series_id)).unwrap();
 
         assert_eq!(
             model.assign_series_to_scale(series_id, PriceScaleId::new(99)),
@@ -156,12 +154,8 @@ mod tests {
         let mut model = ChartModel::new();
         let series_id = SeriesId::new(1);
         let scale_id = PriceScaleId::new(10);
-        model
-            .add_series(CandlestickSeries::new(series_id))
-            .unwrap();
-        model
-            .add_price_scale(PriceScale::new(scale_id))
-            .unwrap();
+        model.add_series(CandlestickSeries::new(series_id)).unwrap();
+        model.add_price_scale(PriceScale::new(scale_id)).unwrap();
         model.assign_series_to_scale(series_id, scale_id).unwrap();
 
         assert_eq!(
@@ -177,15 +171,14 @@ mod tests {
         let mut model = ChartModel::new();
         let series_id = SeriesId::new(1);
         let scale_id = PriceScaleId::new(10);
-        model
-            .add_series(CandlestickSeries::new(series_id))
-            .unwrap();
-        model
-            .add_price_scale(PriceScale::new(scale_id))
-            .unwrap();
+        model.add_series(CandlestickSeries::new(series_id)).unwrap();
+        model.add_price_scale(PriceScale::new(scale_id)).unwrap();
         model.assign_series_to_scale(series_id, scale_id).unwrap();
 
         assert_eq!(model.remove_series(SeriesId::new(99)), None);
-        assert_eq!(model.price_scales().scale_for_series(series_id), Some(scale_id));
+        assert_eq!(
+            model.price_scales().scale_for_series(series_id),
+            Some(scale_id)
+        );
     }
 }
