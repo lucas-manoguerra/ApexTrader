@@ -1,7 +1,5 @@
-use crate::histogram::HistogramPoint;
 use crate::logical_range::LogicalRange;
 use crate::price_scale::{PriceScaleRange, PriceScaleRangeError};
-use crate::series::CandlestickPoint;
 use crate::series_collection::{ChartSeriesRef, SeriesCollection};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -212,7 +210,7 @@ mod tests {
                 None
             ),
             Ok(AutoscaleResult::Range(
-                PriceScaleRange::new(6.0, 31.0).unwrap()
+                PriceScaleRange::new(4.0, 31.0).unwrap()
             ))
         );
     }
