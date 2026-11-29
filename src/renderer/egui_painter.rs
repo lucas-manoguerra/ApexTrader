@@ -205,8 +205,13 @@ fn draw_grid(
     lines: &[apex_chart::scene::GridLineRender],
     origin: ScreenPoint,
 ) {
-    let stroke = egui::Stroke::new(1.0, egui::Color32::from_rgb(232, 236, 242));
     for line in lines {
+        let color = egui::Color32::from_rgba_unmultiplied(
+            line.color.red,
+            line.color.green,
+            line.color.blue,
+            line.color.alpha,
+        );
         painter.line_segment(
             [
                 egui::pos2(
@@ -215,7 +220,7 @@ fn draw_grid(
                 ),
                 egui::pos2(line.end_x + origin.x as f32, line.end_y + origin.y as f32),
             ],
-            stroke,
+            egui::Stroke::new(line.width, color),
         );
     }
 }
@@ -227,10 +232,13 @@ fn draw_price_axis(
     tick_marks: &[AxisTickMarkRender],
     font_id: egui::FontId,
 ) {
-    let axis_text = egui::Color32::from_rgb(92, 101, 114);
-    let tick_stroke = egui::Stroke::new(1.0, egui::Color32::from_rgb(191, 198, 208));
-
     for mark in tick_marks {
+        let color = egui::Color32::from_rgba_unmultiplied(
+            mark.color.red,
+            mark.color.green,
+            mark.color.blue,
+            mark.color.alpha,
+        );
         painter.line_segment(
             [
                 egui::pos2(
@@ -239,7 +247,7 @@ fn draw_price_axis(
                 ),
                 egui::pos2(mark.end_x + origin.x as f32, mark.end_y + origin.y as f32),
             ],
-            tick_stroke,
+            egui::Stroke::new(mark.width, color),
         );
     }
     for tick in ticks {
@@ -249,7 +257,12 @@ fn draw_price_axis(
             egui::Align2::LEFT_CENTER,
             &tick.text,
             font_id.clone(),
-            axis_text,
+            egui::Color32::from_rgba_unmultiplied(
+                tick.color.red,
+                tick.color.green,
+                tick.color.blue,
+                tick.color.alpha,
+            ),
         );
     }
 }
@@ -260,7 +273,6 @@ fn draw_volume_axis(
     ticks: &[VolumeAxisLabel],
     font_id: egui::FontId,
 ) {
-    let axis_text = egui::Color32::from_rgb(112, 120, 132);
     for tick in ticks {
         let y = tick.y + origin.y as f32;
         painter.text(
@@ -268,7 +280,12 @@ fn draw_volume_axis(
             egui::Align2::LEFT_CENTER,
             &tick.text,
             font_id.clone(),
-            axis_text,
+            egui::Color32::from_rgba_unmultiplied(
+                tick.color.red,
+                tick.color.green,
+                tick.color.blue,
+                tick.color.alpha,
+            ),
         );
     }
 }
@@ -280,8 +297,13 @@ fn draw_time_axis(
     tick_marks: &[AxisTickMarkRender],
     font_id: egui::FontId,
 ) {
-    let axis_text = egui::Color32::from_rgb(92, 101, 114);
     for mark in tick_marks {
+        let color = egui::Color32::from_rgba_unmultiplied(
+            mark.color.red,
+            mark.color.green,
+            mark.color.blue,
+            mark.color.alpha,
+        );
         painter.line_segment(
             [
                 egui::pos2(
@@ -290,7 +312,7 @@ fn draw_time_axis(
                 ),
                 egui::pos2(mark.end_x + origin.x as f32, mark.end_y + origin.y as f32),
             ],
-            egui::Stroke::new(1.0, egui::Color32::from_rgb(191, 198, 208)),
+            egui::Stroke::new(mark.width, color),
         );
     }
     for tick in ticks {
@@ -300,7 +322,12 @@ fn draw_time_axis(
             egui::Align2::CENTER_TOP,
             tick.text.clone(),
             font_id.clone(),
-            axis_text,
+            egui::Color32::from_rgba_unmultiplied(
+                tick.color.red,
+                tick.color.green,
+                tick.color.blue,
+                tick.color.alpha,
+            ),
         );
     }
 }

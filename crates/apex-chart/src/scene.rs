@@ -100,6 +100,7 @@ pub struct PriceAxisLabel {
     pub text: String,
     pub x: f32,
     pub y: f32,
+    pub color: RenderColor,
 }
 
 #[derive(Debug, Clone)]
@@ -107,6 +108,7 @@ pub struct TimeAxisLabel {
     pub text: String,
     pub x: f32,
     pub y: f32,
+    pub color: RenderColor,
 }
 
 #[derive(Debug, Clone)]
@@ -114,6 +116,7 @@ pub struct VolumeAxisLabel {
     pub text: String,
     pub x: f32,
     pub y: f32,
+    pub color: RenderColor,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -122,6 +125,8 @@ pub struct AxisTickMarkRender {
     pub start_y: f32,
     pub end_x: f32,
     pub end_y: f32,
+    pub color: RenderColor,
+    pub width: f32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -149,6 +154,8 @@ pub struct GridLineRender {
     pub start_y: f32,
     pub end_x: f32,
     pub end_y: f32,
+    pub color: RenderColor,
+    pub width: f32,
 }
 
 #[derive(Debug, Clone)]
@@ -295,6 +302,30 @@ mod tests {
         assert!(!overlay.price_axis_labels.is_empty());
         assert!(!overlay.time_axis_labels.is_empty());
         assert!(!overlay.volume_axis_labels.is_empty());
+        assert!(
+            overlay
+                .price_axis_labels
+                .iter()
+                .all(|label| { label.color == RenderColor::rgba(92, 101, 114, 255) })
+        );
+        assert!(
+            overlay
+                .time_axis_labels
+                .iter()
+                .all(|label| { label.color == RenderColor::rgba(92, 101, 114, 255) })
+        );
+        assert!(
+            overlay
+                .volume_axis_labels
+                .iter()
+                .all(|label| { label.color == RenderColor::rgba(112, 120, 132, 255) })
+        );
+        assert!(overlay.price_axis_tick_marks.iter().all(|mark| {
+            mark.color == RenderColor::rgba(191, 198, 208, 255) && mark.width == 1.0
+        }));
+        assert!(overlay.grid_lines.iter().all(|line| {
+            line.color == RenderColor::rgba(232, 236, 242, 255) && line.width == 1.0
+        }));
         assert!(
             overlay
                 .price_axis_labels
@@ -591,6 +622,7 @@ impl ChartScene<'_> {
                     ),
                     x: (layout.price_axis_right.left + 9.0) as f32,
                     y: tick.coordinate as f32,
+                    color: RenderColor::rgba(92, 101, 114, 255),
                 }
             })
             .collect();
@@ -600,6 +632,7 @@ impl ChartScene<'_> {
                 text: tick.label,
                 x: tick.coordinate as f32,
                 y: (layout.time_axis.top + 7.0) as f32,
+                color: RenderColor::rgba(92, 101, 114, 255),
             })
             .collect();
         let volume_axis_labels = volume_ticks
@@ -608,6 +641,7 @@ impl ChartScene<'_> {
                 text: tick.label,
                 x: (layout.price_axis_right.left + 9.0) as f32,
                 y: tick.coordinate as f32,
+                color: RenderColor::rgba(112, 120, 132, 255),
             })
             .collect();
         let price_axis_tick_marks = price_axis_labels
@@ -618,6 +652,8 @@ impl ChartScene<'_> {
                 start_y: tick.y,
                 end_x: (layout.plot.right + 5.0) as f32,
                 end_y: tick.y,
+                color: RenderColor::rgba(191, 198, 208, 255),
+                width: 1.0,
             })
             .collect();
         let time_axis_tick_marks = time_axis_labels
@@ -628,6 +664,8 @@ impl ChartScene<'_> {
                 start_y: layout.time_axis.top as f32,
                 end_x: tick.x,
                 end_y: (layout.time_axis.top + 5.0) as f32,
+                color: RenderColor::rgba(191, 198, 208, 255),
+                width: 1.0,
             })
             .collect();
         let surface = |rect: crate::layout::Rect, color: [u8; 4]| SurfaceRender {
@@ -698,6 +736,8 @@ impl ChartScene<'_> {
                     start_y: tick.y,
                     end_x: layout.plot.right as f32,
                     end_y: tick.y,
+                    color: RenderColor::rgba(232, 236, 242, 255),
+                    width: 1.0,
                 });
             }
         }
@@ -708,6 +748,8 @@ impl ChartScene<'_> {
                     start_y: layout.plot.top as f32,
                     end_x: tick.x,
                     end_y: layout.volume_panel.bottom as f32,
+                    color: RenderColor::rgba(232, 236, 242, 255),
+                    width: 1.0,
                 });
             }
         }
