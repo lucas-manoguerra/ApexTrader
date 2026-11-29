@@ -55,6 +55,50 @@ impl ChartModel {
         Some(removed)
     }
 
+    pub fn replace_paired_points<C, H>(
+        &mut self,
+        candlestick_id: SeriesId,
+        candlesticks: C,
+        histogram_id: SeriesId,
+        histograms: H,
+    ) -> Result<(), ChartModelError>
+    where
+        C: IntoIterator<Item = crate::series::CandlestickPoint>,
+        H: IntoIterator<Item = crate::histogram::HistogramPoint>,
+    {
+        self.series
+            .replace_paired_points(candlestick_id, candlesticks, histogram_id, histograms)?;
+        Ok(())
+    }
+
+    pub fn upsert_paired_points(
+        &mut self,
+        candlestick_id: SeriesId,
+        candlestick: crate::series::CandlestickPoint,
+        histogram_id: SeriesId,
+        histogram: crate::histogram::HistogramPoint,
+    ) -> Result<(), ChartModelError> {
+        self.series
+            .upsert_paired_points(candlestick_id, candlestick, histogram_id, histogram)?;
+        Ok(())
+    }
+
+    pub fn update_last_paired_points(
+        &mut self,
+        candlestick_id: SeriesId,
+        candlestick: crate::series::CandlestickPoint,
+        histogram_id: SeriesId,
+        histogram: crate::histogram::HistogramPoint,
+    ) -> Result<(), ChartModelError> {
+        self.series.update_last_paired_points(
+            candlestick_id,
+            candlestick,
+            histogram_id,
+            histogram,
+        )?;
+        Ok(())
+    }
+
     pub fn add_price_scale(&mut self, scale: PriceScale) -> Result<(), ChartModelError> {
         self.price_scales.add_scale(scale)?;
         Ok(())
