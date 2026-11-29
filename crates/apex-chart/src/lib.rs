@@ -1,6 +1,7 @@
 pub mod autoscale;
 pub mod chart_model;
 pub mod histogram;
+pub mod interaction;
 pub mod horizontal_viewport;
 pub mod layout;
 pub mod logical_range;
