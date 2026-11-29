@@ -114,6 +114,14 @@ pub struct VolumeAxisLabel {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
+pub struct AxisTickMarkRender {
+    pub start_x: f32,
+    pub start_y: f32,
+    pub end_x: f32,
+    pub end_y: f32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SurfaceRender {
     pub left: f32,
     pub top: f32,
@@ -271,6 +279,30 @@ mod tests {
         assert!(!overlay.price_axis_labels.is_empty());
         assert!(!overlay.time_axis_labels.is_empty());
         assert!(!overlay.volume_axis_labels.is_empty());
+        assert_eq!(
+            overlay.price_axis_tick_marks.len(),
+            overlay.price_axis_labels.len()
+        );
+        assert_eq!(
+            overlay.time_axis_tick_marks.len(),
+            overlay.time_axis_labels.len()
+        );
+        assert!(overlay.price_axis_tick_marks.iter().all(|mark| {
+            mark.start_x.is_finite()
+                && mark.start_y.is_finite()
+                && mark.end_x.is_finite()
+                && mark.end_y.is_finite()
+                && mark.end_x > mark.start_x
+                && mark.start_y == mark.end_y
+        }));
+        assert!(overlay.time_axis_tick_marks.iter().all(|mark| {
+            mark.start_x.is_finite()
+                && mark.start_y.is_finite()
+                && mark.end_x.is_finite()
+                && mark.end_y.is_finite()
+                && mark.end_y > mark.start_y
+                && mark.start_x == mark.end_x
+        }));
         assert!(overlay.price_axis_labels.iter().all(|label| {
             label
                 .text
@@ -403,6 +435,8 @@ pub struct RenderLayer {
     pub price_axis_labels: Vec<PriceAxisLabel>,
     pub time_axis_labels: Vec<TimeAxisLabel>,
     pub volume_axis_labels: Vec<VolumeAxisLabel>,
+    pub price_axis_tick_marks: Vec<AxisTickMarkRender>,
+    pub time_axis_tick_marks: Vec<AxisTickMarkRender>,
     pub surfaces: Vec<SurfaceRender>,
     pub dividers: Vec<DividerRender>,
     pub grid_lines: Vec<GridLineRender>,
@@ -520,6 +554,26 @@ impl ChartScene<'_> {
                 y: tick.coordinate as f32,
             })
             .collect();
+        let price_axis_tick_marks = price_axis_labels
+            .iter()
+            .filter(|tick| tick.y >= layout.plot.top as f32 && tick.y <= layout.plot.bottom as f32)
+            .map(|tick| AxisTickMarkRender {
+                start_x: layout.plot.right as f32,
+                start_y: tick.y,
+                end_x: (layout.plot.right + 5.0) as f32,
+                end_y: tick.y,
+            })
+            .collect();
+        let time_axis_tick_marks = time_axis_labels
+            .iter()
+            .filter(|tick| tick.x >= layout.plot.left as f32 && tick.x <= layout.plot.right as f32)
+            .map(|tick| AxisTickMarkRender {
+                start_x: tick.x,
+                start_y: layout.time_axis.top as f32,
+                end_x: tick.x,
+                end_y: (layout.time_axis.top + 5.0) as f32,
+            })
+            .collect();
         let surface = |rect: crate::layout::Rect, color: [u8; 4]| SurfaceRender {
             left: rect.left as f32,
             top: rect.top as f32,
@@ -605,6 +659,8 @@ impl ChartScene<'_> {
             price_axis_labels,
             time_axis_labels,
             volume_axis_labels,
+            price_axis_tick_marks,
+            time_axis_tick_marks,
             surfaces,
             dividers,
             grid_lines,

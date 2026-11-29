@@ -8,7 +8,9 @@ use crate::renderer::{
     ChartGpuCallback, ChartRenderer, ChartScene, GpuVertex, RenderFrame, RenderLayer,
     build_geometry,
 };
-use apex_chart::scene::{CurrentPriceMarker, PriceAxisLabel, TimeAxisLabel, VolumeAxisLabel};
+use apex_chart::scene::{
+    AxisTickMarkRender, CurrentPriceMarker, PriceAxisLabel, TimeAxisLabel, VolumeAxisLabel,
+};
 use eframe::egui;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -223,24 +225,27 @@ fn draw_price_axis(
     layout: &crate::chart::layout::ChartLayout,
     origin: ScreenPoint,
     ticks: &[PriceAxisLabel],
+    tick_marks: &[AxisTickMarkRender],
     font_id: egui::FontId,
 ) {
     let axis_left = (layout.price_axis_right.left + origin.x) as f32;
-    let plot_right = (layout.plot.right + origin.x) as f32;
     let axis_text = egui::Color32::from_rgb(92, 101, 114);
     let tick_stroke = egui::Stroke::new(1.0, egui::Color32::from_rgb(191, 198, 208));
 
-    for tick in ticks {
-        let y = tick.y + origin.y as f32;
-        if y < layout.plot.top as f32 + origin.y as f32
-            || y > layout.plot.bottom as f32 + origin.y as f32
-        {
-            continue;
-        }
+    for mark in tick_marks {
         painter.line_segment(
-            [egui::pos2(plot_right, y), egui::pos2(plot_right + 5.0, y)],
+            [
+                egui::pos2(
+                    mark.start_x + origin.x as f32,
+                    mark.start_y + origin.y as f32,
+                ),
+                egui::pos2(mark.end_x + origin.x as f32, mark.end_y + origin.y as f32),
+            ],
             tick_stroke,
         );
+    }
+    for tick in ticks {
+        let y = tick.y + origin.y as f32;
         painter.text(
             egui::pos2(axis_left + 9.0, y),
             egui::Align2::LEFT_CENTER,
@@ -277,16 +282,25 @@ fn draw_time_axis(
     layout: &crate::chart::layout::ChartLayout,
     origin: ScreenPoint,
     ticks: &[TimeAxisLabel],
+    tick_marks: &[AxisTickMarkRender],
     font_id: egui::FontId,
 ) {
     let axis_text = egui::Color32::from_rgb(92, 101, 114);
     let axis_top = (layout.time_axis.top + origin.y) as f32;
-    for tick in ticks {
-        let x = tick.x + origin.x as f32;
+    for mark in tick_marks {
         painter.line_segment(
-            [egui::pos2(x, axis_top), egui::pos2(x, axis_top + 5.0)],
+            [
+                egui::pos2(
+                    mark.start_x + origin.x as f32,
+                    mark.start_y + origin.y as f32,
+                ),
+                egui::pos2(mark.end_x + origin.x as f32, mark.end_y + origin.y as f32),
+            ],
             egui::Stroke::new(1.0, egui::Color32::from_rgb(191, 198, 208)),
         );
+    }
+    for tick in ticks {
+        let x = tick.x + origin.x as f32;
         painter.text(
             egui::pos2(x, axis_top + 7.0),
             egui::Align2::CENTER_TOP,
@@ -521,6 +535,7 @@ impl ChartRenderer for EguiPainterChartRenderer {
             layout,
             frame.origin,
             &overlay_layer.price_axis_labels,
+            &overlay_layer.price_axis_tick_marks,
             font_id.clone(),
         );
         if let Some(marker) = overlay_layer.current_price_marker.as_ref() {
@@ -539,6 +554,7 @@ impl ChartRenderer for EguiPainterChartRenderer {
             layout,
             frame.origin,
             &overlay_layer.time_axis_labels,
+            &overlay_layer.time_axis_tick_marks,
             font_id.clone(),
         );
 
