@@ -1,4 +1,5 @@
 use crate::domain::candle::Candle;
+use apex_chart::chart_model::ChartModelError;
 use apex_chart::series_collection::SeriesCollectionError;
 
 #[derive(Debug, thiserror::Error)]
@@ -23,10 +24,19 @@ pub enum ChartError {
 
     #[error("Error de colección de series: {0:?}")]
     SeriesCollection(SeriesCollectionError),
+
+    #[error("Error del modelo del gráfico: {0:?}")]
+    ChartModel(ChartModelError),
 }
 
 impl From<SeriesCollectionError> for ChartError {
     fn from(error: SeriesCollectionError) -> Self {
         Self::SeriesCollection(error)
+    }
+}
+
+impl From<ChartModelError> for ChartError {
+    fn from(error: ChartModelError) -> Self {
+        Self::ChartModel(error)
     }
 }
