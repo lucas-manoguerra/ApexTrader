@@ -371,11 +371,11 @@ mod tests {
     #[test]
     fn interpolates_fractional_logical_positions_without_claiming_a_data_point() {
         let scale = scale();
-        assert_eq!(scale.logical_to_time(0.0), Some(0));
+        assert_eq!(scale.interpolate_logical_to_time(0.0), Some(0));
         assert_eq!(scale.interpolate_logical_to_time(1.5), Some(1_830_000));
-        assert_eq!(scale.logical_to_time(3.0), Some(3_660_000));
-        assert_eq!(scale.logical_to_time(4.0), None);
-        assert_eq!(scale.logical_to_time(f64::NAN), None);
+        assert_eq!(scale.interpolate_logical_to_time(3.0), Some(3_660_000));
+        assert_eq!(scale.interpolate_logical_to_time(4.0), None);
+        assert_eq!(scale.interpolate_logical_to_time(f64::NAN), None);
     }
 
     #[test]
