@@ -133,7 +133,8 @@ fn calculate_range_for_series<'a>(
             }
             ChartSeriesRef::Histogram(series) => {
                 let points = series.points();
-                let first_point = points.partition_point(|point| point.timestamp_ms() < first_timestamp);
+                let first_point =
+                    points.partition_point(|point| point.timestamp_ms() < first_timestamp);
                 let after_last_point =
                     points.partition_point(|point| point.timestamp_ms() <= last_timestamp);
                 for point in &points[first_point..after_last_point] {
