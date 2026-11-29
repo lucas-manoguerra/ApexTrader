@@ -409,7 +409,8 @@ impl Viewport {
             self.min_zoom = self.max_zoom;
         }
 
-        self.time_viewport.set_zoom_limits(self.min_zoom, self.max_zoom);
+        self.time_viewport
+            .set_zoom_limits(self.min_zoom, self.max_zoom);
         self.zoom_y = self.zoom_y.clamp(self.min_zoom, self.max_zoom);
     }
 
