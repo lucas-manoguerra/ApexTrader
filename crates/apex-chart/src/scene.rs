@@ -98,6 +98,7 @@ use crate::rendering::RenderColor;
 #[derive(Debug, Clone)]
 pub struct PriceAxisLabel {
     pub text: String,
+    pub x: f32,
     pub y: f32,
 }
 
@@ -105,11 +106,13 @@ pub struct PriceAxisLabel {
 pub struct TimeAxisLabel {
     pub text: String,
     pub x: f32,
+    pub y: f32,
 }
 
 #[derive(Debug, Clone)]
 pub struct VolumeAxisLabel {
     pub text: String,
+    pub x: f32,
     pub y: f32,
 }
 
@@ -279,6 +282,24 @@ mod tests {
         assert!(!overlay.price_axis_labels.is_empty());
         assert!(!overlay.time_axis_labels.is_empty());
         assert!(!overlay.volume_axis_labels.is_empty());
+        assert!(
+            overlay
+                .price_axis_labels
+                .iter()
+                .all(|label| label.x == (layout.price_axis_right.left + 9.0) as f32)
+        );
+        assert!(
+            overlay
+                .volume_axis_labels
+                .iter()
+                .all(|label| label.x == (layout.price_axis_right.left + 9.0) as f32)
+        );
+        assert!(
+            overlay
+                .time_axis_labels
+                .iter()
+                .all(|label| label.y == (layout.time_axis.top + 7.0) as f32)
+        );
         assert_eq!(
             overlay.price_axis_tick_marks.len(),
             overlay.price_axis_labels.len()
@@ -536,6 +557,7 @@ impl ChartScene<'_> {
                         self.price_tick_size,
                         self.viewport.price_scale_type(),
                     ),
+                    x: (layout.price_axis_right.left + 9.0) as f32,
                     y: tick.coordinate as f32,
                 }
             })
@@ -545,12 +567,14 @@ impl ChartScene<'_> {
             .map(|tick| TimeAxisLabel {
                 text: tick.label,
                 x: tick.coordinate as f32,
+                y: (layout.time_axis.top + 7.0) as f32,
             })
             .collect();
         let volume_axis_labels = volume_ticks
             .into_iter()
             .map(|tick| VolumeAxisLabel {
                 text: tick.label,
+                x: (layout.price_axis_right.left + 9.0) as f32,
                 y: tick.coordinate as f32,
             })
             .collect();

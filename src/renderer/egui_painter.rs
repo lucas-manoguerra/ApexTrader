@@ -222,13 +222,11 @@ fn draw_grid(
 
 fn draw_price_axis(
     painter: &egui::Painter,
-    layout: &crate::chart::layout::ChartLayout,
     origin: ScreenPoint,
     ticks: &[PriceAxisLabel],
     tick_marks: &[AxisTickMarkRender],
     font_id: egui::FontId,
 ) {
-    let axis_left = (layout.price_axis_right.left + origin.x) as f32;
     let axis_text = egui::Color32::from_rgb(92, 101, 114);
     let tick_stroke = egui::Stroke::new(1.0, egui::Color32::from_rgb(191, 198, 208));
 
@@ -247,7 +245,7 @@ fn draw_price_axis(
     for tick in ticks {
         let y = tick.y + origin.y as f32;
         painter.text(
-            egui::pos2(axis_left + 9.0, y),
+            egui::pos2(tick.x + origin.x as f32, y),
             egui::Align2::LEFT_CENTER,
             &tick.text,
             font_id.clone(),
@@ -258,17 +256,15 @@ fn draw_price_axis(
 
 fn draw_volume_axis(
     painter: &egui::Painter,
-    layout: &crate::chart::layout::ChartLayout,
     origin: ScreenPoint,
     ticks: &[VolumeAxisLabel],
     font_id: egui::FontId,
 ) {
-    let axis_left = (layout.price_axis_right.left + origin.x) as f32;
     let axis_text = egui::Color32::from_rgb(112, 120, 132);
     for tick in ticks {
         let y = tick.y + origin.y as f32;
         painter.text(
-            egui::pos2(axis_left + 9.0, y),
+            egui::pos2(tick.x + origin.x as f32, y),
             egui::Align2::LEFT_CENTER,
             &tick.text,
             font_id.clone(),
@@ -279,14 +275,12 @@ fn draw_volume_axis(
 
 fn draw_time_axis(
     painter: &egui::Painter,
-    layout: &crate::chart::layout::ChartLayout,
     origin: ScreenPoint,
     ticks: &[TimeAxisLabel],
     tick_marks: &[AxisTickMarkRender],
     font_id: egui::FontId,
 ) {
     let axis_text = egui::Color32::from_rgb(92, 101, 114);
-    let axis_top = (layout.time_axis.top + origin.y) as f32;
     for mark in tick_marks {
         painter.line_segment(
             [
@@ -302,7 +296,7 @@ fn draw_time_axis(
     for tick in ticks {
         let x = tick.x + origin.x as f32;
         painter.text(
-            egui::pos2(x, axis_top + 7.0),
+            egui::pos2(x, tick.y + origin.y as f32),
             egui::Align2::CENTER_TOP,
             tick.text.clone(),
             font_id.clone(),
@@ -532,7 +526,6 @@ impl ChartRenderer for EguiPainterChartRenderer {
         let font_id = egui::FontId::proportional(11.0);
         draw_price_axis(
             painter,
-            layout,
             frame.origin,
             &overlay_layer.price_axis_labels,
             &overlay_layer.price_axis_tick_marks,
@@ -544,14 +537,12 @@ impl ChartRenderer for EguiPainterChartRenderer {
 
         draw_volume_axis(
             painter,
-            layout,
             frame.origin,
             &overlay_layer.volume_axis_labels,
             font_id.clone(),
         );
         draw_time_axis(
             painter,
-            layout,
             frame.origin,
             &overlay_layer.time_axis_labels,
             &overlay_layer.time_axis_tick_marks,
