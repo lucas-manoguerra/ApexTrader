@@ -308,11 +308,8 @@ impl Viewport {
         next_width: f64,
         last_logical_index: Option<usize>,
     ) -> bool {
-        self.horizontal.resize_on_container_change(
-            previous_width,
-            next_width,
-            last_logical_index,
-        )
+        self.horizontal
+            .resize_on_container_change(previous_width, next_width, last_logical_index)
     }
 
     pub fn right_offset(&self) -> f64 {
