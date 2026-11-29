@@ -61,13 +61,17 @@ impl PriceScaleRange {
         self.max - self.min
     }
 
-    fn coordinate_bounds(self) -> (f64, f64) {
-        if self.min < self.max {
-            return (self.min, self.max);
-        }
-        let midpoint = self.min;
-        let half_span = (midpoint.abs() * 0.002).max(1e-6) / 2.0;
-        (midpoint - half_span, midpoint + half_span)
+    fn coordinate_bounds(self) -> Option<(f64, f64)> {
+        let (min, max) = if self.min < self.max {
+            (self.min, self.max)
+        } else {
+            let midpoint = self.min;
+            let half_span = (midpoint.abs() * 0.002).max(1e-6) / 2.0;
+            (midpoint - half_span, midpoint + half_span)
+        };
+        let span = max - min;
+        (min.is_finite() && max.is_finite() && span.is_finite() && span > 0.0)
+            .then_some((min, max))
     }
 }
 
@@ -218,7 +222,7 @@ impl PriceScale {
     }
 
     fn scale_value_to_coordinate(&self, value: f64, top: f64, bottom: f64) -> Option<f64> {
-        let (min, max) = self.range.coordinate_bounds();
+        let (min, max) = self.range.coordinate_bounds()?;
         let (usable_top, usable_bottom) = self.usable_coordinate_bounds(top, bottom)?;
         let fraction = if self.inverted {
             (value - min) / (max - min)
@@ -317,7 +321,8 @@ mod tests {
         scale.set_percentage_base(100.0).unwrap();
         scale.set_mode(PriceScaleMode::Percentage).unwrap();
         assert_eq!(scale.to_scale_value(110.0), Some(10.0));
-        assert_eq!(scale.from_scale_value(10.0), Some(110.00000000000001));
+        let restored = scale.from_scale_value(10.0).unwrap();
+        assert!((restored - 110.0).abs() <= 1e-12);
     }
 
     #[test]
@@ -363,6 +368,9 @@ mod tests {
         );
         assert_eq!(scale.price_to_coordinate(f64::INFINITY, 0.0, 100.0), None);
         assert_eq!(scale.price_to_coordinate(100.0, 10.0, 10.0), None);
+        let mut extreme = PriceScale::new(PriceScaleId::new(3));
+        extreme.set_range(PriceScaleRange::new(-f64::MAX, f64::MAX).unwrap());
+        assert_eq!(extreme.price_to_coordinate(0.0, 0.0, 100.0), None);
     }
 
     #[test]
