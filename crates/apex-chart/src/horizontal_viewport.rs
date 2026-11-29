@@ -80,9 +80,8 @@ impl HorizontalViewport {
         if !logical_index.is_finite() || !Self::valid_width(width) {
             return None;
         }
-        let coordinate =
-            (logical_index - (last + self.right_offset)) * self.bar_spacing + width
-                - self.bar_spacing / 2.0;
+        let coordinate = (logical_index - (last + self.right_offset)) * self.bar_spacing + width
+            - self.bar_spacing / 2.0;
         coordinate.is_finite().then_some(coordinate)
     }
 
