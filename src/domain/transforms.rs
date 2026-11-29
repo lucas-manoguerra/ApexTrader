@@ -1,4 +1,4 @@
-pub const CANDLE_SPACING_BASE: f64 = 20.0;
+use apex_chart::time_viewport::CANDLE_SPACING_BASE;
 
 pub const CANDLE_BODY_WIDTH_RATIO: f64 = 0.6;
 
