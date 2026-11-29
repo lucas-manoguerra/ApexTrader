@@ -1,5 +1,6 @@
+#[cfg(test)]
 use crate::domain::chart::time_scale::TimeScale;
-use crate::domain::transforms::{self, ScreenPoint, screen_to_chart_point};
+use crate::domain::transforms::{ScreenPoint, screen_to_chart_point};
 use crate::domain::viewport::PriceScaleType;
 use crate::errors::RendererError;
 use crate::renderer::{
@@ -49,6 +50,7 @@ impl Default for EguiPainterChartRenderer {
     }
 }
 
+#[cfg(test)]
 fn time_label_at_logical(
     candlestick_points: &[apex_chart::series::CandlestickPoint],
     logical_index: f64,
@@ -291,44 +293,22 @@ fn draw_volume_axis(
     params: VolumeAxisParams,
     font_id: egui::FontId,
 ) {
-    if !params.max_volume.is_finite() || params.max_volume <= 0.0 {
-        return;
-    }
-
-    let top = layout.volume_panel.top;
-    let bottom = layout.volume_panel.bottom;
-    let height = bottom - top;
-    let target_ticks = ((height / 22.0).floor() as usize).clamp(2, 4);
-    let tick_step = apex_chart::axes::nice_tick_step(params.max_volume, target_ticks);
-    if !tick_step.is_finite() || tick_step <= 0.0 {
-        return;
-    }
-
+    let ticks = apex_chart::axes::volume_axis_ticks(apex_chart::axes::VolumeAxisConfig {
+        top: layout.volume_panel.top,
+        bottom: layout.volume_panel.bottom,
+        max_volume: params.max_volume,
+    });
     let axis_left = (layout.price_axis_right.left + origin.x) as f32;
     let axis_text = egui::Color32::from_rgb(112, 120, 132);
-    let mut tick = 0.0;
-    for _ in 0..(target_ticks + 2) {
-        if tick > params.max_volume + tick_step * 1e-9 {
-            break;
-        }
-        let fraction = tick / params.max_volume;
-        let y = bottom - fraction * height;
-        let y = (y + origin.y) as f32;
-        let label = if tick >= 1_000_000.0 {
-            format!("{:.1}M", tick / 1_000_000.0)
-        } else if tick >= 1_000.0 {
-            format!("{:.1}K", tick / 1_000.0)
-        } else {
-            format!("{:.0}", tick)
-        };
+    for tick in ticks {
+        let y = (tick.coordinate + origin.y) as f32;
         painter.text(
             egui::pos2(axis_left + 9.0, y),
             egui::Align2::LEFT_CENTER,
-            label,
+            tick.label,
             font_id.clone(),
             axis_text,
         );
-        tick += tick_step;
     }
 }
 
@@ -676,83 +656,55 @@ impl ChartRenderer for EguiPainterChartRenderer {
                     egui::Stroke::new(1.0, crosshair_color),
                 );
 
-                let price_scale_value = transforms::screen_y_to_price(
-                    chart_point.y,
-                    layout.plot_height(),
-                    scene.price_range,
-                    scene.viewport.zoom_y(),
-                    scene.viewport.offset_y(),
-                    scene.center_price,
-                );
-                let price_at_cursor = scene
-                    .viewport
-                    .scale_value_to_price(price_scale_value)
-                    .unwrap_or_default();
-                let logical_at_cursor = scene.viewport.screen_to_logical(
-                    chart_point.x,
-                    scene.candle_count.checked_sub(1),
-                    layout.plot_width(),
-                );
-                let time_label = time_label_at_logical(scene.candlestick_points, logical_at_cursor);
+                if let Some(crosshair_data) = scene.build_crosshair_render(layout) {
+                    let price_axis_left = (layout.price_axis_right.left + ox) as f32;
+                    let price_axis_right = (layout.price_axis_right.right + ox) as f32;
+                    let price_marker_rect = egui::Rect::from_min_max(
+                        egui::pos2(price_axis_left + 1.0, crosshair_screen_y as f32 - 9.0),
+                        egui::pos2(price_axis_right - 1.0, crosshair_screen_y as f32 + 9.0),
+                    );
+                    painter.rect_filled(
+                        price_marker_rect,
+                        egui::CornerRadius::same(2),
+                        egui::Color32::from_rgb(72, 84, 101),
+                    );
+                    painter.text(
+                        price_marker_rect.center(),
+                        egui::Align2::CENTER_CENTER,
+                        crosshair_data.price_label,
+                        egui::FontId::proportional(11.0),
+                        egui::Color32::WHITE,
+                    );
 
-                let price_axis_left = (layout.price_axis_right.left + ox) as f32;
-                let price_axis_right = (layout.price_axis_right.right + ox) as f32;
-                let price_marker_rect = egui::Rect::from_min_max(
-                    egui::pos2(price_axis_left + 1.0, crosshair_screen_y as f32 - 9.0),
-                    egui::pos2(price_axis_right - 1.0, crosshair_screen_y as f32 + 9.0),
-                );
-                painter.rect_filled(
-                    price_marker_rect,
-                    egui::CornerRadius::same(2),
-                    egui::Color32::from_rgb(72, 84, 101),
-                );
-                painter.text(
-                    price_marker_rect.center(),
-                    egui::Align2::CENTER_CENTER,
-                    price_axis_label(
-                        if price_params.scale_type == PriceScaleType::Percentage {
-                            price_params
-                                .scale_type
-                                .to_scale_value(price_at_cursor, price_params.percentage_base)
-                                .unwrap_or_default()
-                        } else {
-                            price_at_cursor
-                        },
-                        scene.price_tick_size,
-                        scene.price_tick_size,
-                        price_params.scale_type,
-                    ),
-                    egui::FontId::proportional(11.0),
-                    egui::Color32::WHITE,
-                );
-
-                let time_axis_left = (layout.time_axis.left + ox) as f32;
-                let time_axis_right = (layout.time_axis.right + ox) as f32;
-                let time_axis_width = time_axis_right - time_axis_left;
-                let time_center = if time_axis_width >= 112.0 {
-                    (crosshair_screen_x as f32).clamp(time_axis_left + 56.0, time_axis_right - 56.0)
-                } else {
-                    (time_axis_left + time_axis_right) * 0.5
-                };
-                let time_marker_rect = egui::Rect::from_min_max(
-                    egui::pos2(time_center - 55.0, (layout.time_axis.top + oy + 3.0) as f32),
-                    egui::pos2(
-                        time_center + 55.0,
-                        (layout.time_axis.bottom + oy - 3.0) as f32,
-                    ),
-                );
-                painter.rect_filled(
-                    time_marker_rect,
-                    egui::CornerRadius::same(2),
-                    egui::Color32::from_rgb(72, 84, 101),
-                );
-                painter.text(
-                    time_marker_rect.center(),
-                    egui::Align2::CENTER_CENTER,
-                    time_label,
-                    egui::FontId::proportional(11.0),
-                    egui::Color32::WHITE,
-                );
+                    let time_axis_left = (layout.time_axis.left + ox) as f32;
+                    let time_axis_right = (layout.time_axis.right + ox) as f32;
+                    let time_axis_width = time_axis_right - time_axis_left;
+                    let time_center = if time_axis_width >= 112.0 {
+                        (crosshair_screen_x as f32)
+                            .clamp(time_axis_left + 56.0, time_axis_right - 56.0)
+                    } else {
+                        (time_axis_left + time_axis_right) * 0.5
+                    };
+                    let time_marker_rect = egui::Rect::from_min_max(
+                        egui::pos2(time_center - 55.0, (layout.time_axis.top + oy + 3.0) as f32),
+                        egui::pos2(
+                            time_center + 55.0,
+                            (layout.time_axis.bottom + oy - 3.0) as f32,
+                        ),
+                    );
+                    painter.rect_filled(
+                        time_marker_rect,
+                        egui::CornerRadius::same(2),
+                        egui::Color32::from_rgb(72, 84, 101),
+                    );
+                    painter.text(
+                        time_marker_rect.center(),
+                        egui::Align2::CENTER_CENTER,
+                        crosshair_data.time_label,
+                        egui::FontId::proportional(11.0),
+                        egui::Color32::WHITE,
+                    );
+                }
             }
         }
 

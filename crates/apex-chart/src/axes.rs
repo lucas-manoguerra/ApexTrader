@@ -39,6 +39,61 @@ pub struct TimeAxisConfig {
     pub logical_count: usize,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct VolumeAxisConfig {
+    pub top: f64,
+    pub bottom: f64,
+    pub max_volume: f64,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct VolumeAxisTick {
+    pub value: f64,
+    pub coordinate: f64,
+    pub label: String,
+}
+
+pub fn volume_axis_ticks(config: VolumeAxisConfig) -> Vec<VolumeAxisTick> {
+    let height = config.bottom - config.top;
+    if !height.is_finite()
+        || height <= 0.0
+        || !config.max_volume.is_finite()
+        || config.max_volume <= 0.0
+    {
+        return Vec::new();
+    }
+
+    let target = ((height / 22.0).floor() as usize).clamp(2, 4);
+    let step = nice_tick_step(config.max_volume, target);
+    if !step.is_finite() || step <= 0.0 {
+        return Vec::new();
+    }
+
+    let mut ticks = Vec::with_capacity(target + 1);
+    let mut value = 0.0;
+    for _ in 0..(target + 2) {
+        if value > config.max_volume + step * 1e-9 {
+            break;
+        }
+        let fraction = value / config.max_volume;
+        let coordinate = config.bottom - fraction * height;
+        let label = if value >= 1_000_000.0 {
+            format!("{:.1}M", value / 1_000_000.0)
+        } else if value >= 1_000.0 {
+            format!("{:.1}K", value / 1_000.0)
+        } else {
+            format!("{value:.0}")
+        };
+        ticks.push(VolumeAxisTick {
+            value,
+            coordinate,
+            label,
+        });
+        value += step;
+    }
+    ticks
+}
+
 pub fn price_axis_ticks(config: PriceAxisConfig) -> Vec<PriceAxisTick> {
     let height = config.bottom - config.top;
     if !height.is_finite()
@@ -331,6 +386,74 @@ mod tests {
             percentage_base: None,
         });
         assert!(ticks.is_empty());
+    }
+
+    #[test]
+    fn volume_ticks_are_ordered_and_scale_to_panel_geometry() {
+        let ticks = volume_axis_ticks(VolumeAxisConfig {
+            top: 10.0,
+            bottom: 90.0,
+            max_volume: 5_000.0,
+        });
+        assert!(!ticks.is_empty());
+        assert_eq!(ticks[0].value, 0.0);
+        assert_eq!(ticks[0].coordinate, 90.0);
+        assert!(ticks.windows(2).all(|pair| pair[0].value < pair[1].value));
+        assert!(ticks.iter().all(|tick| tick.coordinate.is_finite()));
+        assert_eq!(ticks[0].label, "0");
+        assert!(ticks.last().unwrap().coordinate >= 10.0);
+    }
+
+    #[test]
+    fn volume_ticks_reject_invalid_geometry_and_maximum() {
+        for config in [
+            VolumeAxisConfig {
+                top: 10.0,
+                bottom: 10.0,
+                max_volume: 100.0,
+            },
+            VolumeAxisConfig {
+                top: 10.0,
+                bottom: 0.0,
+                max_volume: 100.0,
+            },
+            VolumeAxisConfig {
+                top: 0.0,
+                bottom: 10.0,
+                max_volume: 0.0,
+            },
+            VolumeAxisConfig {
+                top: 0.0,
+                bottom: 10.0,
+                max_volume: f64::NAN,
+            },
+        ] {
+            assert!(volume_axis_ticks(config).is_empty());
+        }
+    }
+
+    #[test]
+    fn volume_tick_labels_use_compact_suffixes() {
+        assert_eq!(
+            volume_axis_ticks(VolumeAxisConfig {
+                top: 0.0,
+                bottom: 44.0,
+                max_volume: 2_000_000.0,
+            })
+            .last()
+            .unwrap()
+            .label,
+            "2.0M"
+        );
+        assert!(
+            volume_axis_ticks(VolumeAxisConfig {
+                top: 0.0,
+                bottom: 44.0,
+                max_volume: 5_000.0,
+            })
+            .iter()
+            .any(|tick| tick.label.ends_with('K'))
+        );
     }
 
     #[test]

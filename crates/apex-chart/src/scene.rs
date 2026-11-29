@@ -1,4 +1,5 @@
-use crate::coordinates::{ScreenPoint, VisibleRange};
+use crate::axes::format_price_axis_label;
+use crate::coordinates::{ScreenPoint, VisibleRange, screen_to_chart_point};
 use crate::histogram::HistogramPoint;
 use crate::horizontal_viewport::HorizontalViewport;
 use crate::layout::ChartLayout;
@@ -60,6 +61,14 @@ impl ChartViewportSnapshot {
             .from_scale_value(value, self.vertical.percentage_base())
     }
 
+    pub fn price_to_scale_value(&self, price: f64) -> Option<f64> {
+        self.vertical.to_scale_value(price)
+    }
+
+    pub fn price_at_coordinate(&self, y: f64, top: f64, bottom: f64) -> Option<f64> {
+        self.vertical.coordinate_to_value(y, top, bottom)
+    }
+
     pub fn zoom_y(&self) -> f64 {
         self.vertical.zoom()
     }
@@ -91,12 +100,14 @@ pub struct TimeAxisLabel {
     pub x: f32,
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub struct CrosshairRender {
     pub x: f32,
     pub y: f32,
     pub price: f64,
     pub index: usize,
+    pub price_label: String,
+    pub time_label: String,
     pub color: RenderColor,
 }
 
@@ -140,6 +151,29 @@ impl InvalidationMask {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::time_point::TimePoint;
+
+    fn sample_scene<'a>(
+        candles: &'a [CandlestickPoint],
+        volumes: &'a [HistogramPoint],
+    ) -> ChartScene<'a> {
+        let mut vertical = VerticalViewport::new();
+        assert!(vertical.set_reference(10.0, 102.0));
+        ChartScene {
+            candlestick_points: candles,
+            histogram_points: volumes,
+            viewport: ChartViewportSnapshot::new(HorizontalViewport::new(), vertical),
+            price_range: 10.0,
+            center_price: 102.0,
+            price_tick_size: 0.01,
+            max_volume: 1_000.0,
+            candle_count: candles.len(),
+            screen_width: 500.0,
+            screen_height: 400.0,
+            crosshair_pos: None,
+            invalidation_mask: InvalidationMask::none(),
+        }
+    }
 
     #[test]
     fn viewport_snapshot_preserves_core_axis_state_for_rendering() {
@@ -160,6 +194,42 @@ mod tests {
         let x = snapshot.logical_to_screen(10.0, Some(20), 400.0);
         assert!((snapshot.screen_to_logical(x, Some(20), 400.0) - 10.0).abs() < 1e-10);
         assert!(!snapshot.visible_range(Some(20), 400.0).is_empty());
+    }
+
+    #[test]
+    fn crosshair_render_contains_core_price_and_time_labels() {
+        let time_a = TimePoint::new(0, 60_000, 60_000).unwrap();
+        let time_b = TimePoint::new(60_000, 120_000, 60_000).unwrap();
+        let candles = [
+            CandlestickPoint::new(time_a, 100.0, 105.0, 99.0, 103.0).unwrap(),
+            CandlestickPoint::new(time_b, 103.0, 108.0, 102.0, 106.0).unwrap(),
+        ];
+        let volumes = [
+            HistogramPoint::new(time_a, 500.0).unwrap(),
+            HistogramPoint::new(time_b, 700.0).unwrap(),
+        ];
+        let mut scene = sample_scene(&candles, &volumes);
+        scene.crosshair_pos = Some(ScreenPoint { x: 100.0, y: 100.0 });
+        let layout = ChartLayout::compute(500.0, 400.0);
+        let crosshair = scene.build_crosshair_render(&layout).unwrap();
+        assert!(crosshair.price.is_finite());
+        assert_eq!(crosshair.index, 0);
+        assert!(!crosshair.price_label.is_empty());
+        assert_eq!(crosshair.time_label, "01/01 00:00");
+    }
+
+    #[test]
+    fn crosshair_render_rejects_missing_or_outside_pointer() {
+        let scene = ChartScene::empty();
+        let layout = ChartLayout::compute(500.0, 400.0);
+        assert!(scene.build_crosshair_render(&layout).is_none());
+
+        let time = TimePoint::new(0, 60_000, 60_000).unwrap();
+        let candles = [CandlestickPoint::new(time, 100.0, 105.0, 99.0, 103.0).unwrap()];
+        let volumes = [HistogramPoint::new(time, 500.0).unwrap()];
+        let mut scene = sample_scene(&candles, &volumes);
+        scene.crosshair_pos = Some(ScreenPoint { x: -1.0, y: 100.0 });
+        assert!(scene.build_crosshair_render(&layout).is_none());
     }
 
     #[test]
@@ -242,6 +312,67 @@ impl<'a> Default for ChartScene<'a> {
 }
 
 impl ChartScene<'_> {
+    pub fn build_crosshair_render(&self, layout: &ChartLayout) -> Option<CrosshairRender> {
+        let screen = self.crosshair_pos?;
+        if !layout.plot.is_valid()
+            || self.candlestick_points.is_empty()
+            || self.candle_count == 0
+            || !self.price_range.is_finite()
+            || self.price_range <= 0.0
+            || !self.center_price.is_finite()
+        {
+            return None;
+        }
+
+        let point = screen_to_chart_point(screen, layout.plot.left, layout.plot.top);
+        if !point.x.is_finite()
+            || !point.y.is_finite()
+            || point.x < 0.0
+            || point.x > layout.plot_width()
+            || point.y < 0.0
+            || point.y > layout.plot_height()
+        {
+            return None;
+        }
+
+        let price = self
+            .viewport
+            .price_at_coordinate(point.y, 0.0, layout.plot_height())?;
+        let scale_value = self.viewport.price_to_scale_value(price)?;
+        let logical = self.viewport.screen_to_logical(
+            point.x,
+            self.candle_count.checked_sub(1),
+            layout.plot_width(),
+        );
+        if !logical.is_finite() {
+            return None;
+        }
+        let price_label_value = if self.viewport.price_scale_type() == PriceScaleType::Percentage {
+            scale_value
+        } else {
+            price
+        };
+        let price_label = format_price_axis_label(
+            price_label_value,
+            self.price_tick_size,
+            self.price_tick_size,
+            self.viewport.price_scale_type(),
+        );
+        let time_label = crate::time_scale::TimeScale::format_logical_time_label(
+            self.candlestick_points,
+            logical,
+        );
+        Some(CrosshairRender {
+            x: screen.x as f32,
+            y: screen.y as f32,
+            price,
+            index: logical.round().clamp(0.0, (self.candle_count - 1) as f64) as usize,
+            price_label,
+            time_label,
+            color: RenderColor::rgba(104, 116, 132, 255),
+        })
+    }
+
     pub fn build_series_layer(&self, layout: &ChartLayout) -> RenderLayer {
         if self.candlestick_points.is_empty()
             || self.histogram_points.len() != self.candlestick_points.len()
