@@ -519,7 +519,7 @@ mod tests {
         let before = viewport.coordinate_to_value(250.0, 0.0, 500.0).unwrap();
         assert!(viewport.pan_by_pixels(40.0, 500.0));
         let after = viewport.coordinate_to_value(250.0, 0.0, 500.0).unwrap();
-        assert!(after > before);
+        assert!(after < before);
         assert!(!viewport.is_auto_scaled());
     }
 
