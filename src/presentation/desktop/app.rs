@@ -359,7 +359,7 @@ impl eframe::App for ApexTraderApp {
                         let viewport = self.chart.viewport();
                         let previous_last = (point_count - 2) as f64;
                         let last_x = viewport
-                            .logical_to_screen(previous_last, chart_layout.plot_width());
+                            .logical_to_screen(previous_last, point_count.checked_sub(1), chart_layout.plot_width());
                         (
                             last_x >= chart_layout.plot_width() * 0.8
                                 && last_x <= chart_layout.plot_width() * 1.05,
