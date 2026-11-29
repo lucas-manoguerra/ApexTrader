@@ -7,6 +7,7 @@ use apex_chart::horizontal_viewport::{
 use apex_chart::logical_range::LogicalRange;
 pub use apex_chart::price_scale::PriceScaleType;
 use apex_chart::time_scale::TimeScale;
+pub use apex_chart::vertical_viewport::{VerticalViewport, VerticalViewportError};
 use rust_decimal::Decimal;
 use rust_decimal::prelude::{FromPrimitive, ToPrimitive};
 
