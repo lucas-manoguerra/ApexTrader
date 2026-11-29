@@ -3,7 +3,6 @@ use crate::errors::ChartError;
 use apex_chart::chart_model::ChartModel;
 use apex_chart::histogram::{HistogramPoint, HistogramSeries};
 use apex_chart::series::{CandlestickPoint, CandlestickSeries, SeriesId};
-use apex_chart::series_collection::SeriesCollection;
 use apex_chart::time_scale::TimeScale;
 
 const CANDLESTICK_SERIES_ID: SeriesId = SeriesId::new(1);
@@ -157,9 +156,6 @@ impl ChartState {
         self.data_revision = self.data_revision.wrapping_add(1);
     }
 
-    pub fn series_collection(&self) -> &SeriesCollection {
-        self.model.series()
-    }
     pub fn time_scale(&self) -> &TimeScale {
         self.model.series().time_scale()
     }
