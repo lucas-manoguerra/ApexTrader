@@ -568,7 +568,7 @@ impl InteractionController {
         }
 
         if horizontal_delta != 0.0 {
-            next.pan(horizontal_delta, 0.0, self.screen_height);
+            next.pan(-horizontal_delta, 0.0, self.screen_height);
         }
 
         next.clamp_zoom_to_candles(candle_count, self.screen_width);
@@ -954,7 +954,7 @@ mod tests {
         );
 
         assert!(result.viewport_changed);
-        assert!(viewport.right_offset() < initial_offset);
+        assert!(viewport.right_offset() > initial_offset);
         assert_eq!(viewport.zoom_x(), initial_zoom_x);
         assert_eq!(viewport.zoom_y(), initial_zoom_y);
     }
@@ -1062,7 +1062,7 @@ mod tests {
             }),
         );
 
-        assert!(viewport.right_offset() < offset_before);
+        assert!(viewport.right_offset() > offset_before);
         assert_eq!(viewport.zoom_x(), zoom_before);
     }
 
