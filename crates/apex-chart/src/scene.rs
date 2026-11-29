@@ -155,8 +155,15 @@ pub struct GridLineRender {
 pub struct CurrentPriceMarker {
     pub price: f64,
     pub y: f32,
+    pub line_start_x: f32,
+    pub line_end_x: f32,
+    pub axis_marker_left: f32,
+    pub axis_marker_right: f32,
+    pub axis_marker_top: f32,
+    pub axis_marker_bottom: f32,
     pub label: String,
     pub color: RenderColor,
+    pub line_color: RenderColor,
 }
 
 #[derive(Debug, Clone)]
@@ -380,6 +387,19 @@ mod tests {
         assert_eq!(marker.price, 106.0);
         assert!(!marker.label.is_empty());
         assert!(marker.y >= layout.plot.top as f32 && marker.y <= layout.plot.bottom as f32);
+        assert_eq!(marker.line_start_x, layout.plot.left as f32);
+        assert_eq!(marker.line_end_x, layout.plot.right as f32);
+        assert_eq!(
+            marker.axis_marker_left,
+            layout.price_axis_right.left as f32 + 1.0
+        );
+        assert_eq!(
+            marker.axis_marker_right,
+            layout.price_axis_right.right as f32 - 1.0
+        );
+        assert_eq!(marker.axis_marker_top, marker.y - 9.0);
+        assert_eq!(marker.axis_marker_bottom, marker.y + 9.0);
+        assert_eq!(marker.line_color.alpha, 150);
     }
 
     #[test]
@@ -729,6 +749,12 @@ impl ChartScene<'_> {
         Some(CurrentPriceMarker {
             price,
             y: y as f32,
+            line_start_x: layout.plot.left as f32,
+            line_end_x: layout.plot.right as f32,
+            axis_marker_left: layout.price_axis_right.left as f32 + 1.0,
+            axis_marker_right: layout.price_axis_right.right as f32 - 1.0,
+            axis_marker_top: y as f32 - 9.0,
+            axis_marker_bottom: y as f32 + 9.0,
             label: format_price_axis_label(
                 label_value,
                 self.price_tick_size,
@@ -736,6 +762,7 @@ impl ChartScene<'_> {
                 self.viewport.price_scale_type(),
             ),
             color,
+            line_color: RenderColor::rgba(color.red, color.green, color.blue, 150),
         })
     }
 

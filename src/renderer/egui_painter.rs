@@ -307,15 +307,12 @@ fn draw_time_axis(
 
 fn draw_current_price_marker(
     painter: &egui::Painter,
-    layout: &crate::chart::layout::ChartLayout,
     origin: ScreenPoint,
     marker: &CurrentPriceMarker,
 ) {
     let screen_y = marker.y + origin.y as f32;
-    let left = (layout.plot.left + origin.x) as f32;
-    let right = (layout.plot.right + origin.x) as f32;
-    let axis_left = (layout.price_axis_right.left + origin.x) as f32;
-    let axis_right = (layout.price_axis_right.right + origin.x) as f32;
+    let left = marker.line_start_x + origin.x as f32;
+    let right = marker.line_end_x + origin.x as f32;
     let color = egui::Color32::from_rgba_unmultiplied(
         marker.color.red,
         marker.color.green,
@@ -323,18 +320,24 @@ fn draw_current_price_marker(
         marker.color.alpha,
     );
     let line_color = egui::Color32::from_rgba_unmultiplied(
-        marker.color.red,
-        marker.color.green,
-        marker.color.blue,
-        150,
+        marker.line_color.red,
+        marker.line_color.green,
+        marker.line_color.blue,
+        marker.line_color.alpha,
     );
     painter.line_segment(
         [egui::pos2(left, screen_y), egui::pos2(right, screen_y)],
         egui::Stroke::new(1.0, line_color),
     );
     let marker_rect = egui::Rect::from_min_max(
-        egui::pos2(axis_left + 1.0, screen_y - 9.0),
-        egui::pos2(axis_right - 1.0, screen_y + 9.0),
+        egui::pos2(
+            marker.axis_marker_left + origin.x as f32,
+            marker.axis_marker_top + origin.y as f32,
+        ),
+        egui::pos2(
+            marker.axis_marker_right + origin.x as f32,
+            marker.axis_marker_bottom + origin.y as f32,
+        ),
     );
     painter.rect_filled(marker_rect, egui::CornerRadius::same(2), color);
     painter.text(
@@ -532,7 +535,7 @@ impl ChartRenderer for EguiPainterChartRenderer {
             font_id.clone(),
         );
         if let Some(marker) = overlay_layer.current_price_marker.as_ref() {
-            draw_current_price_marker(painter, layout, frame.origin, marker);
+            draw_current_price_marker(painter, frame.origin, marker);
         }
 
         draw_volume_axis(
