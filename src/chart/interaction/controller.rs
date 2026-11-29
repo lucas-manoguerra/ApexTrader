@@ -432,7 +432,8 @@ impl InteractionController {
                     center_y,
                     self.screen_width,
                     self.screen_height,
-                candle_count.checked_sub(1),);
+                    candle_count.checked_sub(1),
+                );
 
                 if matches!(axis, ScaleAxis::Time) {
                     next.clamp_zoom_to_candles(candle_count, self.screen_width);
