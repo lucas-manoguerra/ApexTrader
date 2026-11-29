@@ -488,7 +488,8 @@ impl InteractionController {
                         0.5,
                         self.screen_width,
                         self.screen_height,
-                    candle_count.checked_sub(1),);
+                        candle_count.checked_sub(1),
+                    );
                     next.clamp_zoom_to_candles(candle_count, self.screen_width);
                     next.clamp_pan_to_candles(candle_count, self.screen_width);
                 }
@@ -504,7 +505,8 @@ impl InteractionController {
                         ev.y / self.screen_height,
                         self.screen_width,
                         self.screen_height,
-                    candle_count.checked_sub(1),);
+                        candle_count.checked_sub(1),
+                    );
                 }
             }
 
@@ -559,7 +561,8 @@ impl InteractionController {
                         },
                         self.screen_width,
                         self.screen_height,
-                    candle_count.checked_sub(1),);
+                        candle_count.checked_sub(1),
+                    );
                 }
             }
         }
