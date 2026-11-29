@@ -55,6 +55,12 @@ mod tests {
 
         assert_eq!(result.distance, 0.0);
         assert_eq!(result.screen_point, ScreenPoint { x: 100.0, y: 200.0 });
-        assert_eq!(result.data_point, DataPoint { index: 5.0, price: 50250.0 });
+        assert_eq!(
+            result.data_point,
+            DataPoint {
+                index: 5.0,
+                price: 50250.0
+            }
+        );
     }
 }
