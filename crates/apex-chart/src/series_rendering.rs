@@ -147,7 +147,7 @@ mod tests {
         (
             vec![
                 CandlestickPoint::new(time_a, 100.0, 105.0, 99.0, 103.0).unwrap(),
-                CandlestickPoint::new(time_b, 103.0, 108.0, 102.0, 101.0).unwrap(),
+                CandlestickPoint::new(time_b, 103.0, 108.0, 100.0, 101.0).unwrap(),
             ],
             vec![
                 HistogramPoint::new(time_a, 500.0).unwrap(),
