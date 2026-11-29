@@ -891,14 +891,12 @@ impl Viewport {
         let Some(range) = self.horizontal.visible_range(Some(last), screen_width) else {
             return transforms::VisibleRange::empty();
         };
-        let first = range.from().ceil().max(0.0) as usize;
-        let last = range.to().floor().min(last as f64) as usize;
-        if first > last {
+        let Some(indices) = range.visible_indices(last.saturating_add(1)) else {
             return transforms::VisibleRange::empty();
-        }
+        };
         transforms::VisibleRange {
-            first,
-            last,
+            first: *indices.start(),
+            last: *indices.end(),
         }
     }
 }
