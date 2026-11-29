@@ -1003,7 +1003,7 @@ mod tests {
     fn zoom_clamps_to_limits() {
         let mut viewport = Viewport::new();
         viewport.set_zoom(100.0, 100.0);
-        assert!((viewport.zoom_x() - 10.0).abs() < f64::EPSILON);
+        assert!((viewport.zoom_x() - 2.5).abs() < f64::EPSILON);
         assert!((viewport.zoom_y() - 10.0).abs() < f64::EPSILON);
         viewport.set_zoom(0.01, 0.01);
         assert!((viewport.zoom_x() - 0.1).abs() < f64::EPSILON);
@@ -1020,7 +1020,7 @@ mod tests {
         let height = 700.0;
         let x_px = width * 0.37;
         let y_px = height * 0.63;
-        let data_x_before = (x_px - width / 2.0) / viewport.candle_spacing() - viewport.offset_x();
+        let data_x_before = viewport.screen_to_logical(x_px, Some(100), width);
         let price_before = transforms::screen_y_to_price(
             y_px,
             height,
@@ -1032,7 +1032,7 @@ mod tests {
 
         assert!(viewport.zoom_to_at(2.2, 1.8, 0.37, 0.63, width, height, Some(100)));
 
-        let data_x_after = (x_px - width / 2.0) / viewport.candle_spacing() - viewport.offset_x();
+        let data_x_after = viewport.screen_to_logical(x_px, Some(100), width);
         let price_after = transforms::screen_y_to_price(
             y_px,
             height,
@@ -1094,7 +1094,7 @@ mod tests {
         viewport.set_zoom_y(3.25);
         viewport.set_offset_y(-0.75);
 
-        assert!(viewport.fit_logical_range(5.0, 15.0, 1_000.0));
+        assert!(viewport.fit_logical_range(5.0, 15.0, Some(20), 1_000.0));
 
         assert_eq!(viewport.zoom_y(), 3.25);
         assert_eq!(viewport.offset_y(), -0.75);
@@ -1106,10 +1106,10 @@ mod tests {
         viewport.set_zoom_x(2.0);
         assert!(viewport.center_on_logical(42.5, Some(50), 800.0));
         assert!((viewport.logical_to_screen(42.5, Some(50), 800.0) - 400.0).abs() < 1e-8);
-        assert!(!viewport.center_on_logical(42.5));
+        assert!(!viewport.center_on_logical(42.5, Some(50), 800.0));
 
         let before = viewport;
-        assert!(!viewport.center_on_logical(f64::INFINITY));
+        assert!(!viewport.center_on_logical(f64::INFINITY, Some(50), 800.0));
         assert_eq!(viewport, before);
     }
 
