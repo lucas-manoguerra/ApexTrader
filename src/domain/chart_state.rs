@@ -219,6 +219,12 @@ impl ChartState {
     }
 }
 
+impl Default for ChartState {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -327,11 +333,5 @@ mod tests {
         assert!(chart.upsert_paired_points(first.0, second.1).is_err());
         assert_eq!(chart.data_revision(), revision);
         assert!(chart.is_empty());
-    }
-}
-
-impl Default for ChartState {
-    fn default() -> Self {
-        Self::new()
     }
 }
