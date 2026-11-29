@@ -268,8 +268,6 @@ impl VerticalViewport {
         let value = self.to_scale_value(value)?;
         let (min, max) = self.coordinate_range()?;
         let (usable_top, usable_bottom) = self.usable_bounds(top, bottom)?;
-        // Preserve the exact center coordinate instead of allowing floating-point
-        // interpolation to introduce a sub-ULP drift around the reference value.
         let visible_center = self.center + self.offset * self.range;
         if value == visible_center {
             return Some(usable_top + (usable_bottom - usable_top) / 2.0);
