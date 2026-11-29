@@ -406,10 +406,13 @@ impl Viewport {
             self.max_zoom = self.min_zoom;
         }
 
-        self.horizontal.set_bar_spacing_limits(
-            (DEFAULT_BAR_SPACING * self.min_zoom.min(2.5)).max(MIN_BAR_SPACING),
-            (DEFAULT_BAR_SPACING * self.max_zoom.min(2.5)).min(MAX_BAR_SPACING),
-        );
+        let min_spacing =
+            (DEFAULT_BAR_SPACING * self.min_zoom.min(2.5)).clamp(MIN_BAR_SPACING, MAX_BAR_SPACING);
+        let max_spacing = (DEFAULT_BAR_SPACING * self.max_zoom.min(2.5))
+            .max(min_spacing)
+            .min(MAX_BAR_SPACING);
+        self.horizontal
+            .set_bar_spacing_limits(min_spacing, max_spacing);
         self.zoom_y = self.zoom_y.clamp(self.min_zoom, self.max_zoom);
     }
 
@@ -422,10 +425,13 @@ impl Viewport {
             self.min_zoom = self.max_zoom;
         }
 
-        self.horizontal.set_bar_spacing_limits(
-            (DEFAULT_BAR_SPACING * self.min_zoom.min(2.5)).max(MIN_BAR_SPACING),
-            (DEFAULT_BAR_SPACING * self.max_zoom.min(2.5).max(self.min_zoom.min(2.5))).min(MAX_BAR_SPACING),
-        );
+        let min_spacing =
+            (DEFAULT_BAR_SPACING * self.min_zoom.min(2.5)).clamp(MIN_BAR_SPACING, MAX_BAR_SPACING);
+        let max_spacing = (DEFAULT_BAR_SPACING * self.max_zoom.min(2.5))
+            .max(min_spacing)
+            .min(MAX_BAR_SPACING);
+        self.horizontal
+            .set_bar_spacing_limits(min_spacing, max_spacing);
         self.zoom_y = self.zoom_y.clamp(self.min_zoom, self.max_zoom);
     }
 
@@ -484,18 +490,11 @@ impl Viewport {
             return;
         }
 
-        let max_zoom_by_candle = 5.0;
-
-        let min_allowed = self.min_zoom;
-        let max_allowed = self.max_zoom.min(max_zoom_by_candle);
-
-        if min_allowed <= max_allowed {
-            let max_allowed = self.max_zoom.min(5.0).min(2.5);
-            if self.min_zoom <= max_allowed {
-                self.horizontal.set_bar_spacing(
-                    self.horizontal.bar_spacing().min(DEFAULT_BAR_SPACING * max_allowed),
-                );
-            }
+        let max_zoom = self.max_zoom.min(5.0).min(2.5);
+        let min_zoom = self.min_zoom.min(2.5).max(MIN_BAR_SPACING / DEFAULT_BAR_SPACING);
+        if min_zoom <= max_zoom {
+            self.horizontal
+                .set_bar_spacing((self.horizontal.bar_spacing()).min(DEFAULT_BAR_SPACING * max_zoom));
         }
     }
 
