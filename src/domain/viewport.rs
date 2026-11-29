@@ -398,7 +398,7 @@ impl Viewport {
         }
 
         self.horizontal.set_bar_spacing_limits(
-            (DEFAULT_BAR_SPACING * self.min_zoom).max(MIN_BAR_SPACING),
+            (DEFAULT_BAR_SPACING * self.min_zoom.min(2.5)).max(MIN_BAR_SPACING),
             (DEFAULT_BAR_SPACING * self.max_zoom.min(2.5)).min(MAX_BAR_SPACING),
         );
         self.zoom_y = self.zoom_y.clamp(self.min_zoom, self.max_zoom);
