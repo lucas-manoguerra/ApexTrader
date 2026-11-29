@@ -774,7 +774,7 @@ impl Viewport {
             return screen_height / 2.0;
         };
         self.vertical_transform_for_reference(range, center_scale_value)
-            .and_then(|vertical| vertical.value_to_coordinate(scale_value, 0.0, screen_height))
+            .and_then(|vertical| vertical.value_to_coordinate(price_value, 0.0, screen_height))
             .unwrap_or(screen_height / 2.0)
     }
 
@@ -809,8 +809,7 @@ impl Viewport {
         else {
             return center_price;
         };
-        self.scale_value_to_price(scale_value)
-            .and_then(Decimal::from_f64)
+        Decimal::from_f64(scale_value)
             .and_then(|value| Price::new(value).ok())
             .unwrap_or(center_price)
     }
