@@ -193,11 +193,8 @@ impl ChartState {
     }
 
     pub fn visible_time_range(&self, screen_width: f64) -> Option<(i64, i64)> {
-        self.viewport.visible_time_range(
-            self.last_logical_index(),
-            screen_width,
-            self.time_scale(),
-        )
+        self.viewport
+            .visible_time_range(self.last_logical_index(), screen_width, self.time_scale())
     }
 
     pub fn viewport(&self) -> &Viewport {
@@ -317,7 +314,14 @@ mod tests {
             .unwrap();
 
         assert!(chart.center_on_time(3_600_000, 500.0));
-        assert!((chart.viewport().screen_to_logical(250.0, chart.last_logical_index(), 500.0) - 2.0).abs() < 1e-10);
+        assert!(
+            (chart
+                .viewport()
+                .screen_to_logical(250.0, chart.last_logical_index(), 500.0)
+                - 2.0)
+                .abs()
+                < 1e-10
+        );
         assert!(chart.fit_time_range(0, 3_600_000, 500.0));
         assert_eq!(chart.visible_time_range(500.0), Some((0, 3_600_000)));
         assert_eq!(chart.visible_time_range(f64::NAN), None);
