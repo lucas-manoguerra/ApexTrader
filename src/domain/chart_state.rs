@@ -331,10 +331,7 @@ mod tests {
         chart.viewport_mut().set_zoom_x(10.0);
         chart.viewport_mut().set_offset_x(-0.25);
 
-        assert_eq!(
-            chart.visible_time_range(500.0),
-            Some((0, 1_830_000))
-        );
+        assert_eq!(chart.visible_time_range(500.0), Some((0, 1_830_000)));
         assert_eq!(chart.visible_time_range(f64::NAN), None);
     }
 
