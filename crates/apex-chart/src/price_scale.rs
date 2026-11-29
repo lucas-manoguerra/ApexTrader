@@ -499,18 +499,26 @@ mod tests {
         assert!(!right.inverted());
         assert_eq!(right.side(), PriceScaleSide::Right);
     }
+
     #[test]
     fn linear_logarithmic_and_percentage_types_round_trip() {
         for price in [0.01, 1.0, 42.5, 100.0, 1_000_000.0] {
             let value = PriceScaleType::Linear.to_scale_value(price, None).unwrap();
-            assert_eq!(PriceScaleType::Linear.from_scale_value(value, None), Some(price));
+            assert_eq!(
+                PriceScaleType::Linear.from_scale_value(value, None),
+                Some(price)
+            );
 
             let value = PriceScaleType::Logarithmic.to_scale_value(price, None).unwrap();
             let restored = PriceScaleType::Logarithmic.from_scale_value(value, None).unwrap();
             assert!((restored - price).abs() <= price.abs() * 1e-12);
 
-            let value = PriceScaleType::Percentage.to_scale_value(price, Some(100.0)).unwrap();
-            let restored = PriceScaleType::Percentage.from_scale_value(value, Some(100.0)).unwrap();
+            let value = PriceScaleType::Percentage
+                .to_scale_value(price, Some(100.0))
+                .unwrap();
+            let restored = PriceScaleType::Percentage
+                .from_scale_value(value, Some(100.0))
+                .unwrap();
             assert!((restored - price).abs() <= price.abs() * 1e-12);
         }
     }
@@ -522,7 +530,10 @@ mod tests {
         assert_eq!(PriceScaleType::Logarithmic.to_scale_value(-1.0, None), None);
         assert_eq!(PriceScaleType::Percentage.to_scale_value(100.0, None), None);
         assert_eq!(PriceScaleType::Percentage.to_scale_value(100.0, Some(0.0)), None);
-        assert_eq!(PriceScaleType::Percentage.to_scale_value(100.0, Some(f64::INFINITY)), None);
+        assert_eq!(
+            PriceScaleType::Percentage.to_scale_value(100.0, Some(f64::INFINITY)),
+            None
+        );
         assert_eq!(PriceScaleType::Logarithmic.from_scale_value(f64::MAX, None), None);
         assert_eq!(PriceScaleType::Linear.from_scale_value(f64::INFINITY, None), None);
     }
