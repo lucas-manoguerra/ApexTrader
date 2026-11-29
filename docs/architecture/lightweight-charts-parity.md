@@ -192,6 +192,17 @@ Todas estas PRs se integraron con CI multiplataforma aprobado. La siguiente inte
 - Invalidación/caché solo con evidencia de profiling.
 - Primitives/overlays mediante contratos mínimos; texto GPU se evalúa con prototipo medido.
 
+
+## Migración del viewport horizontal: #128
+
+La paridad de la escala temporal horizontal se implementará en dos entregas coordinadas para evitar una transición parcial que desincronice dibujo, cursor e interacción.
+
+- [#129 — Contrato canónico `barSpacing` + `rightOffset`](https://github.com/lucas-manoguerra/ApexTrader/issues/129): modelo puro dentro de `apex-chart`, conversiones con índice base explícito, zoom anclado, pan, fit y rangos visibles.
+- [#130 — Migración de consumidores](https://github.com/lucas-manoguerra/ApexTrader/issues/130): integración de `Viewport`, renderer IR, painter, crosshair, hit-testing, interacción, resize y seguimiento realtime.
+- [#128 — Issue coordinadora](https://github.com/lucas-manoguerra/ApexTrader/issues/128): mantiene el objetivo global y sus criterios de paridad.
+
+El estado horizontal tendrá una única fuente de verdad basada en `barSpacing` y `rightOffset`. Las conversiones recibirán el último índice lógico disponible y el ancho del panel; no se mantendrá una representación center-relative paralela. El resize predeterminado conservará el spacing y anclará el borde derecho; el modo alternativo conservará el rango lógico visible. El incremento de zoom de producto `zoom_step = 0.08` seguirá siendo configurable y separado de los límites de spacing.
+
 ## Protocolo de comparación con Lightweight Charts
 
 Para cada contrato que se implemente:
