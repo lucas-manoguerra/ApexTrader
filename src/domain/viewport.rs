@@ -720,6 +720,29 @@ impl Viewport {
             .clamp(0.0, last as f64) as usize
     }
 
+    fn vertical_transform_for_reference(
+        &self,
+        range: f64,
+        center: f64,
+    ) -> Option<VerticalViewport> {
+        let mut vertical = VerticalViewport::new();
+        vertical
+            .set_zoom_limits(self.min_zoom, self.max_zoom)
+            .ok()?;
+        if let Some(base) = self.price_scale_percentage_base {
+            vertical.set_percentage_base(base).ok()?;
+        }
+        vertical.set_scale_type(self.price_scale_type).ok()?;
+        vertical.set_margins(self.price_scale_top_margin, self.price_scale_bottom_margin).ok()?;
+        vertical.set_reference(range, center).then_some(())?;
+        vertical.set_zoom(self.zoom_y).then_some(())?;
+        vertical.set_offset(self.offset_y).then_some(())?;
+        vertical.set_inverted(self.price_scale_inverted);
+        vertical.set_locked(self.price_scale_locked);
+        vertical.set_auto_scale(false);
+        Some(vertical)
+    }
+
     pub fn price_to_screen(
         &self,
         price: Price,
@@ -731,43 +754,28 @@ impl Viewport {
             return screen_height / 2.0;
         }
 
-        let center_y = screen_height / 2.0;
-
-        let min_price = price_range
-            .min()
-            .value()
-            .to_f64()
-            .expect("precio mínimo convertible");
-        let max_price = price_range
-            .max()
-            .value()
-            .to_f64()
-            .expect("precio máximo convertible");
+        let min_price = price_range.min().value().to_f64().expect("precio mínimo convertible");
+        let max_price = price_range.max().value().to_f64().expect("precio máximo convertible");
         let (Some(min_value), Some(max_value)) = (
             self.price_to_scale_value(min_price),
             self.price_to_scale_value(max_price),
         ) else {
-            return center_y;
+            return screen_height / 2.0;
         };
-        let Some(range_value) = transforms::validate_price_range(min_value, max_value) else {
-            return center_y;
+        let Some(range) = transforms::validate_price_range(min_value, max_value) else {
+            return screen_height / 2.0;
         };
         let price_value = price.value().to_f64().expect("precio convertible");
-        let center_value = center_price
-            .value()
-            .to_f64()
-            .expect("precio central convertible");
-        let (Some(price_scale_value), Some(center_scale_value)) = (
+        let center_value = center_price.value().to_f64().expect("precio central convertible");
+        let (Some(scale_value), Some(center_scale_value)) = (
             self.price_to_scale_value(price_value),
             self.price_to_scale_value(center_value),
         ) else {
-            return center_y;
+            return screen_height / 2.0;
         };
-
-        let pixels_per_unit = screen_height / range_value * self.zoom_y;
-        let relative_price = price_scale_value - center_scale_value - self.offset_y * range_value;
-        let direction = if self.price_scale_inverted { -1.0 } else { 1.0 };
-        center_y - relative_price * pixels_per_unit * direction
+        self.vertical_transform_for_reference(range, center_scale_value)
+            .and_then(|vertical| vertical.value_to_coordinate(scale_value, 0.0, screen_height))
+            .unwrap_or(screen_height / 2.0)
     }
 
     pub fn screen_y_to_price(
@@ -777,46 +785,35 @@ impl Viewport {
         price_range: PriceRange,
         center_price: Price,
     ) -> Price {
-        let center_y = screen_height / 2.0;
-        let min_price = price_range
-            .min()
-            .value()
-            .to_f64()
-            .expect("precio mínimo convertible");
-        let max_price = price_range
-            .max()
-            .value()
-            .to_f64()
-            .expect("precio máximo convertible");
+        if !screen_y.is_finite() || !screen_height.is_finite() || screen_height <= 0.0 {
+            return center_price;
+        }
+        let min_price = price_range.min().value().to_f64().expect("precio mínimo convertible");
+        let max_price = price_range.max().value().to_f64().expect("precio máximo convertible");
         let (Some(min_value), Some(max_value)) = (
             self.price_to_scale_value(min_price),
             self.price_to_scale_value(max_price),
         ) else {
             return center_price;
         };
-        let Some(range_value) = transforms::validate_price_range(min_value, max_value) else {
+        let Some(range) = transforms::validate_price_range(min_value, max_value) else {
             return center_price;
         };
-        let center_price_value = center_price
-            .value()
-            .to_f64()
-            .expect("precio central convertible");
-        let Some(center_scale_value) = self.price_to_scale_value(center_price_value) else {
+        let center_value = center_price.value().to_f64().expect("precio central convertible");
+        let Some(center_scale_value) = self.price_to_scale_value(center_value) else {
             return center_price;
         };
-        let pixels_per_unit = screen_height / range_value * self.zoom_y;
-        let direction = if self.price_scale_inverted { -1.0 } else { 1.0 };
-        let relative_price = (center_y - screen_y) / (pixels_per_unit * direction);
-        let scale_value = center_scale_value + self.offset_y * range_value + relative_price;
-        let Some(price_value) = self.scale_value_to_price(scale_value) else {
+        let Some(scale_value) = self
+            .vertical_transform_for_reference(range, center_scale_value)
+            .and_then(|vertical| vertical.coordinate_to_value(screen_y, 0.0, screen_height))
+        else {
             return center_price;
         };
-
-        let decimal = Decimal::from_f64(price_value);
-        match decimal {
-            Some(d) => Price::new(d).unwrap_or(center_price),
-            None => center_price,
-        }
+        Decimal::from_f64(scale_value)
+            .and_then(|value| self.scale_value_to_price(value.to_f64().unwrap_or_default()))
+            .and_then(Decimal::from_f64)
+            .and_then(|value| Price::new(value).ok())
+            .unwrap_or(center_price)
     }
 
     pub fn visible_time_range(
