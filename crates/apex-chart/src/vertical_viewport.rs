@@ -347,7 +347,8 @@ mod tests {
             - (viewport.margins().0 - viewport.margins().1) * range
                 / (2.0 * viewport.zoom());
         viewport.set_inverted(true);
-        let midpoint_after = center
+        let (_, inverted_center) = viewport.reference();
+        let midpoint_after = inverted_center
             - (viewport.margins().1 - viewport.margins().0) * range
                 / (2.0 * viewport.zoom());
         assert!((midpoint_before - midpoint_after).abs() < 1e-12);
