@@ -1,6 +1,7 @@
 use crate::domain::price::Price;
 use crate::domain::price_range::PriceRange;
 use crate::domain::transforms;
+use apex_chart::time_viewport::TimeViewport;
 use rust_decimal::Decimal;
 use rust_decimal::prelude::{FromPrimitive, ToPrimitive};
 
@@ -82,9 +83,8 @@ impl PriceScaleType {
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Viewport {
-    zoom_x: f64,
+    time_viewport: TimeViewport,
     zoom_y: f64,
-    offset_x: f64,
     offset_y: f64,
     zoom_step: f64,
     min_zoom: f64,
@@ -104,9 +104,8 @@ pub struct Viewport {
 impl Viewport {
     pub fn new() -> Self {
         Self {
-            zoom_x: 1.0,
+            time_viewport: TimeViewport::new(),
             zoom_y: 1.0,
-            offset_x: 0.0,
             offset_y: 0.0,
             zoom_step: 0.08,
             min_zoom: 0.1,
@@ -463,7 +462,6 @@ impl Viewport {
         let max_allowed = self.max_zoom.min(max_zoom_by_candle);
 
         if min_allowed <= max_allowed {
-            self.time_viewport.set_zoom_limits(min_allowed, max_allowed);
             self.time_viewport.clamp_zoom_to_data(candle_count);
         }
     }
