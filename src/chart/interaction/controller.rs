@@ -1,9 +1,9 @@
+use crate::domain::viewport::Viewport;
 use apex_chart::interaction::events::{
     AxisDoubleClickEvent, AxisPointerDownEvent, InteractionEvent, InteractionResult, PointerButton,
     PointerDownEvent, PointerDragEvent, PointerMoveEvent, PointerUpEvent, ScaleAxis, ScrollEvent,
 };
 use apex_chart::interaction::options::InteractionOptions;
-use crate::domain::viewport::Viewport;
 
 #[derive(Debug, Clone, Copy)]
 enum GestureState {
