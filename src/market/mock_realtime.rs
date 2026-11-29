@@ -206,7 +206,10 @@ mod tests {
         let mut realtime = provider(3);
         let update = realtime.next_update().expect("tick realtime");
         assert!(update.candle.is_valid());
-        assert_eq!(update.candle.close_time_ms - update.candle.open_time_ms, 60_000);
+        assert_eq!(
+            update.candle.close_time_ms - update.candle.open_time_ms,
+            60_000
+        );
     }
 
     #[test]
