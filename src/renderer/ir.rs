@@ -125,7 +125,7 @@ fn build_series_layer(scene: &ChartScene<'_>, layout: &ChartLayout) -> RenderLay
             volume_panel_height: layout.volume_panel.height(),
             volume_panel_bottom: layout.volume_panel.bottom,
             price_range: scene.price_range,
-            center_price: scene.center_price,
+            center_scale_value: scene.center_price,
             zoom_y: scene.viewport.zoom_y(),
             offset_y: scene.viewport.offset_y(),
             price_scale_type: scene.viewport.price_scale_type(),
