@@ -1,6 +1,7 @@
-use crate::chart::hit_testing::result::{HitKind, HitResult, HitSeriesId, HitTestContext};
+use crate::chart::hit_testing::result::HitTestContext;
 use crate::chart::hit_testing::r#trait::HitTestable;
-use crate::domain::transforms::ScreenPoint;
+use apex_chart::coordinates::{DataPoint, ScreenPoint};
+use apex_chart::hit_testing::{HitKind, HitResult, HitSeriesId};
 
 #[derive(Debug, Clone)]
 pub struct HitTesterResult {
@@ -99,7 +100,7 @@ impl HitTestable for CandleHitTest {
                 x: self.center_x,
                 y: ctx.screen_y,
             },
-            data_point: crate::domain::transforms::DataPoint {
+            data_point: DataPoint {
                 index: self.index as f64,
                 price: self.price,
             },
