@@ -187,7 +187,10 @@ mod tests {
     fn sparse_series_use_the_shared_time_scale_logical_indices() {
         let mut candles = CandlestickSeries::new(SeriesId::new(1));
         candles
-            .replace_all([candle(0, 10.0, 11.0, 9.0, 10.0), candle(30, 30.0, 31.0, 29.0, 30.0)])
+            .replace_all([
+                candle(0, 10.0, 11.0, 9.0, 10.0),
+                candle(30, 30.0, 31.0, 29.0, 30.0),
+            ])
             .unwrap();
         let mut histogram_series = HistogramSeries::new(SeriesId::new(2));
         histogram_series
@@ -198,10 +201,7 @@ mod tests {
         collection.add_series(candles).unwrap();
         collection.add_histogram_series(histogram_series).unwrap();
 
-        assert_eq!(
-            collection.time_scale().timestamps(),
-            &[0, 10, 20, 30, 40]
-        );
+        assert_eq!(collection.time_scale().timestamps(), &[0, 10, 20, 30, 40]);
         assert_eq!(
             calculate_visible_price_range(
                 &collection,
@@ -218,7 +218,9 @@ mod tests {
     #[test]
     fn histogram_baseline_is_included_only_when_explicitly_supplied() {
         let mut series = HistogramSeries::new(SeriesId::new(2));
-        series.replace_all([histogram(0, 4.0), histogram(1, 8.0)]).unwrap();
+        series
+            .replace_all([histogram(0, 4.0), histogram(1, 8.0)])
+            .unwrap();
         let mut collection = SeriesCollection::new();
         collection.add_histogram_series(series).unwrap();
         let visible = LogicalRange::new(0.0, 1.0).unwrap();
@@ -275,9 +277,7 @@ mod tests {
             Err(AutoscaleError::NonFiniteHistogramBaseline)
         );
 
-        let extreme = collection_with_candles(vec![
-            candle(0, 0.0, f64::MAX, -f64::MAX, 0.0),
-        ]);
+        let extreme = collection_with_candles(vec![candle(0, 0.0, f64::MAX, -f64::MAX, 0.0)]);
         assert_eq!(
             calculate_visible_price_range(
                 &extreme,
