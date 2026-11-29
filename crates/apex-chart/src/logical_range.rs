@@ -60,9 +60,9 @@ impl LogicalRange {
         ))
     }
 
-    pub fn to_time_range(&self, time_scale: &TimeScale) -> Option<(i64, i64)> {
+    pub fn to_interpolated_time_range(&self, time_scale: &TimeScale) -> Option<(i64, i64)> {
         let intersection = self.intersection_with_data(time_scale.len())?;
-        time_scale.logical_range_to_time_range(intersection.from, intersection.to)
+        time_scale.interpolated_logical_range_to_time_range(intersection.from, intersection.to)
     }
 
     pub fn from_time_range(
@@ -114,12 +114,12 @@ mod tests {
             range.intersection_with_data(4),
             Some(LogicalRange::new(0.0, 2.5).unwrap())
         );
-        assert_eq!(range.to_time_range(&time_scale()), Some((0, 3_630_000)));
+        assert_eq!(range.to_interpolated_time_range(&time_scale()), Some((0, 3_630_000)));
         assert_eq!(range.to_strict_time_range(&time_scale()), Some((0, 3_660_000)));
         assert_eq!(
             LogicalRange::new(4.0, 8.0)
                 .unwrap()
-                .to_time_range(&time_scale()),
+                .to_interpolated_time_range(&time_scale()),
             None
         );
     }
@@ -160,7 +160,7 @@ mod tests {
         let mut scale = TimeScale::new();
         scale.rebuild([42]);
         let range = LogicalRange::new(-1.0, 1.0).unwrap();
-        assert_eq!(range.to_time_range(&scale), Some((42, 42)));
+        assert_eq!(range.to_interpolated_time_range(&scale), Some((42, 42)));
         assert_eq!(range.visible_indices(1), Some(0..=0));
     }
 }
