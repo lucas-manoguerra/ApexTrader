@@ -139,7 +139,10 @@ impl eframe::App for ApexTraderApp {
                         let current_mode = self.chart.viewport().price_scale_mode();
                         let mut selected_mode = current_mode;
                         egui::ComboBox::from_id_salt("price-scale-auto-mode")
-                            .selected_text(selected_mode.label())
+                            .selected_text(match selected_mode {
+                                PriceScaleMode::HighLow => "Máximo/Mínimo (OHLC)",
+                                PriceScaleMode::Close => "Solo cierres",
+                            })
                             .show_ui(ui, |ui| {
                                 ui.selectable_value(
                                     &mut selected_mode,
@@ -416,11 +419,9 @@ impl eframe::App for ApexTraderApp {
                 if pre_input_visible.is_empty() {
                     None
                 } else {
-                    let points = self.chart.candlestick_points();
-                    let visible_points =
-                        &points[pre_input_visible.first..=pre_input_visible.last];
-                    visible_price_range(
-                        visible_points,
+                    self.chart.calculate_visible_price_range(
+                        pre_input_visible.first,
+                        pre_input_visible.last,
                         self.chart.viewport().price_scale_mode(),
                     )
                 }
@@ -455,11 +456,9 @@ impl eframe::App for ApexTraderApp {
             let auto_scale_range = if self.chart.viewport().price_scale_auto()
                 && !visible_before_scale_update.is_empty()
             {
-                let points = self.chart.candlestick_points();
-                let visible_points = &points[visible_before_scale_update.first
-                    ..=visible_before_scale_update.last];
-                visible_price_range(
-                    visible_points,
+                self.chart.calculate_visible_price_range(
+                    visible_before_scale_update.first,
+                    visible_before_scale_update.last,
                     self.chart.viewport().price_scale_mode(),
                 )
             } else {
@@ -974,30 +973,6 @@ fn refresh_price_scale_type_for_data(chart: &mut ChartState) {
             .viewport_mut()
             .set_price_scale_type(PriceScaleType::Linear);
     }
-}
-
-fn visible_price_range(
-    points: &[apex_chart::series::CandlestickPoint],
-    mode: PriceScaleMode,
-) -> Option<(f64, f64)> {
-    let mut range: Option<(f64, f64)> = None;
-
-    for point in points {
-        let (point_min, point_max) = match mode {
-            PriceScaleMode::HighLow => (point.low(), point.high()),
-            PriceScaleMode::Close => (point.close(), point.close()),
-        };
-        if !point_min.is_finite() || !point_max.is_finite() {
-            continue;
-        }
-
-        range = Some(match range {
-            Some((min_price, max_price)) => (min_price.min(point_min), max_price.max(point_max)),
-            None => (point_min, point_max),
-        });
-    }
-
-    range
 }
 
 #[cfg(test)]
