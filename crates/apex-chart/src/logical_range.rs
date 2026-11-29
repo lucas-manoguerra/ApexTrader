@@ -114,8 +114,14 @@ mod tests {
             range.intersection_with_data(4),
             Some(LogicalRange::new(0.0, 2.5).unwrap())
         );
-        assert_eq!(range.to_interpolated_time_range(&time_scale()), Some((0, 3_630_000)));
-        assert_eq!(range.to_strict_time_range(&time_scale()), Some((0, 3_660_000)));
+        assert_eq!(
+            range.to_interpolated_time_range(&time_scale()),
+            Some((0, 3_630_000))
+        );
+        assert_eq!(
+            range.to_strict_time_range(&time_scale()),
+            Some((0, 3_660_000))
+        );
         assert_eq!(
             LogicalRange::new(4.0, 8.0)
                 .unwrap()
