@@ -396,7 +396,7 @@ impl Viewport {
             self.max_zoom = self.min_zoom;
         }
 
-        self.zoom_x = self.zoom_x.clamp(self.min_zoom, self.max_zoom);
+        self.time_viewport.set_zoom_limits(self.min_zoom, self.max_zoom);
         self.zoom_y = self.zoom_y.clamp(self.min_zoom, self.max_zoom);
     }
 
@@ -561,7 +561,6 @@ impl Viewport {
         let center_x_px = center_x.clamp(0.0, 1.0) * screen_width;
         let center_y_px = center_y.clamp(0.0, 1.0) * screen_height;
 
-        let cursor_from_center_x = center_x_px - screen_width / 2.0;
         let cursor_from_center_y = center_y_px - screen_height / 2.0;
 
         self.offset_x += (cursor_from_center_x / transforms::CANDLE_SPACING_BASE)
@@ -740,19 +739,7 @@ impl Viewport {
         }
 
         let logical_span = last_logical - first_logical;
-        let desired_spacing = if logical_span <= f64::EPSILON {
-            transforms::CANDLE_SPACING_BASE
-        } else {
-            screen_width * 0.90 / logical_span
-        };
-        let desired_zoom = desired_spacing / transforms::CANDLE_SPACING_BASE;
-        let center = first_logical + logical_span / 2.0;
-        let previous = (self.zoom_x, self.offset_x);
-
-        self.set_zoom_x(desired_zoom);
-        self.set_offset_x(-center);
-
-        previous != (self.zoom_x, self.offset_x)
+        self.time_viewport.fit_logical_range(first_logical, last_logical, screen_width)
     }
 
     pub fn screen_x_to_data(&self, screen_x: f64, screen_width: f64, candle_count: usize) -> usize {
@@ -872,15 +859,8 @@ impl Viewport {
             return transforms::VisibleRange::empty();
         }
 
-        let spacing = self.candle_spacing();
-        let center_x = screen_width / 2.0;
-
-        let first = ((-center_x - self.offset_x * spacing) / spacing)
-            .ceil()
-            .max(0.0) as usize;
-        let last = ((center_x - self.offset_x * spacing) / spacing)
-            .floor()
-            .min(candle_count as f64 - 1.0) as usize;
+        let first = self.time_viewport.screen_to_logical(0.0, screen_width).ceil().max(0.0) as usize;
+        let last = self.time_viewport.screen_to_logical(screen_width, screen_width).floor().min(candle_count as f64 - 1.0) as usize;
 
         if first > last {
             return transforms::VisibleRange::empty();
