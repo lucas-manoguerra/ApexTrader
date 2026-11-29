@@ -242,7 +242,7 @@ impl PriceScale {
         if !coordinate.is_finite() {
             return None;
         }
-        let (min, max) = self.range.coordinate_bounds();
+        let (min, max) = self.range.coordinate_bounds()?;
         let (usable_top, usable_bottom) = self.usable_coordinate_bounds(top, bottom)?;
         let fraction = (coordinate - usable_top) / (usable_bottom - usable_top);
         let value = if self.inverted {
