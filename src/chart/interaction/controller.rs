@@ -358,7 +358,7 @@ impl InteractionController {
                 );
 
                 next.clamp_zoom_to_candles(candle_count, self.screen_width);
-                next.clamp_pan_to_candles(candle_count, self.screen_width);
+                next.clamp_pan_to_candles(candle_count.checked_sub(1), self.screen_width);
                 let changed = next != *viewport;
                 if changed {
                     *viewport = next;
@@ -436,7 +436,7 @@ impl InteractionController {
 
                 if matches!(axis, ScaleAxis::Time) {
                     next.clamp_zoom_to_candles(candle_count, self.screen_width);
-                    next.clamp_pan_to_candles(candle_count, self.screen_width);
+                    next.clamp_pan_to_candles(candle_count.checked_sub(1), self.screen_width);
                 }
 
                 let changed = next != *viewport;
@@ -491,7 +491,7 @@ impl InteractionController {
                         candle_count.checked_sub(1),
                     );
                     next.clamp_zoom_to_candles(candle_count, self.screen_width);
-                    next.clamp_pan_to_candles(candle_count, self.screen_width);
+                    next.clamp_pan_to_candles(candle_count.checked_sub(1), self.screen_width);
                 }
                 ScaleAxis::Price => {
                     if next.price_scale_locked() {
@@ -572,7 +572,7 @@ impl InteractionController {
         }
 
         next.clamp_zoom_to_candles(candle_count, self.screen_width);
-        next.clamp_pan_to_candles(candle_count, self.screen_width);
+        next.clamp_pan_to_candles(candle_count.checked_sub(1), self.screen_width);
 
         let changed = next != *viewport;
         if changed {
