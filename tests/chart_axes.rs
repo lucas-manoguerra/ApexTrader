@@ -40,13 +40,13 @@ fn x_axis_index_labels_are_integers() {
     let screen_width = 1920.0;
 
     for i in 0..10 {
-        let screen_x = viewport.data_x_to_screen(i, screen_width) + 0.0;
+        let screen_x = viewport.data_x_to_screen(i, Some(9), screen_width) + 0.0;
         let _label = format!("{}", i);
         let _x_pos = screen_x as f32;
     }
 
-    let x0 = viewport.data_x_to_screen(0, screen_width);
-    let x1 = viewport.data_x_to_screen(1, screen_width);
+    let x0 = viewport.data_x_to_screen(0, Some(9), screen_width);
+    let x1 = viewport.data_x_to_screen(1, Some(9), screen_width);
     assert!(x1 > x0, "el índice 1 debe estar a la derecha del índice 0");
 }
 
