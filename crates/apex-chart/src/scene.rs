@@ -955,6 +955,7 @@ impl ChartScene<'_> {
                 percentage_base: self.viewport.price_scale_percentage_base(),
                 inverted: self.viewport.price_scale_inverted(),
                 max_volume: self.max_volume,
+                style: Default::default(),
             },
         );
 
