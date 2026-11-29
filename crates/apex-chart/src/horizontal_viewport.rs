@@ -307,7 +307,7 @@ mod tests {
         assert!((first - 1_824.0).abs() < 1e-8);
 
         viewport.set_right_offset(1_000.0);
-        assert!(viewport.clamp_pan_to_data(50, 1_920.0, 0.05));
+        assert!(viewport.clamp_pan_to_data(Some(49), 1_920.0, 0.05));
         let last = viewport.logical_to_coordinate(49.0, Some(49), 1_920.0).unwrap();
         assert!((last - 96.0).abs() < 1e-8);
     }
