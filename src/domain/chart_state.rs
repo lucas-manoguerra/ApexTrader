@@ -225,6 +225,26 @@ mod tests {
     }
 
     #[test]
+    fn shared_time_scale_preserves_time_navigation_and_visible_ranges() {
+        let mut chart = ChartState::new();
+        let first = pair(0, 100.0, 25.0);
+        let middle = pair(60_000, 101.0, 30.0);
+        let last = pair(3_600_000, 102.0, 40.0);
+        chart.replace_paired_points(
+            vec![first.0, middle.0, last.0],
+            vec![first.1, middle.1, last.1],
+        ).unwrap();
+
+        assert!(chart.center_on_time(1_830_000));
+        assert!((chart.viewport().screen_to_logical(250.0, 500.0) - 1.5).abs() < 1e-10);
+        assert!(chart.fit_time_range(0, 3_600_000, 500.0));
+        assert_eq!(chart.visible_time_range(500.0), Some((0, 3_600_000)));
+        assert_eq!(chart.visible_time_range(f64::NAN), None);
+        assert!(!chart.center_on_time(-1));
+        assert!(!chart.fit_time_range(3_600_001, 4_000_000, 500.0));
+    }
+
+    #[test]
     fn mismatched_point_timestamps_do_not_partially_update_series() {
         let mut chart = ChartState::new();
         let first = pair(0, 100.0, 25.0);
