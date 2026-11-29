@@ -356,8 +356,12 @@ impl Viewport {
         changed
     }
 
-    pub fn offset_x(&self) -> f64 {
+    pub fn right_offset(&self) -> f64 {
         self.horizontal.right_offset()
+    }
+
+    pub fn offset_x(&self) -> f64 {
+        self.right_offset()
     }
 
     pub fn offset_y(&self) -> f64 {
@@ -439,10 +443,12 @@ impl Viewport {
         self.zoom_y = value.clamp(self.min_zoom, self.max_zoom);
     }
 
+    pub fn set_right_offset(&mut self, value: f64) {
+        self.horizontal.set_right_offset(value);
+    }
+
     pub fn set_offset_x(&mut self, value: f64) {
-        if value.is_finite() {
-            self.horizontal.set_right_offset(value);
-        }
+        self.set_right_offset(value);
     }
 
     pub fn set_offset_y(&mut self, value: f64) {
