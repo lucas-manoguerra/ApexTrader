@@ -147,9 +147,14 @@ Todas estas PRs se integraron con CI multiplataforma aprobado. La siguiente inte
 ### 2. Time scale
 
 - Tiempo, índice lógico y coordenada con conversiones bidireccionales.
-- Logical range fraccional y visible range.
+- Logical range fraccional y visible range estricto de puntos temporales existentes.
 - Bar spacing, right offset, fit-content, límites y comportamiento de datos vacíos.
 - Timestamps duplicados, huecos y puntos fuera de rango con política explícita.
+- La conversión exacta tiempo→índice solo acepta timestamps presentes; la búsqueda nearest es explícita y selecciona el siguiente punto disponible, con clipping en los extremos.
+- La conversión de coordenada→tiempo selecciona el índice lógico entero superior; nunca presenta un timestamp interpolado como si fuera un punto real.
+- El rango lógico conserva sus extremos fraccionales. El rango temporal visible usa límites estrictos de barras (floor del extremo izquierdo y ceil del derecho), recortados al dominio temporal existente.
+- La interpolación entre timestamps queda disponible únicamente mediante operaciones nombradas explícitamente como interpolación y no sustituye las conversiones de la API de referencia.
+- Referencia de comportamiento: [Lightweight Charts 5.3.0 time-scale.ts](https://github.com/tradingview/lightweight-charts/blob/v5.3.0/src/model/time-scale.ts), [time-scale-visible-range.ts](https://github.com/tradingview/lightweight-charts/blob/v5.3.0/src/model/time-scale-visible-range.ts) y [API ITimeScaleApi](https://github.com/tradingview/lightweight-charts/blob/v5.3.0/src/api/itime-scale-api.ts).
 
 ### 3. Series y datos
 
