@@ -359,8 +359,7 @@ impl eframe::App for ApexTraderApp {
             let chart_layout =
                 ChartLayout::compute(chart_rect.width() as f64, chart_rect.height() as f64);
 
-            if !self.fit_content_pending {
-                if let Some(previous_rect) = self.prev_rect {
+            if !self.fit_content_pending && let Some(previous_rect) = self.prev_rect {
                     let previous_layout = ChartLayout::compute(
                         previous_rect.width() as f64,
                         previous_rect.height() as f64,
@@ -371,7 +370,6 @@ impl eframe::App for ApexTraderApp {
                         chart_layout.plot_width(),
                         last_logical_index,
                     );
-                }
             }
 
             if self.fit_content_pending {
