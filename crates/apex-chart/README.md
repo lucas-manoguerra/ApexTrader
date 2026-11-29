@@ -49,3 +49,28 @@ cargo clippy --workspace --all-targets -- -D warnings
 ```
 
 Criterion benchmarks are intentionally deferred until the viewport migration and its behavioral parity checks are complete.
+
+### Building scenes from the native model
+
+`ChartScene::from_model` composes a render scene from typed series owned by
+`ChartModel`. The scene borrows the model data, so the model remains the single
+source of truth while rendering stays independent of the host application and
+its UI framework.
+
+```rust
+use apex_chart::{ChartScene, ChartSceneConfig};
+use apex_chart::chart_model::ChartModel;
+use apex_chart::series::SeriesId;
+
+let model = ChartModel::new();
+let scene = ChartScene::from_model(
+    &model,
+    SeriesId::new(1), // candlestick series
+    SeriesId::new(2), // histogram series
+    ChartSceneConfig::default(),
+);
+```
+
+The constructor validates series identity and kind, derives the shared logical
+candle count from the model time scale, and derives the visible volume maximum
+from the selected histogram series.

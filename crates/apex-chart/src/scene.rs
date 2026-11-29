@@ -2,6 +2,7 @@ use crate::axes::{
     PriceAxisConfig, TimeAxisConfig, VolumeAxisConfig, format_price_axis_label, price_axis_ticks,
     time_axis_ticks, volume_axis_ticks,
 };
+use crate::chart_model::ChartModel;
 use crate::coordinates::{ScreenPoint, VisibleRange, screen_to_chart_point};
 use crate::histogram::HistogramPoint;
 use crate::horizontal_viewport::HorizontalViewport;
@@ -9,6 +10,8 @@ use crate::layout::ChartLayout;
 use crate::price_scale::PriceScaleType;
 use crate::rendering::{CandleRender, VolumeBarRender};
 use crate::series::CandlestickPoint;
+use crate::series::SeriesId;
+use crate::series_collection::ChartSeriesRef;
 use crate::series_rendering::{SeriesRenderContext, SeriesRenderStyle, build_series_render_data};
 use crate::vertical_viewport::VerticalViewport;
 
@@ -596,6 +599,46 @@ pub struct RenderLayer {
     pub crosshair: Option<CrosshairRender>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ChartSceneConfig {
+    pub viewport: ChartViewportSnapshot,
+    pub price_range: f64,
+    pub center_price: f64,
+    pub price_tick_size: f64,
+    pub screen_width: f64,
+    pub screen_height: f64,
+    pub crosshair_pos: Option<ScreenPoint>,
+    pub invalidation_mask: InvalidationMask,
+    pub series_style: SeriesRenderStyle,
+}
+
+impl Default for ChartSceneConfig {
+    fn default() -> Self {
+        Self {
+            viewport: ChartViewportSnapshot::new(
+                HorizontalViewport::new(),
+                VerticalViewport::new(),
+            ),
+            price_range: 0.0,
+            center_price: 0.0,
+            price_tick_size: 0.01,
+            screen_width: 0.0,
+            screen_height: 0.0,
+            crosshair_pos: None,
+            invalidation_mask: InvalidationMask::none(),
+            series_style: SeriesRenderStyle::default(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ChartSceneModelError {
+    UnknownCandlestickSeries(SeriesId),
+    UnknownHistogramSeries(SeriesId),
+    ExpectedCandlestickSeries(SeriesId),
+    ExpectedHistogramSeries(SeriesId),
+}
+
 #[derive(Debug, Clone)]
 pub struct ChartScene<'a> {
     pub candlestick_points: &'a [CandlestickPoint],
@@ -614,6 +657,55 @@ pub struct ChartScene<'a> {
 }
 
 impl<'a> ChartScene<'a> {
+    /// Creates a render scene directly from the framework-independent chart model.
+    pub fn from_model(
+        model: &'a ChartModel,
+        candlestick_id: SeriesId,
+        histogram_id: SeriesId,
+        config: ChartSceneConfig,
+    ) -> Result<Self, ChartSceneModelError> {
+        let candlestick_points = match model.series().series(candlestick_id) {
+            Some(ChartSeriesRef::Candlestick(series)) => series.points(),
+            Some(ChartSeriesRef::Histogram(_)) => {
+                return Err(ChartSceneModelError::ExpectedCandlestickSeries(
+                    candlestick_id,
+                ));
+            }
+            None => {
+                return Err(ChartSceneModelError::UnknownCandlestickSeries(
+                    candlestick_id,
+                ));
+            }
+        };
+        let histogram_points = match model.series().series(histogram_id) {
+            Some(ChartSeriesRef::Histogram(series)) => series.points(),
+            Some(ChartSeriesRef::Candlestick(_)) => {
+                return Err(ChartSceneModelError::ExpectedHistogramSeries(histogram_id));
+            }
+            None => return Err(ChartSceneModelError::UnknownHistogramSeries(histogram_id)),
+        };
+        let max_volume = histogram_points
+            .iter()
+            .map(|point| point.value())
+            .fold(0.0_f64, f64::max);
+
+        Ok(Self {
+            candlestick_points,
+            histogram_points,
+            viewport: config.viewport,
+            price_range: config.price_range,
+            center_price: config.center_price,
+            price_tick_size: config.price_tick_size,
+            max_volume,
+            candle_count: model.series().time_scale().len(),
+            screen_width: config.screen_width,
+            screen_height: config.screen_height,
+            crosshair_pos: config.crosshair_pos,
+            invalidation_mask: config.invalidation_mask,
+            series_style: config.series_style,
+        })
+    }
+
     /// Sets the visual configuration used when building the scene's series layer.
     #[must_use]
     pub fn with_series_style(mut self, style: SeriesRenderStyle) -> Self {
@@ -1030,5 +1122,78 @@ impl ChartScene<'_> {
             volume_bars,
             ..RenderLayer::default()
         }
+    }
+}
+
+#[cfg(test)]
+mod model_scene_tests {
+    use super::*;
+    use crate::chart_model::ChartModel;
+    use crate::histogram::{HistogramPoint, HistogramSeries};
+    use crate::series::{CandlestickPoint, CandlestickSeries};
+    use crate::time_point::TimePoint;
+
+    #[test]
+    fn scene_is_composed_from_native_model_series() {
+        let candle_id = SeriesId::new(1);
+        let volume_id = SeriesId::new(2);
+        let time = TimePoint::new(0, 60_000, 60_000).unwrap();
+        let candle = CandlestickPoint::new(time, 10.0, 12.0, 9.0, 11.0).unwrap();
+        let volume = HistogramPoint::new(time, 450.0).unwrap();
+        let mut candle_series = CandlestickSeries::new(candle_id);
+        candle_series.replace_all([candle]).unwrap();
+        let mut volume_series = HistogramSeries::new(volume_id);
+        volume_series.replace_all([volume]).unwrap();
+        let mut model = ChartModel::new();
+        model.add_series(candle_series).unwrap();
+        model.add_histogram_series(volume_series).unwrap();
+
+        let scene = ChartScene::from_model(
+            &model,
+            candle_id,
+            volume_id,
+            ChartSceneConfig {
+                price_range: 5.0,
+                center_price: 10.5,
+                screen_width: 640.0,
+                screen_height: 480.0,
+                ..ChartSceneConfig::default()
+            },
+        )
+        .unwrap();
+
+        assert_eq!(scene.candlestick_points, &[candle]);
+        assert_eq!(scene.histogram_points, &[volume]);
+        assert_eq!(scene.candle_count, 1);
+        assert_eq!(scene.max_volume, 450.0);
+        assert_eq!(scene.screen_width, 640.0);
+        assert_eq!(scene.center_price, 10.5);
+    }
+
+    #[test]
+    fn scene_model_constructor_rejects_wrong_series_kinds() {
+        let candle_id = SeriesId::new(1);
+        let volume_id = SeriesId::new(2);
+        let mut model = ChartModel::new();
+        model.add_series(CandlestickSeries::new(candle_id)).unwrap();
+        model
+            .add_histogram_series(HistogramSeries::new(volume_id))
+            .unwrap();
+
+        assert_eq!(
+            ChartScene::from_model(&model, volume_id, candle_id, ChartSceneConfig::default(),)
+                .unwrap_err(),
+            ChartSceneModelError::ExpectedCandlestickSeries(volume_id)
+        );
+        assert_eq!(
+            ChartScene::from_model(
+                &model,
+                candle_id,
+                SeriesId::new(99),
+                ChartSceneConfig::default(),
+            )
+            .unwrap_err(),
+            ChartSceneModelError::UnknownHistogramSeries(SeriesId::new(99))
+        );
     }
 }
