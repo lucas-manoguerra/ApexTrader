@@ -386,59 +386,32 @@ fn draw_current_price_marker(
 }
 
 fn series_layer_shapes(layer: &RenderLayer, origin: ScreenPoint) -> Vec<egui::Shape> {
-    let mut shapes = Vec::with_capacity(layer.candles.len().saturating_mul(3));
-
-    for (candle, volume) in layer.candles.iter().zip(&layer.volume_bars) {
-        let color = egui::Color32::from_rgba_unmultiplied(
-            candle.color.red,
-            candle.color.green,
-            candle.color.blue,
-            candle.color.alpha,
-        );
-        let center_x = candle.center_x + origin.x as f32;
-        let origin_y = origin.y as f32;
-
-        shapes.push(egui::Shape::line_segment(
-            [
-                egui::pos2(center_x, candle.high_y + origin_y),
-                egui::pos2(center_x, candle.low_y + origin_y),
-            ],
-            egui::Stroke::new(1.0, color),
-        ));
-
-        let body_height = (candle.close_y - candle.open_y).abs().max(2.0);
-        let body_y = candle.open_y.min(candle.close_y) + origin_y;
-        let body_rect = egui::Rect::from_min_size(
-            egui::pos2(center_x - candle.body_width / 2.0, body_y),
-            egui::vec2(candle.body_width, body_height),
-        );
-        shapes.push(egui::Shape::rect_filled(
-            body_rect,
-            egui::CornerRadius::same(1),
-            color,
-        ));
-
-        let volume_color = egui::Color32::from_rgba_unmultiplied(
-            volume.color.red,
-            volume.color.green,
-            volume.color.blue,
-            volume.color.alpha,
-        );
-        let volume_rect = egui::Rect::from_min_size(
-            egui::pos2(
-                volume.center_x + origin.x as f32 - candle.body_width / 2.0,
-                volume.base_y + origin_y - volume.height,
-            ),
-            egui::vec2(candle.body_width, volume.height),
-        );
-        shapes.push(egui::Shape::rect_filled(
-            volume_rect,
-            egui::CornerRadius::ZERO,
-            volume_color,
-        ));
+    let geometry = build_geometry(&layer.candles, &layer.volume_bars);
+    if geometry.vertices.is_empty() {
+        return Vec::new();
     }
 
-    shapes
+    let mut mesh = egui::Mesh::default();
+    for triangle in geometry.vertices.as_chunks::<3>().0 {
+        let first = mesh.vertices.len() as u32;
+        for vertex in triangle {
+            mesh.colored_vertex(
+                egui::pos2(
+                    vertex.position[0] + origin.x as f32,
+                    vertex.position[1] + origin.y as f32,
+                ),
+                egui::Color32::from_rgba_unmultiplied(
+                    vertex.color.red,
+                    vertex.color.green,
+                    vertex.color.blue,
+                    vertex.color.alpha,
+                ),
+            );
+        }
+        mesh.add_triangle(first, first + 1, first + 2);
+    }
+
+    vec![egui::Shape::mesh(mesh)]
 }
 
 fn should_rebuild_series(cache_valid: bool, reason: crate::renderer::InvalidationReason) -> bool {
@@ -1021,7 +994,12 @@ mod tests {
         });
         output.textures_delta.clear();
 
-        assert_eq!(renderer.cached_series_shapes.len(), candles.len() * 3);
+        assert_eq!(renderer.cached_series_shapes.len(), 1);
+        let egui::Shape::Mesh(mesh) = &renderer.cached_series_shapes[0] else {
+            panic!("la geometría compartida debe convertirse en un único mesh egui");
+        };
+        assert_eq!(mesh.vertices.len(), candles.len() * 18);
+        assert_eq!(mesh.indices.len(), candles.len() * 18);
         assert!(renderer.series_cache_valid);
     }
 
