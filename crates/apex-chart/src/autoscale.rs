@@ -33,6 +33,30 @@ impl From<PriceScaleRangeError> for AutoscaleError {
     }
 }
 
+pub fn calculate_candlestick_price_range(
+    points: &[crate::series::CandlestickPoint],
+    mode: CandlestickAutoscaleMode,
+) -> Option<(f64, f64)> {
+    let mut range: Option<(f64, f64)> = None;
+
+    for point in points {
+        let (point_min, point_max) = match mode {
+            CandlestickAutoscaleMode::HighLow => (point.low(), point.high()),
+            CandlestickAutoscaleMode::Close => (point.close(), point.close()),
+        };
+        if !point_min.is_finite() || !point_max.is_finite() {
+            continue;
+        }
+
+        range = Some(match range {
+            Some((min_price, max_price)) => (min_price.min(point_min), max_price.max(point_max)),
+            None => (point_min, point_max),
+        });
+    }
+
+    range
+}
+
 pub fn calculate_visible_price_range(
     collection: &SeriesCollection,
     visible_range: LogicalRange,
@@ -190,6 +214,40 @@ mod tests {
         let mut collection = SeriesCollection::new();
         collection.add_series(series).unwrap();
         collection
+    }
+
+    #[test]
+    fn candlestick_range_in_high_low_mode_includes_visible_wicks() {
+        let points = vec![
+            candle(0, 100.0, 120.0, 80.0, 110.0),
+            candle(1, 112.0, 130.0, 90.0, 105.0),
+        ];
+
+        assert_eq!(
+            calculate_candlestick_price_range(&points, CandlestickAutoscaleMode::HighLow),
+            Some((80.0, 130.0))
+        );
+    }
+
+    #[test]
+    fn candlestick_range_in_close_mode_ignores_wicks() {
+        let points = vec![
+            candle(0, 100.0, 120.0, 80.0, 110.0),
+            candle(1, 112.0, 130.0, 90.0, 105.0),
+        ];
+
+        assert_eq!(
+            calculate_candlestick_price_range(&points, CandlestickAutoscaleMode::Close),
+            Some((105.0, 110.0))
+        );
+    }
+
+    #[test]
+    fn candlestick_range_is_empty_without_points() {
+        assert_eq!(
+            calculate_candlestick_price_range(&[], CandlestickAutoscaleMode::HighLow),
+            None
+        );
     }
 
     #[test]
