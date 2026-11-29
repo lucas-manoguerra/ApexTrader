@@ -105,8 +105,13 @@ pub struct Viewport {
 
 impl Viewport {
     pub fn new() -> Self {
+        let mut horizontal = HorizontalViewport::new();
+        horizontal.set_bar_spacing_limits(
+            DEFAULT_BAR_SPACING * 0.1,
+            DEFAULT_BAR_SPACING * 2.5,
+        );
         Self {
-            horizontal: HorizontalViewport::new(),
+            horizontal,
             zoom_y: 1.0,
             offset_y: 0.0,
             zoom_step: 0.08,
