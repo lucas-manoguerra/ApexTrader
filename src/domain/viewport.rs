@@ -542,7 +542,6 @@ impl Viewport {
             return false;
         }
 
-        let center_x_px = center_x.clamp(0.0, 1.0) * screen_width;
         let center_y_px = center_y.clamp(0.0, 1.0) * screen_height;
 
         let cursor_from_center_y = center_y_px - screen_height / 2.0;
