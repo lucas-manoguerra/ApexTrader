@@ -16,22 +16,7 @@ const DEFAULT_PRICE_SCALE_MARGIN: f64 = 0.05;
 
 const MAX_PRICE_SCALE_MARGIN: f64 = 0.45;
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub enum PriceScaleMode {
-    #[default]
-    HighLow,
-
-    Close,
-}
-
-impl PriceScaleMode {
-    pub const fn label(self) -> &'static str {
-        match self {
-            Self::HighLow => "Máximo/Mínimo (OHLC)",
-            Self::Close => "Solo cierres",
-        }
-    }
-}
+pub use apex_chart::autoscale::CandlestickAutoscaleMode as PriceScaleMode;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Viewport {

@@ -1,7 +1,12 @@
 use crate::domain::viewport::Viewport;
 use crate::errors::ChartError;
+use apex_chart::autoscale::{
+    AutoscaleResult, CandlestickAutoscaleMode,
+    calculate_visible_candlestick_price_range as calculate_candlestick_price_range,
+};
 use apex_chart::chart_model::ChartModel;
 use apex_chart::histogram::{HistogramPoint, HistogramSeries};
+use apex_chart::logical_range::LogicalRange;
 use apex_chart::series::{CandlestickPoint, CandlestickSeries, SeriesId};
 
 const CANDLESTICK_SERIES_ID: SeriesId = SeriesId::new(1);
@@ -51,6 +56,19 @@ impl ChartState {
                 series.points()
             }
             _ => &[],
+        }
+    }
+
+    pub fn calculate_visible_price_range(
+        &self,
+        first_index: usize,
+        last_index: usize,
+        mode: CandlestickAutoscaleMode,
+    ) -> Option<(f64, f64)> {
+        let visible_range = LogicalRange::new(first_index as f64, last_index as f64)?;
+        match calculate_candlestick_price_range(self.model.series(), visible_range, mode).ok()? {
+            AutoscaleResult::Range(range) => Some((range.min(), range.max())),
+            AutoscaleResult::Empty => None,
         }
     }
 
@@ -249,6 +267,29 @@ mod tests {
         assert_eq!(chart.histogram_series_id(), histogram_id);
         assert!(chart.is_empty());
         assert!(chart.is_empty());
+    }
+
+    #[test]
+    fn visible_price_range_uses_the_crate_autoscale_contract() {
+        let mut chart = ChartState::new();
+        let first = pair(0, 100.0, 25.0);
+        let second = pair(60_000, 105.0, 30.0);
+        chart
+            .replace_paired_points(vec![first.0, second.0], vec![first.1, second.1])
+            .unwrap();
+
+        assert_eq!(
+            chart.calculate_visible_price_range(0, 1, CandlestickAutoscaleMode::HighLow),
+            Some((98.0, 107.0))
+        );
+        assert_eq!(
+            chart.calculate_visible_price_range(0, 1, CandlestickAutoscaleMode::Close),
+            Some((101.0, 106.0))
+        );
+        assert_eq!(
+            chart.calculate_visible_price_range(2, 3, CandlestickAutoscaleMode::HighLow),
+            None
+        );
     }
 
     #[test]
