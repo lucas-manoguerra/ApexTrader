@@ -343,14 +343,12 @@ mod tests {
         viewport.set_margins(0.10, 0.05).unwrap();
         viewport.update_auto_range(90.0, 110.0);
         let (range, center) = viewport.reference();
-        let midpoint_before = center
-            - (viewport.margins().0 - viewport.margins().1) * range
-                / (2.0 * viewport.zoom());
+        let midpoint_before =
+            center - (viewport.margins().0 - viewport.margins().1) * range / (2.0 * viewport.zoom());
         viewport.set_inverted(true);
         let (_, inverted_center) = viewport.reference();
-        let midpoint_after = inverted_center
-            - (viewport.margins().1 - viewport.margins().0) * range
-                / (2.0 * viewport.zoom());
+        let midpoint_after =
+            inverted_center - (viewport.margins().1 - viewport.margins().0) * range / (2.0 * viewport.zoom());
         assert!((midpoint_before - midpoint_after).abs() < 1e-12);
         assert!(viewport.is_auto_scaled());
     }
