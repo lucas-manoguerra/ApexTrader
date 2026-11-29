@@ -721,7 +721,9 @@ impl Viewport {
             vertical.set_percentage_base(base).ok()?;
         }
         vertical.set_scale_type(self.price_scale_type).ok()?;
-        vertical.set_margins(self.price_scale_top_margin, self.price_scale_bottom_margin).ok()?;
+        vertical
+            .set_margins(self.price_scale_top_margin, self.price_scale_bottom_margin)
+            .ok()?;
         vertical.set_reference(range, center).then_some(())?;
         vertical.set_zoom(self.zoom_y).then_some(())?;
         vertical.set_offset(self.offset_y).then_some(())?;
@@ -742,8 +744,16 @@ impl Viewport {
             return screen_height / 2.0;
         }
 
-        let min_price = price_range.min().value().to_f64().expect("precio mínimo convertible");
-        let max_price = price_range.max().value().to_f64().expect("precio máximo convertible");
+        let min_price = price_range
+            .min()
+            .value()
+            .to_f64()
+            .expect("precio mínimo convertible");
+        let max_price = price_range
+            .max()
+            .value()
+            .to_f64()
+            .expect("precio máximo convertible");
         let (Some(min_value), Some(max_value)) = (
             self.price_to_scale_value(min_price),
             self.price_to_scale_value(max_price),
@@ -754,7 +764,10 @@ impl Viewport {
             return screen_height / 2.0;
         };
         let price_value = price.value().to_f64().expect("precio convertible");
-        let center_value = center_price.value().to_f64().expect("precio central convertible");
+        let center_value = center_price
+            .value()
+            .to_f64()
+            .expect("precio central convertible");
         let Some(center_scale_value) = self.price_to_scale_value(center_value) else {
             return screen_height / 2.0;
         };
@@ -773,8 +786,16 @@ impl Viewport {
         if !screen_y.is_finite() || !screen_height.is_finite() || screen_height <= 0.0 {
             return center_price;
         }
-        let min_price = price_range.min().value().to_f64().expect("precio mínimo convertible");
-        let max_price = price_range.max().value().to_f64().expect("precio máximo convertible");
+        let min_price = price_range
+            .min()
+            .value()
+            .to_f64()
+            .expect("precio mínimo convertible");
+        let max_price = price_range
+            .max()
+            .value()
+            .to_f64()
+            .expect("precio máximo convertible");
         let (Some(min_value), Some(max_value)) = (
             self.price_to_scale_value(min_price),
             self.price_to_scale_value(max_price),
@@ -784,7 +805,10 @@ impl Viewport {
         let Some(range) = transforms::validate_price_range(min_value, max_value) else {
             return center_price;
         };
-        let center_value = center_price.value().to_f64().expect("precio central convertible");
+        let center_value = center_price
+            .value()
+            .to_f64()
+            .expect("precio central convertible");
         let Some(center_scale_value) = self.price_to_scale_value(center_value) else {
             return center_price;
         };
