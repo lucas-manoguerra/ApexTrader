@@ -167,7 +167,8 @@ mod tests {
 
         let dp = ctx.cursor_to_data().expect("cursor dentro del plot");
 
-        assert!((dp.index - 0.0).abs() < f64::EPSILON);
+        let expected = viewport.screen_to_logical(cx - layout.plot.left, Some(99), layout.plot.width());
+        assert!((dp.index - expected).abs() < f64::EPSILON);
         assert!((dp.price - 50000.0).abs() < 1.0);
     }
 
