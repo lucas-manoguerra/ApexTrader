@@ -107,8 +107,10 @@ pub struct Viewport {
 
 impl Viewport {
     pub fn new() -> Self {
+        let mut horizontal = HorizontalViewport::new();
+        horizontal.set_bar_spacing_limits(DEFAULT_BAR_SPACING * 0.1, DEFAULT_BAR_SPACING * 2.5);
         Self {
-            horizontal: { let mut viewport = HorizontalViewport::new(); viewport.set_bar_spacing_limits(DEFAULT_BAR_SPACING * 0.1, DEFAULT_BAR_SPACING * 2.5); viewport },
+            horizontal,
             zoom_y: 1.0,
             offset_y: 0.0,
             zoom_step: 0.08,
@@ -414,8 +416,13 @@ impl Viewport {
             self.min_zoom = self.max_zoom;
         }
 
-        self.time_viewport
-            .set_zoom_limits(self.min_zoom, self.max_zoom);
+        let min_spacing = (DEFAULT_BAR_SPACING * self.min_zoom.min(2.5))
+            .clamp(MIN_BAR_SPACING, MAX_BAR_SPACING);
+        let max_spacing = (DEFAULT_BAR_SPACING * self.max_zoom.min(2.5))
+            .max(min_spacing)
+            .min(MAX_BAR_SPACING);
+        self.horizontal
+            .set_bar_spacing_limits(min_spacing, max_spacing);
         self.zoom_y = self.zoom_y.clamp(self.min_zoom, self.max_zoom);
     }
 
@@ -890,7 +897,7 @@ impl Viewport {
             return transforms::VisibleRange::empty();
         }
         transforms::VisibleRange {
-            first: first.min(last_logical_index.unwrap_or_default()),
+            first,
             last,
         }
     }
