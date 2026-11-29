@@ -154,7 +154,8 @@ impl TimeViewport {
         screen_width: f64,
         time_scale: &TimeScale,
     ) -> Option<(i64, i64)> {
-        self.visible_range(screen_width)?.to_strict_time_range(time_scale)
+        self.visible_range(screen_width)?
+            .to_strict_time_range(time_scale)
     }
 
     pub fn fit_logical_range(&mut self, first: f64, last: f64, screen_width: f64) -> bool {
@@ -294,7 +295,10 @@ mod tests {
         viewport.center_on_logical(1.0);
 
         let screen = viewport.logical_to_screen(1.25, 800.0);
-        assert_eq!(viewport.screen_to_time(screen, 800.0, &time_scale), Some(3_600_000));
+        assert_eq!(
+            viewport.screen_to_time(screen, 800.0, &time_scale),
+            Some(3_600_000)
+        );
     }
 
     #[test]
@@ -305,7 +309,10 @@ mod tests {
         viewport.set_zoom(10.0);
         viewport.set_offset(-0.25);
 
-        assert_eq!(viewport.visible_time_range(500.0, &time_scale), Some((0, 3_600_000)));
+        assert_eq!(
+            viewport.visible_time_range(500.0, &time_scale),
+            Some((0, 3_600_000))
+        );
     }
 
     #[test]
@@ -337,7 +344,10 @@ mod tests {
         let mut viewport = TimeViewport::new();
         viewport.center_on_logical(0.0);
 
-        assert_eq!(viewport.visible_time_range(800.0, &time_scale), Some((42, 42)));
+        assert_eq!(
+            viewport.visible_time_range(800.0, &time_scale),
+            Some((42, 42))
+        );
         assert_eq!(viewport.screen_to_time(400.0, 800.0, &time_scale), Some(42));
     }
 
