@@ -409,7 +409,7 @@ impl Viewport {
             self.min_zoom = self.max_zoom;
         }
 
-        self.time_viewport.zoom() = self.time_viewport.zoom().clamp(self.min_zoom, self.max_zoom);
+        self.time_viewport.set_zoom_limits(self.min_zoom, self.max_zoom);
         self.zoom_y = self.zoom_y.clamp(self.min_zoom, self.max_zoom);
     }
 
@@ -449,22 +449,7 @@ impl Viewport {
             return;
         }
 
-        let candle_spacing = self.candle_spacing();
-        if candle_spacing <= 0.0 || !candle_spacing.is_finite() {
-            return;
-        }
-        let center_x = screen_width / 2.0;
-        let margin = screen_width * HORIZONTAL_PAN_MARGIN_RATIO;
-
-        let min_offset_x = (margin - center_x) / candle_spacing;
-
-        let max_offset_x =
-            (screen_width - margin - center_x - (candle_count as f64 - 1.0) * candle_spacing)
-                / candle_spacing;
-
-        if min_offset_x <= max_offset_x {
-            self.time_viewport.clamp_pan_to_data(candle_count, screen_width, HORIZONTAL_PAN_MARGIN_RATIO);
-        }
+        self.time_viewport.clamp_pan_to_data(candle_count, screen_width, HORIZONTAL_PAN_MARGIN_RATIO);
     }
 
     pub fn clamp_zoom_to_candles(&mut self, candle_count: usize, screen_width: f64) {
@@ -713,12 +698,7 @@ impl Viewport {
             return false;
         }
 
-        let next_offset = -logical_index;
-        if self.time_viewport.offset() == next_offset {
-            return false;
-        }
-        return self.time_viewport.center_on_logical(logical_index);
-        true
+        self.time_viewport.center_on_logical(logical_index)
     }
 
     pub fn fit_logical_range(
@@ -737,7 +717,6 @@ impl Viewport {
             return false;
         }
 
-        let logical_span = last_logical - first_logical;
         self.time_viewport.fit_logical_range(first_logical, last_logical, screen_width)
     }
 
