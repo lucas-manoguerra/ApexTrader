@@ -100,6 +100,21 @@ impl eframe::App for ApexTraderApp {
             ui.horizontal_wrapped(|ui| {
                 ui.label(format!("Renderer: {}", self.renderer.name()));
                 ui.checkbox(&mut self.follow_latest, "Seguir última vela");
+                let mut lock_visible_range = self
+                    .chart
+                    .viewport()
+                    .lock_visible_time_range_on_resize();
+                if ui
+                    .checkbox(
+                        &mut lock_visible_range,
+                        "Mantener rango temporal al redimensionar",
+                    )
+                    .changed()
+                {
+                    self.chart
+                        .viewport_mut()
+                        .set_lock_visible_time_range_on_resize(lock_visible_range);
+                }
             });
 
             egui::CollapsingHeader::new("Escala de precios")
@@ -343,6 +358,21 @@ impl eframe::App for ApexTraderApp {
             let painter = ui.painter_at(chart_rect);
             let chart_layout =
                 ChartLayout::compute(chart_rect.width() as f64, chart_rect.height() as f64);
+
+            if !self.fit_content_pending {
+                if let Some(previous_rect) = self.prev_rect {
+                    let previous_layout = ChartLayout::compute(
+                        previous_rect.width() as f64,
+                        previous_rect.height() as f64,
+                    );
+                    let last_logical_index = self.chart.last_logical_index();
+                    self.chart.viewport_mut().resize_horizontal(
+                        previous_layout.plot_width(),
+                        chart_layout.plot_width(),
+                        last_logical_index,
+                    );
+                }
+            }
 
             if self.fit_content_pending {
                 let logical_count = self.chart.time_scale().len();
