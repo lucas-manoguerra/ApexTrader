@@ -181,6 +181,7 @@ mod tests {
         let result = LoadCandles::execute(&provider, symbol, 0, 120_000).expect("velas cargadas");
 
         assert!(!result.candlesticks.is_empty());
+        assert_eq!(result.candlesticks.len(), result.histograms.len());
         assert_eq!(result.symbol.as_string(), "BTC/USDT");
         assert_eq!(result.from_ms, 0);
         assert_eq!(result.to_ms, 120_000);
@@ -206,6 +207,8 @@ mod tests {
         let result = LoadCandles::execute(&provider, symbol, 0, 120_000).expect("velas cargadas");
 
         assert_eq!(result.candlesticks[0].timestamp_ms(), 0);
+        assert_eq!(result.histograms[0].timestamp_ms(), 0);
+        assert_eq!(result.candlesticks.len(), result.histograms.len());
 
         for w in result.candlesticks.windows(2) {
             assert!(
