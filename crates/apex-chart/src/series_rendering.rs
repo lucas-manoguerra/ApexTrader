@@ -14,7 +14,7 @@ pub struct SeriesRenderContext {
     pub volume_panel_height: f64,
     pub volume_panel_bottom: f64,
     pub price_range: f64,
-    pub center_price: f64,
+    pub center_scale_value: f64,
     pub zoom_y: f64,
     pub offset_y: f64,
     pub price_scale_type: PriceScaleType,
@@ -42,7 +42,7 @@ pub fn build_series_render_data(
         || !context.volume_panel_bottom.is_finite()
         || !context.price_range.is_finite()
         || context.price_range <= 0.0
-        || !context.center_price.is_finite()
+        || !context.center_scale_value.is_finite()
         || !context.zoom_y.is_finite()
         || context.zoom_y <= 0.0
         || !context.offset_y.is_finite()
@@ -50,13 +50,7 @@ pub fn build_series_render_data(
         return (Vec::new(), Vec::new());
     }
 
-    let Some(center_scale_value) = context
-        .price_scale_type
-        .to_scale_value(context.center_price, context.percentage_base)
-    else {
-        return (Vec::new(), Vec::new());
-    };
-
+    let center_scale_value = context.center_scale_value;
     let price_pixels_per_unit = context.plot_height / context.price_range * context.zoom_y;
     let direction = if context.inverted { -1.0 } else { 1.0 };
     let candle_width = (context.bar_spacing * 0.6).clamp(4.0, 40.0) as f32;
@@ -137,7 +131,7 @@ mod tests {
             volume_panel_height: 40.0,
             volume_panel_bottom: 260.0,
             price_range: 10.0,
-            center_price: 102.0,
+            center_scale_value: 102.0,
             zoom_y: 1.0,
             offset_y: 0.0,
             price_scale_type: PriceScaleType::Linear,
@@ -198,12 +192,14 @@ mod tests {
         let (candles, histograms) = points();
         let mut logarithmic = context(VisibleRange::new(0, 0));
         logarithmic.price_scale_type = PriceScaleType::Logarithmic;
+        logarithmic.center_scale_value = 102.0_f64.ln();
         let (log_renders, _) = build_series_render_data(&candles, &histograms, logarithmic);
         assert!(log_renders[0].open_y.is_finite());
 
         let mut percentage = context(VisibleRange::new(0, 0));
         percentage.price_scale_type = PriceScaleType::Percentage;
         percentage.percentage_base = Some(100.0);
+        percentage.center_scale_value = 2.0;
         let (percentage_renders, _) =
             build_series_render_data(&candles, &histograms, percentage);
         assert!(percentage_renders[0].open_y.is_finite());
