@@ -5,6 +5,7 @@ use apex_chart::horizontal_viewport::{
     DEFAULT_BAR_SPACING, HorizontalViewport, MAX_BAR_SPACING, MIN_BAR_SPACING,
 };
 use apex_chart::logical_range::LogicalRange;
+pub use apex_chart::price_scale::PriceScaleType;
 use apex_chart::time_scale::TimeScale;
 use rust_decimal::Decimal;
 use rust_decimal::prelude::{FromPrimitive, ToPrimitive};
@@ -29,59 +30,6 @@ impl PriceScaleMode {
             Self::HighLow => "Máximo/Mínimo (OHLC)",
             Self::Close => "Solo cierres",
         }
-    }
-}
-
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub enum PriceScaleType {
-    #[default]
-    Linear,
-
-    Logarithmic,
-
-    Percentage,
-}
-
-impl PriceScaleType {
-    pub const fn label(self) -> &'static str {
-        match self {
-            Self::Linear => "Lineal",
-            Self::Logarithmic => "Logarítmica",
-            Self::Percentage => "Porcentual (%)",
-        }
-    }
-
-    pub fn to_scale_value(self, price: f64, percentage_base: Option<f64>) -> Option<f64> {
-        if !price.is_finite() {
-            return None;
-        }
-
-        let value = match self {
-            Self::Linear => price,
-            Self::Logarithmic if price > 0.0 => price.ln(),
-            Self::Logarithmic => return None,
-            Self::Percentage => {
-                let base = percentage_base.filter(|base| base.is_finite() && *base > 0.0)?;
-                (price / base - 1.0) * 100.0
-            }
-        };
-        value.is_finite().then_some(value)
-    }
-
-    pub fn from_scale_value(self, value: f64, percentage_base: Option<f64>) -> Option<f64> {
-        if !value.is_finite() {
-            return None;
-        }
-
-        let price = match self {
-            Self::Linear => value,
-            Self::Logarithmic => value.exp(),
-            Self::Percentage => {
-                let base = percentage_base.filter(|base| base.is_finite() && *base > 0.0)?;
-                base * (1.0 + value / 100.0)
-            }
-        };
-        (price.is_finite() && (self != Self::Logarithmic || price > 0.0)).then_some(price)
     }
 }
 
