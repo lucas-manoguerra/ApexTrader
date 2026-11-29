@@ -1107,14 +1107,21 @@ mod tests {
         );
     }
 
-    fn minute_points(start_ms: i64, interval_ms: i64, count: usize) -> Vec<apex_chart::series::CandlestickPoint> {
+    fn minute_points(
+        start_ms: i64,
+        interval_ms: i64,
+        count: usize,
+    ) -> Vec<apex_chart::series::CandlestickPoint> {
         use apex_chart::series::CandlestickPoint;
         use apex_chart::time_point::TimePoint;
-        (0..count).map(|index| {
-            let open_time_ms = start_ms + index as i64 * interval_ms;
-            let time = TimePoint::new(open_time_ms, open_time_ms + interval_ms, interval_ms).unwrap();
-            CandlestickPoint::new(time, 100.0, 101.0, 99.0, 100.5).unwrap()
-        }).collect()
+        (0..count)
+            .map(|index| {
+                let open_time_ms = start_ms + index as i64 * interval_ms;
+                let time =
+                    TimePoint::new(open_time_ms, open_time_ms + interval_ms, interval_ms).unwrap();
+                CandlestickPoint::new(time, 100.0, 101.0, 99.0, 100.5).unwrap()
+            })
+            .collect()
     }
 
     #[test]
@@ -1209,9 +1216,30 @@ mod tests {
         use apex_chart::series::CandlestickPoint;
         use apex_chart::time_point::TimePoint;
         let points = [
-            CandlestickPoint::new(TimePoint::new(0, 60_000, 60_000).unwrap(), 100.0, 105.0, 99.0, 103.0).unwrap(),
-            CandlestickPoint::new(TimePoint::new(3_600_000, 3_660_000, 60_000).unwrap(), 100.0, 105.0, 99.0, 103.0).unwrap(),
-            CandlestickPoint::new(TimePoint::new(7_200_000, 7_260_000, 60_000).unwrap(), 100.0, 105.0, 99.0, 103.0).unwrap(),
+            CandlestickPoint::new(
+                TimePoint::new(0, 60_000, 60_000).unwrap(),
+                100.0,
+                105.0,
+                99.0,
+                103.0,
+            )
+            .unwrap(),
+            CandlestickPoint::new(
+                TimePoint::new(3_600_000, 3_660_000, 60_000).unwrap(),
+                100.0,
+                105.0,
+                99.0,
+                103.0,
+            )
+            .unwrap(),
+            CandlestickPoint::new(
+                TimePoint::new(7_200_000, 7_260_000, 60_000).unwrap(),
+                100.0,
+                105.0,
+                99.0,
+                103.0,
+            )
+            .unwrap(),
         ];
         assert_eq!(time_label_at_logical(&points, 0.5), "01/01 00:30");
         assert_eq!(time_label_at_logical(&points, 1.5), "01/01 01:30");
@@ -1221,7 +1249,14 @@ mod tests {
     fn crosshair_time_label_clamps_to_history_and_handles_invalid_input() {
         use apex_chart::series::CandlestickPoint;
         use apex_chart::time_point::TimePoint;
-        let points = [CandlestickPoint::new(TimePoint::new(0, 60_000, 60_000).unwrap(), 100.0, 105.0, 99.0, 103.0).unwrap()];
+        let points = [CandlestickPoint::new(
+            TimePoint::new(0, 60_000, 60_000).unwrap(),
+            100.0,
+            105.0,
+            99.0,
+            103.0,
+        )
+        .unwrap()];
         assert_eq!(time_label_at_logical(&points, -10.0), "01/01 00:00");
         assert_eq!(time_label_at_logical(&points, 10.0), "01/01 00:00");
         assert_eq!(time_label_at_logical(&points, f64::NAN), "");
@@ -1262,10 +1297,10 @@ mod tests {
 
     #[test]
     fn each_visible_candle_generates_wick_body_and_volume_shapes() {
+        use crate::domain::viewport::Viewport;
         use apex_chart::histogram::HistogramPoint;
         use apex_chart::series::CandlestickPoint;
         use apex_chart::time_point::TimePoint;
-        use crate::domain::viewport::Viewport;
 
         let time_a = TimePoint::new(0, 60_000, 60_000).unwrap();
         let time_b = TimePoint::new(60_000, 120_000, 60_000).unwrap();
@@ -1302,7 +1337,9 @@ mod tests {
                 egui::Order::Middle,
                 egui::Id::unique("egui-painter-renderer-candle-cache"),
             ));
-            renderer.draw(&painter, rect, &scene).expect("escena válida");
+            renderer
+                .draw(&painter, rect, &scene)
+                .expect("escena válida");
         });
         output.textures_delta.clear();
 
