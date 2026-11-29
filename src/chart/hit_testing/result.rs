@@ -1,50 +1,7 @@
 use crate::chart::layout::ChartLayout;
-use crate::domain::transforms::{self, ScreenPoint};
+use crate::domain::transforms::screen_y_to_price;
 use crate::domain::viewport::Viewport;
-
-#[derive(Debug, Clone, PartialEq)]
-pub enum HitKind {
-    Candle { index: usize },
-
-    Series { series_id: HitSeriesId },
-
-    Drawing { drawing_id: HitDrawingId },
-
-    Marker { marker_id: HitMarkerId },
-
-    PriceLine { price: f64 },
-
-    AxisLabel { axis: HitAxis, label: String },
-
-    Overlay { overlay_id: HitOverlayId },
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct HitSeriesId(pub u64);
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct HitDrawingId(pub u64);
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct HitMarkerId(pub u64);
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct HitOverlayId(pub u64);
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum HitAxis {
-    Price,
-
-    Time,
-}
-
-#[derive(Debug, Clone)]
-pub struct HitResult {
-    pub kind: HitKind,
-    pub screen_point: ScreenPoint,
-    pub data_point: transforms::DataPoint,
-    pub distance: f64,
-}
+use apex_chart::coordinates::DataPoint;
 
 #[derive(Debug, Clone, Copy)]
 pub struct HitTestContext<'a> {
@@ -89,7 +46,7 @@ impl<'a> HitTestContext<'a> {
             && self.screen_y <= plot.bottom
     }
 
-    pub fn cursor_to_data(&self) -> Option<transforms::DataPoint> {
+    pub fn cursor_to_data(&self) -> Option<DataPoint> {
         if self.candle_count == 0 || !self.is_inside_plot() {
             return None;
         }
@@ -103,7 +60,7 @@ impl<'a> HitTestContext<'a> {
             .screen_to_logical(rel_x, self.candle_count.checked_sub(1), plot.width())
             .round();
 
-        let price = transforms::screen_y_to_price(
+        let price = screen_y_to_price(
             rel_y,
             plot.height(),
             self.price_range,
@@ -112,7 +69,7 @@ impl<'a> HitTestContext<'a> {
             self.center_price,
         );
 
-        Some(transforms::DataPoint {
+        Some(DataPoint {
             index: index.clamp(0.0, self.candle_count as f64 - 1.0),
             price,
         })
@@ -122,7 +79,6 @@ impl<'a> HitTestContext<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::candle::Candle;
 
     fn make_viewport() -> Viewport {
         let mut v = Viewport::new();
@@ -183,22 +139,5 @@ mod tests {
         let context = HitTestContext::new(&viewport, &layout, cx, cy, 100.0, 50_000.0, 0);
 
         assert!(context.cursor_to_data().is_none());
-    }
-
-    #[test]
-    fn hit_result_default_fields() {
-        let candle = Candle::new(100.0, 105.0, 99.0, 103.0, 1000.0).expect("vela válida");
-        let _ = candle;
-        let result = HitResult {
-            kind: HitKind::Candle { index: 5 },
-            screen_point: ScreenPoint { x: 100.0, y: 200.0 },
-            data_point: transforms::DataPoint {
-                index: 5.0,
-                price: 50250.0,
-            },
-            distance: 0.0,
-        };
-        assert_eq!(result.distance, 0.0);
-        assert!((result.data_point.index - 5.0).abs() < f64::EPSILON);
     }
 }
