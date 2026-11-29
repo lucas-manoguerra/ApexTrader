@@ -98,14 +98,10 @@ impl<'a> HitTestContext<'a> {
         let rel_x = self.screen_x - plot.left;
         let rel_y = self.screen_y - plot.top;
 
-        let center_x = plot.width() / 2.0;
-        let spacing = self.viewport.candle_spacing();
-
-        let index = if spacing > 0.0 {
-            ((rel_x - center_x) / spacing + self.viewport.offset_x()).round()
-        } else {
-            0.0
-        };
+        let index = self
+            .viewport
+            .screen_to_logical(rel_x, self.candle_count.checked_sub(1), plot.width())
+            .round();
 
         let price = transforms::screen_y_to_price(
             rel_y,
