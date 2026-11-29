@@ -116,7 +116,7 @@ impl TimeScale {
         }
     }
 
-    pub fn logical_range_to_time_range(
+    pub fn interpolated_logical_range_to_time_range(
         &self,
         first_logical: f64,
         last_logical: f64,
@@ -358,6 +358,15 @@ mod tests {
     }
 
     #[test]
+    fn nearest_time_lookup_selects_the_next_point_and_clips_to_edges() {
+        let scale = scale();
+        assert_eq!(scale.time_to_logical_nearest(-1), Some(0.0));
+        assert_eq!(scale.time_to_logical_nearest(1_830_000), Some(2.0));
+        assert_eq!(scale.time_to_logical_nearest(3_660_001), Some(3.0));
+        assert_eq!(TimeScale::new().time_to_logical_nearest(10), None);
+    }
+
+    #[test]
     fn exact_time_to_logical_rejects_timestamps_between_scale_points() {
         let scale = scale();
         assert_eq!(scale.time_to_logical(0), Some(0.0));
@@ -414,11 +423,11 @@ mod tests {
     fn logical_ranges_round_trip_to_irregular_timestamps() {
         let scale = scale();
         assert_eq!(
-            scale.logical_range_to_time_range(0.5, 2.5),
+            scale.interpolated_logical_range_to_time_range(0.5, 2.5),
             Some((30_000, 3_630_000))
         );
-        assert_eq!(scale.logical_range_to_time_range(2.5, 1.5), None);
-        assert_eq!(scale.logical_range_to_time_range(f64::NAN, 1.0), None);
+        assert_eq!(scale.interpolated_logical_range_to_time_range(2.5, 1.5), None);
+        assert_eq!(scale.interpolated_logical_range_to_time_range(f64::NAN, 1.0), None);
     }
 
     #[test]
