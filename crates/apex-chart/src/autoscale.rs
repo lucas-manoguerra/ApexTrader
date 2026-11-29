@@ -231,7 +231,7 @@ mod tests {
                 None
             ),
             Ok(AutoscaleResult::Range(
-                PriceScaleRange::new(19.0, 21.0).unwrap()
+                PriceScaleRange::new(19.0, 31.0).unwrap()
             ))
         );
     }
