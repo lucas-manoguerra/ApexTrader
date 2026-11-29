@@ -156,7 +156,12 @@ impl ChartState {
     }
 
     pub fn center_on_time(&mut self, timestamp_ms: i64, screen_width: f64) -> bool {
-        let Some(logical_index) = self.model.series().time_scale().time_to_logical(timestamp_ms) else {
+        let Some(logical_index) = self
+            .model
+            .series()
+            .time_scale()
+            .time_to_logical(timestamp_ms)
+        else {
             return false;
         };
         let last_logical_index = self.last_logical_index();
@@ -184,12 +189,11 @@ impl ChartState {
     }
 
     pub fn visible_time_range(&self, screen_width: f64) -> Option<(i64, i64)> {
-        self.viewport
-            .visible_time_range(
-                self.last_logical_index(),
-                screen_width,
-                self.model.series().time_scale(),
-            )
+        self.viewport.visible_time_range(
+            self.last_logical_index(),
+            screen_width,
+            self.model.series().time_scale(),
+        )
     }
 
     pub fn viewport(&self) -> &Viewport {
