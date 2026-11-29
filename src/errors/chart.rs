@@ -21,6 +21,12 @@ pub enum ChartError {
         histograms: usize,
     },
 
-    #[error(transparent)]
-    SeriesCollection(#[from] SeriesCollectionError),
+    #[error("Error de colección de series: {0:?}")]
+    SeriesCollection(SeriesCollectionError),
+}
+
+impl From<SeriesCollectionError> for ChartError {
+    fn from(error: SeriesCollectionError) -> Self {
+        Self::SeriesCollection(error)
+    }
 }
