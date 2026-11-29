@@ -148,20 +148,8 @@ impl Viewport {
         {
             return None;
         }
-
-        let scale_value = transforms::screen_y_to_price(
-            if self.price_scale_inverted {
-                screen_height - screen_y
-            } else {
-                screen_y
-            },
-            screen_height,
-            price_range,
-            self.zoom_y,
-            self.offset_y,
-            center_scale_value,
-        );
-        self.scale_value_to_price(scale_value)
+        self.vertical_transform_for_reference(price_range, center_scale_value)?
+            .coordinate_to_value(screen_y, 0.0, screen_height)
     }
 
     pub fn price_scale_margins(&self) -> (f64, f64) {
