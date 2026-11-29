@@ -80,9 +80,9 @@ impl HorizontalViewport {
         if !logical_index.is_finite() || !Self::valid_width(width) {
             return None;
         }
-        let coordinate = (logical_index - (last + self.right_offset)) * self.bar_spacing
-            + width
-            - self.bar_spacing / 2.0;
+        let coordinate =
+            (logical_index - (last + self.right_offset)) * self.bar_spacing + width
+                - self.bar_spacing / 2.0;
         coordinate.is_finite().then_some(coordinate)
     }
 
@@ -271,9 +271,13 @@ mod tests {
     #[test]
     fn pan_moves_chart_content_by_the_requested_pixel_delta() {
         let mut viewport = HorizontalViewport::new();
-        let before = viewport.logical_to_coordinate(12.0, Some(20), 800.0).unwrap();
+        let before = viewport
+            .logical_to_coordinate(12.0, Some(20), 800.0)
+            .unwrap();
         assert!(viewport.pan_by_pixels(35.0));
-        let after = viewport.logical_to_coordinate(12.0, Some(20), 800.0).unwrap();
+        let after = viewport
+            .logical_to_coordinate(12.0, Some(20), 800.0)
+            .unwrap();
         assert!((after - before - 35.0).abs() < 1e-10);
     }
 
@@ -288,10 +292,14 @@ mod tests {
     #[test]
     fn fitting_places_range_endpoints_inside_five_percent_margins() {
         let mut viewport = HorizontalViewport::new();
-        let range = LogicalRange::new(10.0, 20.0).unwrap();
-        assert!(viewport.fit_logical_range(range, Some(30), 1000.0));
-        let first = viewport.logical_to_coordinate(10.0, Some(30), 1000.0).unwrap();
-        let last = viewport.logical_to_coordinate(20.0, Some(30), 1000.0).unwrap();
+        let range = LogicalRange::new(10.0, 30.0).unwrap();
+        assert!(viewport.fit_logical_range(range, Some(40), 1000.0));
+        let first = viewport
+            .logical_to_coordinate(10.0, Some(40), 1000.0)
+            .unwrap();
+        let last = viewport
+            .logical_to_coordinate(30.0, Some(40), 1000.0)
+            .unwrap();
         assert!((first - 50.0).abs() < 1e-8);
         assert!((last - 950.0).abs() < 1e-8);
     }
