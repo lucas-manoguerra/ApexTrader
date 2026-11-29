@@ -441,6 +441,7 @@ impl eframe::App for ApexTraderApp {
 
             let viewport = self.chart.viewport();
             let points = self.chart.candlestick_points();
+            let histogram_points = self.chart.histogram_points();
             let visible = viewport.visible_range(logical_count, drawing_width);
 
             let mask =
