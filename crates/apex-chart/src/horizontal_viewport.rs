@@ -111,6 +111,35 @@ impl HorizontalViewport {
         LogicalRange::new(from, to)
     }
 
+    pub fn clamp_pan_to_data(
+        &mut self,
+        data_len: usize,
+        width: f64,
+        margin_ratio: f64,
+    ) -> bool {
+        if data_len == 0
+            || !Self::valid_width(width)
+            || !margin_ratio.is_finite()
+            || !(0.0..0.5).contains(&margin_ratio)
+        {
+            return false;
+        }
+
+        let last = data_len.saturating_sub(1) as f64;
+        let min_offset = margin_ratio * width / self.bar_spacing - 0.5 - last;
+        let max_offset = (1.0 - margin_ratio) * width / self.bar_spacing - 0.5;
+        let next = if min_offset <= max_offset {
+            self.right_offset.clamp(min_offset, max_offset)
+        } else {
+            (min_offset + max_offset) / 2.0
+        };
+        if next == self.right_offset {
+            return false;
+        }
+        self.right_offset = next;
+        true
+    }
+
     pub fn pan_by_pixels(&mut self, delta_pixels: f64) -> bool {
         if !delta_pixels.is_finite() {
             return false;
@@ -265,6 +294,30 @@ mod tests {
         assert!(viewport.zoom_to_at(16.0, anchor, Some(100), 900.0));
         let after = viewport.coordinate_to_logical(anchor, Some(100), 900.0);
         assert!((before.unwrap() - after.unwrap()).abs() < 1e-10);
+    }
+
+    #[test]
+    fn pan_clamping_keeps_data_edges_inside_horizontal_margins() {
+        let mut viewport = HorizontalViewport::new();
+        viewport.set_right_offset(-1_000.0);
+        assert!(viewport.clamp_pan_to_data(50, 1_920.0, 0.05));
+        let first = viewport.logical_to_coordinate(0.0, Some(49), 1_920.0).unwrap();
+        assert!((first - 1_824.0).abs() < 1e-8);
+
+        viewport.set_right_offset(1_000.0);
+        assert!(viewport.clamp_pan_to_data(50, 1_920.0, 0.05));
+        let last = viewport.logical_to_coordinate(49.0, Some(49), 1_920.0).unwrap();
+        assert!((last - 96.0).abs() < 1e-8);
+    }
+
+    #[test]
+    fn pan_clamping_rejects_empty_or_invalid_geometry() {
+        let mut viewport = HorizontalViewport::new();
+        let before = viewport;
+        assert!(!viewport.clamp_pan_to_data(0, 1_920.0, 0.05));
+        assert!(!viewport.clamp_pan_to_data(10, 0.0, 0.05));
+        assert!(!viewport.clamp_pan_to_data(10, 1_920.0, 0.5));
+        assert_eq!(viewport, before);
     }
 
     #[test]
