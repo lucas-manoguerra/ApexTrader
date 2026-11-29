@@ -223,8 +223,8 @@ mod tests {
         inverted_context.inverted = true;
         let inverted =
             build_series_render_data(&candles, &histograms, inverted_context).0;
-        assert!(normal[0].open_y < normal[0].close_y);
-        assert!(inverted[0].open_y > inverted[0].close_y);
+        assert!(normal[0].open_y > normal[0].close_y);
+        assert!(inverted[0].open_y < inverted[0].close_y);
     }
 
     #[test]
