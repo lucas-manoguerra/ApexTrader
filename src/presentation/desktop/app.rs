@@ -506,6 +506,7 @@ impl eframe::App for ApexTraderApp {
                 screen_height: drawing_height,
                 crosshair_pos,
                 invalidation_mask: mask,
+                series_style: Default::default(),
             };
 
             if let Err(e) = self.renderer.draw(&painter, chart_rect, &scene) {

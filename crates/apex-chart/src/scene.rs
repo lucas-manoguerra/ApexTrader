@@ -9,7 +9,7 @@ use crate::layout::ChartLayout;
 use crate::price_scale::PriceScaleType;
 use crate::rendering::{CandleRender, VolumeBarRender};
 use crate::series::CandlestickPoint;
-use crate::series_rendering::{SeriesRenderContext, build_series_render_data};
+use crate::series_rendering::{SeriesRenderContext, SeriesRenderStyle, build_series_render_data};
 use crate::vertical_viewport::VerticalViewport;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -265,7 +265,49 @@ mod tests {
             screen_height: 400.0,
             crosshair_pos: None,
             invalidation_mask: InvalidationMask::none(),
+            series_style: SeriesRenderStyle::default(),
         }
+    }
+
+    #[test]
+    fn scene_series_style_flows_into_candle_and_volume_render_data() {
+        let time_a = TimePoint::new(0, 60_000, 60_000).unwrap();
+        let time_b = TimePoint::new(60_000, 120_000, 60_000).unwrap();
+        let candles = [
+            CandlestickPoint::new(time_a, 100.0, 105.0, 99.0, 103.0).unwrap(),
+            CandlestickPoint::new(time_b, 103.0, 108.0, 99.0, 101.0).unwrap(),
+        ];
+        let volumes = [
+            HistogramPoint::new(time_a, 500.0).unwrap(),
+            HistogramPoint::new(time_b, 700.0).unwrap(),
+        ];
+        let mut scene = sample_scene(&candles, &volumes);
+        scene.series_style = SeriesRenderStyle {
+            bullish_color: RenderColor::rgba(1, 2, 3, 255),
+            bearish_color: RenderColor::rgba(4, 5, 6, 255),
+            bullish_volume_color: RenderColor::rgba(7, 8, 9, 90),
+            bearish_volume_color: RenderColor::rgba(10, 11, 12, 90),
+            candle_width_ratio: 0.8,
+            min_candle_width: 2.0,
+            max_candle_width: 30.0,
+            wick_width: 2.5,
+        };
+
+        let layout = ChartLayout::compute(500.0, 400.0);
+        let layer = scene.build_series_layer(&layout);
+
+        assert_eq!(layer.candles.len(), 2);
+        assert_eq!(layer.candles[0].color, scene.series_style.bullish_color);
+        assert_eq!(layer.candles[1].color, scene.series_style.bearish_color);
+        assert_eq!(layer.candles[0].wick_width, 2.5);
+        assert_eq!(
+            layer.volume_bars[0].color,
+            scene.series_style.bullish_volume_color
+        );
+        assert_eq!(
+            layer.volume_bars[1].color,
+            scene.series_style.bearish_volume_color
+        );
     }
 
     #[test]
@@ -558,6 +600,7 @@ pub struct ChartScene<'a> {
     pub screen_height: f64,
     pub crosshair_pos: Option<ScreenPoint>,
     pub invalidation_mask: InvalidationMask,
+    pub series_style: SeriesRenderStyle,
 }
 
 impl<'a> ChartScene<'a> {
@@ -578,6 +621,7 @@ impl<'a> ChartScene<'a> {
             screen_height: 0.0,
             crosshair_pos: None,
             invalidation_mask: InvalidationMask::none(),
+            series_style: SeriesRenderStyle::default(),
         }
     }
 }
@@ -955,7 +999,7 @@ impl ChartScene<'_> {
                 percentage_base: self.viewport.price_scale_percentage_base(),
                 inverted: self.viewport.price_scale_inverted(),
                 max_volume: self.max_volume,
-                style: Default::default(),
+                style: self.series_style,
             },
         );
 

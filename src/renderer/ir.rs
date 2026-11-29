@@ -64,6 +64,7 @@ mod tests {
             screen_height: 400.0,
             crosshair_pos: None,
             invalidation_mask: InvalidationMask::none(),
+            series_style: Default::default(),
         }
     }
 

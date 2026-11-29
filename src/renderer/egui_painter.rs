@@ -978,6 +978,7 @@ mod tests {
             invalidation_mask: crate::renderer::InvalidationMask {
                 level: InvalidationReason::Full,
             },
+            series_style: Default::default(),
         };
         let mut renderer = EguiPainterChartRenderer::new();
         let context = egui::Context::default();
