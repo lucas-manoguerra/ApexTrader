@@ -1,10 +1,10 @@
 use crate::application::chart_adapter::adapt_market_candle;
-use apex_chart::histogram::HistogramPoint;
-use apex_chart::series::CandlestickPoint;
 use crate::market::cancellation::CancellationToken;
 use crate::market::errors::MarketError;
 use crate::market::provider::MarketDataProvider;
 use crate::market::symbol::Symbol;
+use apex_chart::histogram::HistogramPoint;
+use apex_chart::series::CandlestickPoint;
 
 #[derive(Debug, Clone)]
 pub struct IngestionRejection {
@@ -112,7 +112,7 @@ impl LoadCandles {
                 Ok(points) => {
                     candlesticks.push(points.candlestick);
                     histograms.push(points.histogram);
-                },
+                }
                 Err(e) => {
                     rejected.push(IngestionRejection {
                         index,
