@@ -186,6 +186,7 @@ impl VerticalViewport {
         }
         self.scale_type = scale_type;
         self.auto_scale = true;
+        self.zoom = self.auto_zoom();
         self.offset = 0.0;
         Ok(())
     }
@@ -457,6 +458,78 @@ mod tests {
             Err(VerticalViewportError::InvalidMargins)
         );
         assert!(!viewport.set_zoom(f64::INFINITY));
+        assert_eq!(viewport, before);
+    }
+
+    #[test]
+    fn changing_scale_type_restores_auto_zoom_and_clears_offset() {
+        let mut viewport = VerticalViewport::new();
+        viewport.set_zoom(2.5);
+        viewport.set_offset(0.75);
+        assert_eq!(viewport.zoom(), 2.5);
+        viewport.set_scale_type(PriceScaleType::Logarithmic).unwrap();
+        assert!((viewport.zoom() - 0.9).abs() < 1e-12);
+        assert_eq!(viewport.offset(), 0.0);
+        assert!(viewport.is_auto_scaled());
+    }
+
+    #[test]
+    fn logarithmic_scale_round_trips_positive_values() {
+        let mut viewport = VerticalViewport::new();
+        viewport.set_scale_type(PriceScaleType::Logarithmic).unwrap();
+        assert!(viewport.update_auto_range(1.0, 1_000.0));
+        for value in [1.0, 2.5, 10.0, 125.0, 1_000.0] {
+            let y = viewport.value_to_coordinate(value, 0.0, 600.0).unwrap();
+            let restored = viewport.coordinate_to_value(y, 0.0, 600.0).unwrap();
+            assert!((restored - value).abs() / value < 1e-10);
+        }
+        assert!(viewport.value_to_coordinate(0.0, 0.0, 600.0).is_none());
+    }
+
+    #[test]
+    fn percentage_scale_round_trips_prices_around_its_base() {
+        let mut viewport = VerticalViewport::new();
+        viewport.set_percentage_base(200.0).unwrap();
+        viewport.set_scale_type(PriceScaleType::Percentage).unwrap();
+        assert!(viewport.update_auto_range(150.0, 250.0));
+        for value in [150.0, 175.0, 200.0, 225.0, 250.0] {
+            let y = viewport.value_to_coordinate(value, 0.0, 400.0).unwrap();
+            let restored = viewport.coordinate_to_value(y, 0.0, 400.0).unwrap();
+            assert!((restored - value).abs() < 1e-9);
+        }
+    }
+
+    #[test]
+    fn cursor_anchored_zoom_preserves_the_value_at_the_anchor() {
+        let mut viewport = VerticalViewport::new();
+        assert!(viewport.update_auto_range(80.0, 120.0));
+        let anchor = 0.27;
+        let before_y = anchor * 500.0;
+        let before = viewport.coordinate_to_value(before_y, 0.0, 500.0).unwrap();
+        assert!(viewport.zoom_to_at(2.4, anchor));
+        let after = viewport.coordinate_to_value(before_y, 0.0, 500.0).unwrap();
+        assert!((before - after).abs() < 1e-9);
+        assert!(!viewport.is_auto_scaled());
+    }
+
+    #[test]
+    fn pixel_pan_moves_the_visible_range_in_the_expected_direction() {
+        let mut viewport = VerticalViewport::new();
+        assert!(viewport.update_auto_range(80.0, 120.0));
+        let before = viewport.coordinate_to_value(250.0, 0.0, 500.0).unwrap();
+        assert!(viewport.pan_by_pixels(40.0, 500.0));
+        let after = viewport.coordinate_to_value(250.0, 0.0, 500.0).unwrap();
+        assert!(after > before);
+        assert!(!viewport.is_auto_scaled());
+    }
+
+    #[test]
+    fn invalid_reference_and_zoom_limits_are_rejected_atomically() {
+        let mut viewport = VerticalViewport::new();
+        let before = viewport;
+        assert!(!viewport.set_reference(0.0, 10.0));
+        assert!(viewport.set_zoom_limits(0.0, 2.0).is_err());
+        assert!(viewport.set_zoom_limits(1.0, 0.5).is_err());
         assert_eq!(viewport, before);
     }
 
