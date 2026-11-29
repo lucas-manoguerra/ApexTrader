@@ -431,10 +431,12 @@ mod tests {
 
         viewport.set_bar_spacing(40.0);
         let before = viewport.visible_range(Some(99), 800.0).unwrap();
+        let before_center = (before.from() + before.to()) / 2.0;
         assert!(viewport.resize_preserving_visible_range(800.0, 1_200.0, Some(99)));
         let after = viewport.visible_range(Some(99), 1_200.0).unwrap();
+        let after_center = (after.from() + after.to()) / 2.0;
         assert_eq!(viewport.bar_spacing(), MAX_BAR_SPACING);
-        assert!((before.center() - after.center()).abs() < 1e-10);
+        assert!((before_center - after_center).abs() < 1e-10);
     }
 
     #[test]
