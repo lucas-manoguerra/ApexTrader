@@ -241,3 +241,10 @@ No incluye por defecto indicadores técnicos, trading/órdenes, backtesting, sin
 - [Panes](https://tradingview.github.io/lightweight-charts/tutorials/how_to/panes)
 - [Plugins y primitives](https://tradingview.github.io/lightweight-charts/docs/plugins/intro)
 - [Release notes](https://tradingview.github.io/lightweight-charts/docs/release-notes)
+
+
+## Contratos de interacción extraídos
+
+Los tipos neutrales de eventos de puntero, scroll, modificadores, resultados y opciones de interacción residen en `apex-chart::interaction`. El adaptador egui traduce entradas de plataforma a estos contratos. El controlador de gestos continúa temporalmente en la aplicación porque todavía opera sobre el `Viewport` legacy; su migración requiere trasladar o reemplazar esa dependencia sin duplicar estado temporal/espacial. Las rutas `src/chart/interaction/events.rs` y `options.rs` se conservan como reexports transitorios para compatibilidad interna.
+
+La estrategia y estructura objetivo de benchmarks del crate están documentadas en [docs/benchmarks/apex-chart.md](../benchmarks/apex-chart.md). Criterion se incorporará con una actualización de `Cargo.lock` generada por Cargo, no editada manualmente, una vez cerrada la migración funcional del crate.
