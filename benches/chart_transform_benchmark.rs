@@ -36,7 +36,7 @@ fn bench_viewport_transforms(iterations: usize) {
     let start = Instant::now();
 
     for (i, (open, high, low, close)) in candles_prices.iter().enumerate() {
-        let _screen_x = viewport.data_x_to_screen(i, screen_width);
+        let _screen_x = viewport.data_x_to_screen(i, Some(iterations - 1), screen_width);
         let _y_high = viewport.price_to_screen(
             Price::new(Decimal::from_f64(*high).unwrap_or(Decimal::ZERO)).expect("high válido"),
             screen_height,
