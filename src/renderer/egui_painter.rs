@@ -1136,7 +1136,7 @@ mod tests {
     fn time_axis_ticks_align_to_clock_intervals_instead_of_visible_index_origin() {
         let points = minute_points(9 * 3_600_000, 60_000, 60);
         let mut viewport = Viewport::new();
-        viewport.set_offset_x(29.5);
+        viewport.set_right_offset(-2.5);
         let params = TimeAxisParams {
             viewport: &viewport,
             candlestick_points: &points,
