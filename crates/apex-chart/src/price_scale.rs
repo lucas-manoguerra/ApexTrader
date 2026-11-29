@@ -523,7 +523,7 @@ mod tests {
             let restored = PriceScaleType::Percentage
                 .from_scale_value(value, Some(100.0))
                 .unwrap();
-            assert!((restored - price).abs() <= price.abs() * 1e-12);
+            assert!((restored - price).abs() <= 1e-10);
         }
     }
 
