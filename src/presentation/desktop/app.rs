@@ -176,7 +176,11 @@ impl eframe::App for ApexTraderApp {
                         };
 
                         egui::ComboBox::from_id_salt("price-scale-type")
-                            .selected_text(selected_scale_type.label())
+                            .selected_text(match selected_scale_type {
+                                PriceScaleType::Linear => "Lineal",
+                                PriceScaleType::Logarithmic => "Logarítmica",
+                                PriceScaleType::Percentage => "Porcentual (%)",
+                            })
                             .show_ui(ui, |ui| {
                                 ui.selectable_value(
                                     &mut selected_scale_type,
