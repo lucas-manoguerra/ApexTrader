@@ -9,6 +9,8 @@ use apex_chart::time_scale::TimeScale;
 use rust_decimal::Decimal;
 use rust_decimal::prelude::{FromPrimitive, ToPrimitive};
 
+const HORIZONTAL_PAN_MARGIN_RATIO: f64 = 0.05;
+
 const DEFAULT_PRICE_SCALE_MARGIN: f64 = 0.05;
 
 const MAX_PRICE_SCALE_MARGIN: f64 = 0.45;
