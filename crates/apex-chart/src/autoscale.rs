@@ -1,3 +1,4 @@
+use crate::chart_model::ChartModel;
 use crate::logical_range::LogicalRange;
 use crate::price_scale::{PriceScaleId, PriceScaleRange, PriceScaleRangeError};
 use crate::price_scale_collection::PriceScaleCollection;
@@ -41,6 +42,23 @@ pub fn calculate_visible_price_range(
     calculate_range_for_series(
         collection,
         collection.iter(),
+        visible_range,
+        candlestick_mode,
+        histogram_baseline,
+    )
+}
+
+pub fn calculate_visible_price_range_for_chart_model(
+    model: &ChartModel,
+    scale_id: PriceScaleId,
+    visible_range: LogicalRange,
+    candlestick_mode: CandlestickAutoscaleMode,
+    histogram_baseline: Option<f64>,
+) -> Result<AutoscaleResult, AutoscaleError> {
+    calculate_visible_price_range_for_scale(
+        model.series(),
+        model.price_scales(),
+        scale_id,
         visible_range,
         candlestick_mode,
         histogram_baseline,
@@ -357,6 +375,35 @@ mod tests {
                 None
             ),
             Err(AutoscaleError::RangeOverflow)
+        );
+    }
+
+    #[test]
+    fn chart_model_autoscale_uses_model_owned_series_and_scales() {
+        let mut candles = CandlestickSeries::new(SeriesId::new(1));
+        candles
+            .replace_all([candle(0, 100.0, 120.0, 90.0, 110.0)])
+            .unwrap();
+        let mut model = ChartModel::new();
+        model.add_series(candles).unwrap();
+        model
+            .add_price_scale(crate::price_scale::PriceScale::new(PriceScaleId::new(10)))
+            .unwrap();
+        model
+            .assign_series_to_scale(SeriesId::new(1), PriceScaleId::new(10))
+            .unwrap();
+
+        assert_eq!(
+            calculate_visible_price_range_for_chart_model(
+                &model,
+                PriceScaleId::new(10),
+                LogicalRange::new(0.0, 0.0).unwrap(),
+                CandlestickAutoscaleMode::HighLow,
+                None,
+            ),
+            Ok(AutoscaleResult::Range(
+                PriceScaleRange::new(90.0, 120.0).unwrap()
+            ))
         );
     }
 
