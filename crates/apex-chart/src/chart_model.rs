@@ -60,7 +60,12 @@ impl ChartModel {
         C: IntoIterator<Item = CandlestickPoint>,
         H: IntoIterator<Item = HistogramPoint>,
     {
-        self.series.replace_paired_points(candlestick_id, candlestick_points, histogram_id, histogram_points)?;
+        self.series.replace_paired_points(
+            candlestick_id,
+            candlestick_points,
+            histogram_id,
+            histogram_points,
+        )?;
         Ok(())
     }
 
@@ -71,7 +76,12 @@ impl ChartModel {
         histogram_id: SeriesId,
         histogram_point: HistogramPoint,
     ) -> Result<(), ChartModelError> {
-        self.series.upsert_paired_points(candlestick_id, candlestick_point, histogram_id, histogram_point)?;
+        self.series.upsert_paired_points(
+            candlestick_id,
+            candlestick_point,
+            histogram_id,
+            histogram_point,
+        )?;
         Ok(())
     }
 
@@ -82,9 +92,15 @@ impl ChartModel {
         histogram_id: SeriesId,
         histogram_point: HistogramPoint,
     ) -> Result<(), ChartModelError> {
-        self.series.update_last_paired_points(candlestick_id, candlestick_point, histogram_id, histogram_point)?;
+        self.series.update_last_paired_points(
+            candlestick_id,
+            candlestick_point,
+            histogram_id,
+            histogram_point,
+        )?;
         Ok(())
     }
+
     pub fn remove_series(&mut self, id: SeriesId) -> Option<ChartSeries> {
         let removed = self.series.remove_series(id)?;
         self.price_scales.unassign_series(id);
