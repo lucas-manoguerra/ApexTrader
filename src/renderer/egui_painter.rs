@@ -839,7 +839,10 @@ impl ChartRenderer for EguiPainterChartRenderer {
         if rebuild_series {
             self.cached_series_layer = frame.layers.first().cloned().unwrap_or_default();
             if self.target_format.is_some() {
-                let geometry = build_geometry(&self.cached_series_layer);
+                let geometry = build_geometry(
+                    &self.cached_series_layer.candles,
+                    &self.cached_series_layer.volume_bars,
+                );
                 self.cached_gpu_vertices = ChartGpuCallback::vertices_from_geometry(
                     &geometry,
                     [rect.width(), rect.height()],

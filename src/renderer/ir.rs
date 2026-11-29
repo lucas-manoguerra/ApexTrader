@@ -2,30 +2,8 @@ use crate::chart::layout::{ChartLayout, Rect};
 use crate::domain::transforms::ScreenPoint;
 use crate::domain::viewport::Viewport;
 use apex_chart::histogram::HistogramPoint;
+use apex_chart::rendering::{CandleRender, RenderColor, VolumeBarRender};
 use apex_chart::series::CandlestickPoint;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct RenderColor {
-    pub red: u8,
-    pub green: u8,
-    pub blue: u8,
-    pub alpha: u8,
-}
-
-impl RenderColor {
-    pub const GREEN: Self = Self::rgba(0, 255, 0, 255);
-    pub const RED: Self = Self::rgba(255, 0, 0, 255);
-    pub const ORANGE: Self = Self::rgba(255, 165, 0, 255);
-
-    pub const fn rgba(red: u8, green: u8, blue: u8, alpha: u8) -> Self {
-        Self {
-            red,
-            green,
-            blue,
-            alpha,
-        }
-    }
-}
 
 #[derive(Debug, Clone, Default)]
 pub struct RenderLayer {
@@ -34,28 +12,6 @@ pub struct RenderLayer {
     pub price_axis_labels: Vec<PriceAxisLabel>,
     pub time_axis_labels: Vec<TimeAxisLabel>,
     pub crosshair: Option<CrosshairRender>,
-}
-
-#[derive(Debug, Clone, Copy)]
-pub struct CandleRender {
-    pub index: usize,
-    pub open_y: f32,
-    pub high_y: f32,
-    pub low_y: f32,
-    pub close_y: f32,
-    pub center_x: f32,
-    pub body_width: f32,
-    pub color: RenderColor,
-    pub volume: f64,
-}
-
-#[derive(Debug, Clone, Copy)]
-pub struct VolumeBarRender {
-    pub index: usize,
-    pub center_x: f32,
-    pub height: f32,
-    pub base_y: f32,
-    pub color: RenderColor,
 }
 
 #[derive(Debug, Clone)]
@@ -110,17 +66,6 @@ impl RenderFrame {
             crosshair_pos: scene.crosshair_pos,
         }
     }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct RenderVertex {
-    pub position: [f32; 2],
-    pub color: RenderColor,
-}
-
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct RenderGeometry {
-    pub vertices: Vec<RenderVertex>,
 }
 
 #[derive(Debug, Clone)]

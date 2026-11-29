@@ -1,6 +1,58 @@
-use crate::renderer::{
-    CandleRender, RenderColor, RenderGeometry, RenderLayer, RenderVertex, VolumeBarRender,
-};
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RenderColor {
+    pub red: u8,
+    pub green: u8,
+    pub blue: u8,
+    pub alpha: u8,
+}
+
+impl RenderColor {
+    pub const GREEN: Self = Self::rgba(0, 255, 0, 255);
+    pub const RED: Self = Self::rgba(255, 0, 0, 255);
+    pub const ORANGE: Self = Self::rgba(255, 165, 0, 255);
+
+    pub const fn rgba(red: u8, green: u8, blue: u8, alpha: u8) -> Self {
+        Self {
+            red,
+            green,
+            blue,
+            alpha,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct CandleRender {
+    pub index: usize,
+    pub open_y: f32,
+    pub high_y: f32,
+    pub low_y: f32,
+    pub close_y: f32,
+    pub center_x: f32,
+    pub body_width: f32,
+    pub color: RenderColor,
+    pub volume: f64,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct VolumeBarRender {
+    pub index: usize,
+    pub center_x: f32,
+    pub height: f32,
+    pub base_y: f32,
+    pub color: RenderColor,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct RenderVertex {
+    pub position: [f32; 2],
+    pub color: RenderColor,
+}
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct RenderGeometry {
+    pub vertices: Vec<RenderVertex>,
+}
 
 fn push_rectangle(
     vertices: &mut Vec<RenderVertex>,
@@ -97,25 +149,23 @@ fn push_volume(vertices: &mut Vec<RenderVertex>, bar: &VolumeBarRender, width: f
     );
 }
 
-pub fn build_geometry(layer: &RenderLayer) -> RenderGeometry {
+pub fn build_geometry(candles: &[CandleRender], volume_bars: &[VolumeBarRender]) -> RenderGeometry {
     let mut geometry = RenderGeometry {
         vertices: Vec::with_capacity(
-            layer
-                .candles
+            candles
                 .len()
-                .saturating_add(layer.volume_bars.len())
+                .saturating_add(volume_bars.len())
                 .saturating_mul(18),
         ),
     };
 
-    for candle in &layer.candles {
+    for candle in candles {
         push_wick(&mut geometry.vertices, candle);
         push_body(&mut geometry.vertices, candle);
     }
 
-    for (index, bar) in layer.volume_bars.iter().enumerate() {
-        let width = layer
-            .candles
+    for (index, bar) in volume_bars.iter().enumerate() {
+        let width = candles
             .get(index)
             .filter(|candle| candle.index == bar.index)
             .map(|candle| candle.body_width)
@@ -129,36 +179,34 @@ pub fn build_geometry(layer: &RenderLayer) -> RenderGeometry {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::renderer::RenderLayer;
 
-    fn sample_layer() -> RenderLayer {
-        RenderLayer {
-            candles: vec![CandleRender {
-                index: 7,
-                open_y: 30.0,
-                high_y: 10.0,
-                low_y: 50.0,
-                close_y: 40.0,
-                center_x: 20.0,
-                body_width: 8.0,
-                color: RenderColor::GREEN,
-                volume: 500.0,
-            }],
-            volume_bars: vec![VolumeBarRender {
-                index: 7,
-                center_x: 20.0,
-                height: 12.0,
-                base_y: 90.0,
-                color: RenderColor::GREEN,
-            }],
-            ..RenderLayer::default()
-        }
+    fn sample_candles() -> Vec<CandleRender> {
+        vec![CandleRender {
+            index: 7,
+            open_y: 30.0,
+            high_y: 10.0,
+            low_y: 50.0,
+            close_y: 40.0,
+            center_x: 20.0,
+            body_width: 8.0,
+            color: RenderColor::GREEN,
+            volume: 500.0,
+        }]
+    }
+
+    fn sample_volume_bars() -> Vec<VolumeBarRender> {
+        vec![VolumeBarRender {
+            index: 7,
+            center_x: 20.0,
+            height: 12.0,
+            base_y: 90.0,
+            color: RenderColor::GREEN,
+        }]
     }
 
     #[test]
     fn builds_wick_body_and_volume_as_triangle_list_quads() {
-        let geometry = build_geometry(&sample_layer());
-
+        let geometry = build_geometry(&sample_candles(), &sample_volume_bars());
         assert_eq!(geometry.vertices.len(), 18);
         assert!(geometry.vertices.iter().all(|vertex| {
             vertex
@@ -175,30 +223,28 @@ mod tests {
     }
 
     #[test]
-    fn empty_layer_produces_empty_geometry() {
-        assert!(build_geometry(&RenderLayer::default()).vertices.is_empty());
+    fn empty_series_produce_empty_geometry() {
+        assert!(build_geometry(&[], &[]).vertices.is_empty());
     }
 
     #[test]
     fn invalid_coordinates_are_not_uploaded_as_vertices() {
-        let mut layer = sample_layer();
-        layer.candles[0].high_y = f32::NAN;
-        layer.candles[0].low_y = f32::INFINITY;
-        layer.candles[0].open_y = f32::NAN;
-        layer.candles[0].close_y = f32::INFINITY;
-        layer.volume_bars[0].height = f32::NAN;
-
-        assert!(build_geometry(&layer).vertices.is_empty());
+        let mut candles = sample_candles();
+        let mut bars = sample_volume_bars();
+        candles[0].high_y = f32::NAN;
+        candles[0].low_y = f32::INFINITY;
+        candles[0].open_y = f32::NAN;
+        candles[0].close_y = f32::INFINITY;
+        bars[0].height = f32::NAN;
+        assert!(build_geometry(&candles, &bars).vertices.is_empty());
     }
 
     #[test]
     fn zero_height_candles_keep_a_visible_body() {
-        let mut layer = sample_layer();
-        layer.candles[0].open_y = 25.0;
-        layer.candles[0].close_y = 25.0;
-
-        let geometry = build_geometry(&layer);
-
+        let mut candles = sample_candles();
+        candles[0].open_y = 25.0;
+        candles[0].close_y = 25.0;
+        let geometry = build_geometry(&candles, &sample_volume_bars());
         assert_eq!(geometry.vertices.len(), 18);
         let body = &geometry.vertices[6..12];
         let min_y = body
@@ -210,5 +256,15 @@ mod tests {
             .map(|vertex| vertex.position[1])
             .fold(f32::NEG_INFINITY, f32::max);
         assert_eq!(max_y - min_y, 1.0);
+    }
+
+    #[test]
+    fn volume_without_matching_candle_uses_minimum_fallback_width() {
+        let mut bars = sample_volume_bars();
+        bars[0].index = 9;
+        let geometry = build_geometry(&[], &bars);
+        assert_eq!(geometry.vertices.len(), 6);
+        let xs = geometry.vertices.iter().map(|vertex| vertex.position[0]);
+        assert_eq!(xs.fold(f32::INFINITY, f32::min), 19.5);
     }
 }
