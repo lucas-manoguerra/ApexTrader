@@ -121,7 +121,7 @@ fn pan_single_candle_keeps_visible() {
     viewport.set_offset_x(500.0);
     viewport.clamp_pan_to_candles(candle_count, screen_width);
 
-    let x_first = viewport.data_x_to_screen(0, screen_width);
+    let x_first = viewport.data_x_to_screen(0, Some(candle_count - 1), screen_width);
     let margin = screen_width * 0.05;
     assert!(
         x_first >= margin && x_first <= screen_width - margin,
