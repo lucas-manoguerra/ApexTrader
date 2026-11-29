@@ -369,7 +369,7 @@ impl eframe::App for ApexTraderApp {
                     if was_at_right_edge {
                         self.chart
                             .viewport_mut()
-                            .set_right_offset(current_offset - 1.0);
+                            .set_right_offset(current_offset + 1.0);
                     }
                 }
             }
