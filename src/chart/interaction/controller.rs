@@ -288,7 +288,7 @@ impl InteractionController {
                                 / (self.screen_height * anchor_zoom_y),
                     );
                 }
-                next.clamp_pan_to_candles(candle_count, self.screen_width);
+                next.clamp_pan_to_candles(candle_count.checked_sub(1), self.screen_width);
 
                 let changed = next != *viewport;
                 if changed {
