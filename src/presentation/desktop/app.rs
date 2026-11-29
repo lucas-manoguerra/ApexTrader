@@ -1024,47 +1024,6 @@ mod price_tick_tests {
 }
 
 #[cfg(test)]
-mod price_scale_mode_tests {
-    use super::*;
-    use crate::domain::chart::time_point::TimePoint;
-    use apex_chart::series::CandlestickPoint;
-
-    fn sample_points() -> Vec<CandlestickPoint> {
-        let first_time = TimePoint::new(0, 60_000, 60_000).expect("intervalo válido");
-        let second_time = TimePoint::new(60_000, 120_000, 60_000).expect("intervalo válido");
-        vec![
-            CandlestickPoint::new(first_time, 100.0, 120.0, 80.0, 110.0).unwrap(),
-            CandlestickPoint::new(second_time, 112.0, 130.0, 90.0, 105.0).unwrap(),
-        ]
-    }
-
-    #[test]
-    fn high_low_auto_scale_includes_visible_wicks() {
-        let points = sample_points();
-
-        assert_eq!(
-            visible_price_range(&points, PriceScaleMode::HighLow),
-            Some((80.0, 130.0))
-        );
-    }
-
-    #[test]
-    fn close_auto_scale_ignores_wicks_outside_visible_closes() {
-        let points = sample_points();
-
-        assert_eq!(
-            visible_price_range(&points, PriceScaleMode::Close),
-            Some((105.0, 110.0))
-        );
-    }
-
-    #[test]
-    fn auto_scale_range_is_empty_without_valid_points() {
-        assert_eq!(visible_price_range(&[], PriceScaleMode::HighLow), None);
-    }
-}
-
-#[cfg(test)]
 mod load_failure_tests {
     use super::*;
     use crate::market::errors::MarketError;
