@@ -373,7 +373,7 @@ impl eframe::App for ApexTraderApp {
             }
 
             if self.fit_content_pending {
-                let logical_count = self.chart.time_scale().len();
+                let logical_count = self.chart.len();
                 if logical_count > 0 {
                     self.chart
                         .viewport_mut()
@@ -404,7 +404,7 @@ impl eframe::App for ApexTraderApp {
             self.follow_latest_pending = false;
 
             let pre_input_scale_range = {
-                let pre_input_count = self.chart.time_scale().len();
+                let pre_input_count = self.chart.len();
                 let pre_input_visible = self
                     .chart
                     .viewport()
@@ -442,7 +442,7 @@ impl eframe::App for ApexTraderApp {
             let data_revision = self.chart.data_revision();
             let drawing_width = chart_layout.plot_width();
             let drawing_height = chart_layout.plot_height();
-            let logical_count = self.chart.time_scale().len();
+            let logical_count = self.chart.len();
             let visible_before_scale_update = self
                 .chart
                 .viewport()

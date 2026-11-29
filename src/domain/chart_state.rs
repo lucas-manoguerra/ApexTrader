@@ -3,7 +3,6 @@ use crate::errors::ChartError;
 use apex_chart::chart_model::ChartModel;
 use apex_chart::histogram::{HistogramPoint, HistogramSeries};
 use apex_chart::series::{CandlestickPoint, CandlestickSeries, SeriesId};
-use apex_chart::time_scale::TimeScale;
 
 const CANDLESTICK_SERIES_ID: SeriesId = SeriesId::new(1);
 const HISTOGRAM_SERIES_ID: SeriesId = SeriesId::new(2);
@@ -156,12 +155,13 @@ impl ChartState {
         self.data_revision = self.data_revision.wrapping_add(1);
     }
 
-    pub fn time_scale(&self) -> &TimeScale {
-        self.model.series().time_scale()
-    }
-
     pub fn center_on_time(&mut self, timestamp_ms: i64, screen_width: f64) -> bool {
-        let Some(logical_index) = self.time_scale().time_to_logical(timestamp_ms) else {
+        let Some(logical_index) = self
+            .model
+            .series()
+            .time_scale()
+            .time_to_logical(timestamp_ms)
+        else {
             return false;
         };
         let last_logical_index = self.last_logical_index();
@@ -176,6 +176,8 @@ impl ChartState {
         screen_width: f64,
     ) -> bool {
         let Some((first, last)) = self
+            .model
+            .series()
             .time_scale()
             .time_range_to_logical_range(start_time_ms, end_time_ms)
         else {
@@ -187,8 +189,11 @@ impl ChartState {
     }
 
     pub fn visible_time_range(&self, screen_width: f64) -> Option<(i64, i64)> {
-        self.viewport
-            .visible_time_range(self.last_logical_index(), screen_width, self.time_scale())
+        self.viewport.visible_time_range(
+            self.last_logical_index(),
+            screen_width,
+            self.model.series().time_scale(),
+        )
     }
 
     pub fn viewport(&self) -> &Viewport {
@@ -243,7 +248,7 @@ mod tests {
         assert_eq!(chart.candlestick_series_id(), candle_id);
         assert_eq!(chart.histogram_series_id(), histogram_id);
         assert!(chart.is_empty());
-        assert!(chart.time_scale().is_empty());
+        assert!(chart.is_empty());
     }
 
     #[test]
@@ -255,7 +260,14 @@ mod tests {
         chart.update_last_paired_points(second.0, second.1).unwrap();
         assert_eq!(chart.candlestick_points().len(), 2);
         assert_eq!(chart.histogram_points().len(), 2);
-        assert_eq!(chart.time_scale().timestamps(), &[0, 60_000]);
+        assert_eq!(
+            chart
+                .candlestick_points()
+                .iter()
+                .map(|point| point.timestamp_ms())
+                .collect::<Vec<_>>(),
+            vec![0, 60_000]
+        );
         assert_eq!(
             chart.candlestick_points()[1].timestamp_ms(),
             chart.histogram_points()[1].timestamp_ms()
@@ -274,7 +286,14 @@ mod tests {
         chart
             .merge_paired_points(vec![middle.0, replacement.0], vec![middle.1, replacement.1])
             .unwrap();
-        assert_eq!(chart.time_scale().timestamps(), &[0, 60_000, 120_000]);
+        assert_eq!(
+            chart
+                .candlestick_points()
+                .iter()
+                .map(|point| point.timestamp_ms())
+                .collect::<Vec<_>>(),
+            vec![0, 60_000, 120_000]
+        );
         assert_eq!(chart.candlestick_points()[2].close(), 104.0);
         assert_eq!(chart.histogram_points()[2].value(), 45.0);
     }

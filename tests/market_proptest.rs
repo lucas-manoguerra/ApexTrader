@@ -117,7 +117,14 @@ proptest! {
 
         let expected_timestamps: Vec<i64> = expected.keys().copied().collect();
         prop_assert_eq!(chart.len(), expected.len());
-        prop_assert_eq!(chart.time_scale().timestamps(), expected_timestamps.as_slice());
+        prop_assert_eq!(
+            chart
+                .candlestick_points()
+                .iter()
+                .map(|point| point.timestamp_ms())
+                .collect::<Vec<_>>(),
+            expected_timestamps
+        );
 
         for (point, (timestamp, expected_close)) in
             chart.candlestick_points().iter().zip(expected.iter())
