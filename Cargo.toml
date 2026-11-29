@@ -29,5 +29,9 @@ winit = "0.30.13"
 name = "chart_transform_benchmark"
 harness = false
 
+[[bench]]
+name = "apex_chart_autoscale_benchmark"
+harness = false
+
 [dev-dependencies]
 proptest = "1"
