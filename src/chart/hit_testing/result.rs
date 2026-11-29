@@ -90,7 +90,7 @@ impl<'a> HitTestContext<'a> {
     }
 
     pub fn cursor_to_data(&self) -> Option<transforms::DataPoint> {
-        if !self.is_inside_plot() {
+        if self.candle_count == 0 || !self.is_inside_plot() {
             return None;
         }
 
@@ -171,6 +171,17 @@ mod tests {
             viewport.screen_to_logical(cx - layout.plot.left, Some(99), layout.plot.width());
         assert!((dp.index - expected).abs() < f64::EPSILON);
         assert!((dp.price - 50000.0).abs() < 1.0);
+    }
+
+    #[test]
+    fn hit_context_without_candles_has_no_data_point() {
+        let viewport = make_viewport();
+        let layout = make_layout();
+        let cx = layout.plot.left + layout.plot.width() / 2.0;
+        let cy = layout.plot.top + layout.plot.height() / 2.0;
+        let context = HitTestContext::new(&viewport, &layout, cx, cy, 100.0, 50_000.0, 0);
+
+        assert!(context.cursor_to_data().is_none());
     }
 
     #[test]
