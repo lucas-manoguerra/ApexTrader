@@ -14,6 +14,7 @@ use apex_chart::time_point::TimePoint;
 const CANDLESTICK_SERIES_ID: SeriesId = SeriesId::new(1);
 const HISTOGRAM_SERIES_ID: SeriesId = SeriesId::new(2);
 const PRICE_SCALE_ID: PriceScaleId = PriceScaleId::new(1);
+const ITERATIONS: usize = 20;
 
 fn build_model(point_count: usize) -> ChartModel {
     let mut candlesticks = CandlestickSeries::new(CANDLESTICK_SERIES_ID);
@@ -59,13 +60,17 @@ fn build_model(point_count: usize) -> ChartModel {
     model
 }
 
-fn benchmark_autoscale(point_count: usize, iterations: usize) {
+fn benchmark_autoscale(point_count: usize, visible_fraction: f64) {
     let model = build_model(point_count);
-    let visible_range = LogicalRange::new(0.0, (point_count.saturating_sub(1)) as f64)
+    let visible_point_count =
+        ((point_count as f64 * visible_fraction).ceil() as usize).clamp(1, point_count);
+    let first_visible_index = (point_count - visible_point_count) / 2;
+    let last_visible_index = first_visible_index + visible_point_count - 1;
+    let visible_range = LogicalRange::new(first_visible_index as f64, last_visible_index as f64)
         .expect("rango lógico válido");
     let start = Instant::now();
 
-    for _ in 0..iterations {
+    for _ in 0..ITERATIONS {
         let result = calculate_visible_price_range_for_chart_model(
             black_box(&model),
             PRICE_SCALE_ID,
@@ -78,16 +83,18 @@ fn benchmark_autoscale(point_count: usize, iterations: usize) {
     }
 
     let elapsed = start.elapsed();
-    let total_points = point_count.saturating_mul(iterations);
-    let nanos_per_point = elapsed.as_nanos() / total_points.max(1) as u128;
+    let total_visible_points = visible_point_count.saturating_mul(2 * ITERATIONS);
+    let nanos_per_visible_point = elapsed.as_nanos() / total_visible_points.max(1) as u128;
+    let visible_percent = visible_fraction * 100.0;
 
     println!(
-        "apex_chart_autoscale: {point_count} points x {iterations} iterations in {elapsed:?} ({nanos_per_point} ns/point)"
+        "apex_chart_autoscale: {point_count} points per series, {visible_percent:.0}% visible ({visible_point_count} per series), {ITERATIONS} iterations in {elapsed:?} ({nanos_per_visible_point} ns/visible point)"
     );
 }
 
 fn main() {
     for point_count in [1_000, 10_000, 100_000] {
-        benchmark_autoscale(point_count, 20);
+        benchmark_autoscale(point_count, 1.0);
+        benchmark_autoscale(point_count, 0.05);
     }
 }
