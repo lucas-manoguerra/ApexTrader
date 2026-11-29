@@ -57,8 +57,8 @@ proptest! {
 
         let before = viewport.screen_x_to_data(cursor_px, screen_width, candle_count);
 
-        viewport.zoom_at(0.0, 1.0, center_x, center_y, screen_width, screen_height);
-        viewport.zoom_at(0.0, -1.0, center_x, center_y, screen_width, screen_height);
+        viewport.zoom_at(0.0, 1.0, center_x, center_y, screen_width, screen_height, Some(candle_count - 1));
+        viewport.zoom_at(0.0, -1.0, center_x, center_y, screen_width, screen_height, Some(candle_count - 1));
 
         let after = viewport.screen_x_to_data(cursor_px, screen_width, candle_count);
         assert_eq!(
