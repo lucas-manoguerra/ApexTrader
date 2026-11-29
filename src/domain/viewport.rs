@@ -171,6 +171,10 @@ impl Viewport {
         self.vertical.update_auto_range(min_price, max_price)
     }
 
+    pub fn render_snapshot(&self) -> apex_chart::scene::ChartViewportSnapshot {
+        apex_chart::scene::ChartViewportSnapshot::new(self.horizontal, self.vertical)
+    }
+
     pub fn lock_visible_time_range_on_resize(&self) -> bool {
         self.horizontal.lock_visible_time_range_on_resize()
     }

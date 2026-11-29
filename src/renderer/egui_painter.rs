@@ -1,6 +1,6 @@
 use crate::domain::chart::time_scale::TimeScale;
 use crate::domain::transforms::{self, ScreenPoint, screen_to_chart_point};
-use crate::domain::viewport::{PriceScaleType, Viewport};
+use crate::domain::viewport::PriceScaleType;
 use crate::errors::RendererError;
 use crate::renderer::{
     ChartGpuCallback, ChartRenderer, ChartScene, GpuVertex, RenderFrame, RenderLayer,
@@ -180,7 +180,7 @@ struct VolumeAxisParams {
 }
 
 struct TimeAxisParams<'a> {
-    viewport: &'a Viewport,
+    viewport: &'a apex_chart::scene::ChartViewportSnapshot,
     candlestick_points: &'a [apex_chart::series::CandlestickPoint],
     logical_count: usize,
 }
@@ -1036,6 +1036,7 @@ impl ChartRenderer for EguiPainterChartRenderer {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::domain::viewport::Viewport;
     use crate::renderer::InvalidationReason;
 
     #[test]
@@ -1140,8 +1141,9 @@ mod tests {
         let points = minute_points(9 * 3_600_000, 60_000, 60);
         let mut viewport = Viewport::new();
         viewport.set_right_offset(-2.5);
+        let snapshot = viewport.render_snapshot();
         let params = TimeAxisParams {
-            viewport: &viewport,
+            viewport: &snapshot,
             candlestick_points: &points,
             logical_count: points.len(),
         };
@@ -1167,8 +1169,9 @@ mod tests {
         let points = minute_points(DAY_MS - 10 * 60_000, 60_000, 30);
         let mut viewport = Viewport::new();
         viewport.set_offset_x(-14.5);
+        let snapshot = viewport.render_snapshot();
         let params = TimeAxisParams {
-            viewport: &viewport,
+            viewport: &snapshot,
             candlestick_points: &points,
             logical_count: points.len(),
         };
@@ -1189,8 +1192,9 @@ mod tests {
 
         let mut viewport = Viewport::new();
         viewport.set_offset_x(-19.5);
+        let snapshot = viewport.render_snapshot();
         let params = TimeAxisParams {
-            viewport: &viewport,
+            viewport: &snapshot,
             candlestick_points: &points,
             logical_count: points.len(),
         };
@@ -1308,7 +1312,6 @@ mod tests {
 
     #[test]
     fn each_visible_candle_generates_wick_body_and_volume_shapes() {
-        use crate::domain::viewport::Viewport;
         use apex_chart::histogram::HistogramPoint;
         use apex_chart::series::CandlestickPoint;
         use apex_chart::time_point::TimePoint;
@@ -1326,7 +1329,10 @@ mod tests {
         let scene = ChartScene {
             candlestick_points: &candles,
             histogram_points: &volumes,
-            viewport: Viewport::new(),
+            viewport: apex_chart::scene::ChartViewportSnapshot::new(
+                apex_chart::horizontal_viewport::HorizontalViewport::new(),
+                apex_chart::vertical_viewport::VerticalViewport::new(),
+            ),
             price_range: 10.0,
             center_price: 102.0,
             price_tick_size: 0.01,

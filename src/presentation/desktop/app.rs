@@ -496,7 +496,7 @@ impl eframe::App for ApexTraderApp {
             let scene = ChartScene {
                 candlestick_points: points,
                 histogram_points,
-                viewport: *viewport,
+                viewport: viewport.render_snapshot(),
                 price_range,
                 center_price,
                 price_tick_size: self.price_tick_size,

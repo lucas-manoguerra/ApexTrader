@@ -1,3 +1,77 @@
+use crate::coordinates::VisibleRange;
+use crate::horizontal_viewport::HorizontalViewport;
+use crate::price_scale::PriceScaleType;
+use crate::vertical_viewport::VerticalViewport;
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ChartViewportSnapshot {
+    horizontal: HorizontalViewport,
+    vertical: VerticalViewport,
+}
+
+impl ChartViewportSnapshot {
+    pub fn new(horizontal: HorizontalViewport, vertical: VerticalViewport) -> Self {
+        Self {
+            horizontal,
+            vertical,
+        }
+    }
+
+    pub fn visible_range(&self, last_logical_index: Option<usize>, width: f64) -> VisibleRange {
+        let Some(last) = last_logical_index else {
+            return VisibleRange::empty();
+        };
+        let Some(range) = self.horizontal.visible_range(Some(last), width) else {
+            return VisibleRange::empty();
+        };
+        let Some(indices) = range.visible_indices(last.saturating_add(1)) else {
+            return VisibleRange::empty();
+        };
+        VisibleRange::new(*indices.start(), *indices.end())
+    }
+
+    pub fn logical_to_screen(&self, logical: f64, last: Option<usize>, width: f64) -> f64 {
+        self.horizontal
+            .logical_to_coordinate(logical, last, width)
+            .unwrap_or(width / 2.0)
+    }
+
+    pub fn candle_spacing(&self) -> f64 {
+        self.horizontal.bar_spacing()
+    }
+    pub fn screen_to_logical(&self, x: f64, last: Option<usize>, width: f64) -> f64 {
+        self.horizontal
+            .coordinate_to_logical(x, last, width)
+            .unwrap_or_default()
+    }
+
+    pub fn zoom_x(&self) -> f64 {
+        self.horizontal.bar_spacing() / crate::horizontal_viewport::DEFAULT_BAR_SPACING
+    }
+
+    pub fn scale_value_to_price(&self, value: f64) -> Option<f64> {
+        self.vertical
+            .scale_type()
+            .from_scale_value(value, self.vertical.percentage_base())
+    }
+
+    pub fn zoom_y(&self) -> f64 {
+        self.vertical.zoom()
+    }
+    pub fn offset_y(&self) -> f64 {
+        self.vertical.offset()
+    }
+    pub fn price_scale_type(&self) -> PriceScaleType {
+        self.vertical.scale_type()
+    }
+    pub fn price_scale_percentage_base(&self) -> Option<f64> {
+        self.vertical.percentage_base()
+    }
+    pub fn price_scale_inverted(&self) -> bool {
+        self.vertical.is_inverted()
+    }
+}
+
 use crate::rendering::RenderColor;
 
 #[derive(Debug, Clone)]
@@ -61,6 +135,27 @@ impl InvalidationMask {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn viewport_snapshot_preserves_core_axis_state_for_rendering() {
+        let mut horizontal = HorizontalViewport::new();
+        assert!(horizontal.set_bar_spacing(12.0));
+        assert!(horizontal.set_right_offset(2.0));
+        let mut vertical = VerticalViewport::new();
+        assert!(vertical.set_zoom_preserving_auto_scale(1.5));
+        assert!(vertical.set_offset_preserving_auto_scale(0.25));
+        vertical.set_inverted(true);
+        let snapshot = ChartViewportSnapshot::new(horizontal, vertical);
+
+        assert_eq!(snapshot.candle_spacing(), 12.0);
+        assert_eq!(snapshot.zoom_x(), 0.6);
+        assert_eq!(snapshot.zoom_y(), 1.5);
+        assert_eq!(snapshot.offset_y(), 0.25);
+        assert!(snapshot.price_scale_inverted());
+        let x = snapshot.logical_to_screen(10.0, Some(20), 400.0);
+        assert!((snapshot.screen_to_logical(x, Some(20), 400.0) - 10.0).abs() < 1e-10);
+        assert!(!snapshot.visible_range(Some(20), 400.0).is_empty());
+    }
 
     #[test]
     fn invalidation_mask_merges_by_severity() {

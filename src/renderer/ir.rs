@@ -1,6 +1,5 @@
 use crate::chart::layout::{ChartLayout, Rect};
 use crate::domain::transforms::ScreenPoint;
-use crate::domain::viewport::Viewport;
 use apex_chart::histogram::HistogramPoint;
 use apex_chart::rendering::{CandleRender, VolumeBarRender};
 use apex_chart::scene::{CrosshairRender, InvalidationMask, PriceAxisLabel, TimeAxisLabel};
@@ -53,7 +52,7 @@ impl RenderFrame {
 pub struct ChartScene<'a> {
     pub candlestick_points: &'a [CandlestickPoint],
     pub histogram_points: &'a [HistogramPoint],
-    pub viewport: Viewport,
+    pub viewport: apex_chart::scene::ChartViewportSnapshot,
     pub price_range: f64,
     pub center_price: f64,
     pub price_tick_size: f64,
@@ -70,7 +69,10 @@ impl<'a> ChartScene<'a> {
         Self {
             candlestick_points: &[],
             histogram_points: &[],
-            viewport: Viewport::new(),
+            viewport: apex_chart::scene::ChartViewportSnapshot::new(
+                apex_chart::horizontal_viewport::HorizontalViewport::new(),
+                apex_chart::vertical_viewport::VerticalViewport::new(),
+            ),
             price_range: 0.0,
             center_price: 0.0,
             price_tick_size: 0.01,
@@ -154,7 +156,10 @@ mod tests {
         ChartScene {
             candlestick_points: candlesticks,
             histogram_points: histograms,
-            viewport: Viewport::new(),
+            viewport: apex_chart::scene::ChartViewportSnapshot::new(
+                apex_chart::horizontal_viewport::HorizontalViewport::new(),
+                apex_chart::vertical_viewport::VerticalViewport::new(),
+            ),
             price_range: 10.0,
             center_price: 102.0,
             price_tick_size: 0.01,
