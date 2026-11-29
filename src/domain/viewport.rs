@@ -518,12 +518,18 @@ impl Viewport {
             last_logical_index,
             screen_width,
         );
-        let center_y_px = center_y.clamp(0.0, 1.0) * screen_height;
-        let cursor_from_center_y = center_y_px - screen_height / 2.0;
-        self.offset_y += (if self.price_scale_inverted { -1.0 } else { 1.0 })
-            * (cursor_from_center_y / screen_height)
-            * (1.0 / new_zoom_y - 1.0 / self.zoom_y);
-        self.zoom_y = new_zoom_y;
+        let center_y_anchor = center_y.clamp(0.0, 1.0);
+        let mut vertical = self.vertical_transform_for_reference(
+            self.price_scale_range,
+            self.price_scale_center,
+        );
+        let changed_y = vertical
+            .as_mut()
+            .is_some_and(|viewport| viewport.zoom_to_at(new_zoom_y, center_y_anchor));
+        if let Some(vertical) = vertical {
+            self.zoom_y = vertical.zoom();
+            self.offset_y = vertical.offset();
+        }
 
         tracing::debug!(
             "Zoom: x={:.2}, y={:.2}, offset=({:.2}, {:.2})",
@@ -532,7 +538,7 @@ impl Viewport {
             self.horizontal.right_offset(),
             self.offset_y
         );
-        changed_x || new_zoom_y != previous_zoom_y
+        changed_x || changed_y || new_zoom_y != previous_zoom_y
     }
 
     pub fn pan(&mut self, dx: f64, dy: f64, screen_height: f64) {
@@ -541,8 +547,15 @@ impl Viewport {
             return;
         }
         self.horizontal.pan_by_pixels(dx);
-        let vertical_direction = if self.price_scale_inverted { 1.0 } else { -1.0 };
-        self.offset_y += vertical_direction * dy / (screen_height * self.zoom_y);
+        let mut vertical = self.vertical_transform_for_reference(
+            self.price_scale_range,
+            self.price_scale_center,
+        );
+        if let Some(vertical) = vertical.as_mut() {
+            vertical.pan_by_pixels(dy, screen_height);
+            self.zoom_y = vertical.zoom();
+            self.offset_y = vertical.offset();
+        }
 
         tracing::trace!(
             "Pan: offset=({:.2}, {:.2}), zoom=({:.2}, {:.2})",
