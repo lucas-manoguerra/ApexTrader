@@ -31,8 +31,7 @@ impl LoadHistoricalData {
             }
         };
 
-        chart.clear();
-        chart.add_data_points(&result.data_points)?;
+        chart.replace_paired_points(result.candlesticks.clone(), result.histograms.clone())?;
 
         Ok(result)
     }
@@ -90,11 +89,11 @@ mod tests {
 
         assert_eq!(chart.len(), result.candlesticks.len());
         assert_eq!(
-            chart.data_points()[0].time_point.open_time_ms(),
+            chart.candlestick_points()[0].timestamp_ms(),
             result.candlesticks[0].timestamp_ms()
         );
         assert_eq!(
-            chart.data_points()[0].close(),
+            chart.candlestick_points()[0].close(),
             result.candlesticks[0].close()
         );
         assert!(result.is_clean());
