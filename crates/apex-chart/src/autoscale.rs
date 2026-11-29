@@ -55,7 +55,7 @@ pub fn calculate_visible_price_range_for_chart_model(
     candlestick_mode: CandlestickAutoscaleMode,
     histogram_baseline: Option<f64>,
 ) -> Result<AutoscaleResult, AutoscaleError> {
-    calculate_visible_price_range_for_scale(
+    calculate_visible_price_range_for_collections(
         model.series(),
         model.price_scales(),
         scale_id,
@@ -65,7 +65,7 @@ pub fn calculate_visible_price_range_for_chart_model(
     )
 }
 
-pub fn calculate_visible_price_range_for_scale(
+fn calculate_visible_price_range_for_collections(
     series_collection: &SeriesCollection,
     price_scales: &PriceScaleCollection,
     scale_id: PriceScaleId,
@@ -434,7 +434,7 @@ mod tests {
             .unwrap();
 
         assert_eq!(
-            calculate_visible_price_range_for_scale(
+            calculate_visible_price_range_for_collections(
                 &series,
                 &scales,
                 PriceScaleId::new(10),
@@ -447,7 +447,7 @@ mod tests {
             ))
         );
         assert_eq!(
-            calculate_visible_price_range_for_scale(
+            calculate_visible_price_range_for_collections(
                 &series,
                 &scales,
                 PriceScaleId::new(20),
@@ -485,7 +485,7 @@ mod tests {
             .unwrap();
 
         assert_eq!(
-            calculate_visible_price_range_for_scale(
+            calculate_visible_price_range_for_collections(
                 &series,
                 &scales,
                 PriceScaleId::new(10),
@@ -508,7 +508,7 @@ mod tests {
             .unwrap();
 
         assert_eq!(
-            calculate_visible_price_range_for_scale(
+            calculate_visible_price_range_for_collections(
                 &series,
                 &scales,
                 PriceScaleId::new(20),
@@ -523,7 +523,7 @@ mod tests {
             .assign_series(SeriesId::new(99), PriceScaleId::new(10))
             .unwrap();
         assert_eq!(
-            calculate_visible_price_range_for_scale(
+            calculate_visible_price_range_for_collections(
                 &series,
                 &scales,
                 PriceScaleId::new(10),
@@ -544,7 +544,7 @@ mod tests {
             .unwrap();
 
         assert_eq!(
-            calculate_visible_price_range_for_scale(
+            calculate_visible_price_range_for_collections(
                 &series,
                 &scales,
                 PriceScaleId::new(10),
