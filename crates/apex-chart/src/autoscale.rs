@@ -367,18 +367,24 @@ mod tests {
             .replace_all([candle(0, 100.0, 120.0, 90.0, 110.0)])
             .unwrap();
         let mut histogram_series = HistogramSeries::new(SeriesId::new(2));
-        histogram_series
-            .replace_all([histogram(0, 5.0)])
-            .unwrap();
+        histogram_series.replace_all([histogram(0, 5.0)]).unwrap();
         let mut series = SeriesCollection::new();
         series.add_series(candles).unwrap();
         series.add_histogram_series(histogram_series).unwrap();
 
         let mut scales = PriceScaleCollection::new();
-        scales.add_scale(crate::price_scale::PriceScale::new(PriceScaleId::new(10))).unwrap();
-        scales.add_scale(crate::price_scale::PriceScale::new(PriceScaleId::new(20))).unwrap();
-        scales.assign_series(SeriesId::new(1), PriceScaleId::new(10)).unwrap();
-        scales.assign_series(SeriesId::new(2), PriceScaleId::new(20)).unwrap();
+        scales
+            .add_scale(crate::price_scale::PriceScale::new(PriceScaleId::new(10)))
+            .unwrap();
+        scales
+            .add_scale(crate::price_scale::PriceScale::new(PriceScaleId::new(20)))
+            .unwrap();
+        scales
+            .assign_series(SeriesId::new(1), PriceScaleId::new(10))
+            .unwrap();
+        scales
+            .assign_series(SeriesId::new(2), PriceScaleId::new(20))
+            .unwrap();
 
         assert_eq!(
             calculate_visible_price_range_for_scale(
@@ -389,7 +395,9 @@ mod tests {
                 CandlestickAutoscaleMode::HighLow,
                 None,
             ),
-            Ok(AutoscaleResult::Range(PriceScaleRange::new(90.0, 120.0).unwrap()))
+            Ok(AutoscaleResult::Range(
+                PriceScaleRange::new(90.0, 120.0).unwrap()
+            ))
         );
         assert_eq!(
             calculate_visible_price_range_for_scale(
@@ -400,14 +408,18 @@ mod tests {
                 CandlestickAutoscaleMode::HighLow,
                 None,
             ),
-            Ok(AutoscaleResult::Range(PriceScaleRange::new(5.0, 5.0).unwrap()))
+            Ok(AutoscaleResult::Range(
+                PriceScaleRange::new(5.0, 5.0).unwrap()
+            ))
         );
     }
 
     #[test]
     fn scale_autoscale_combines_only_series_sharing_that_scale() {
         let mut candles = CandlestickSeries::new(SeriesId::new(1));
-        candles.replace_all([candle(0, 100.0, 120.0, 90.0, 110.0)]).unwrap();
+        candles
+            .replace_all([candle(0, 100.0, 120.0, 90.0, 110.0)])
+            .unwrap();
         let mut histogram_series = HistogramSeries::new(SeriesId::new(2));
         histogram_series.replace_all([histogram(0, 5.0)]).unwrap();
         let mut series = SeriesCollection::new();
@@ -415,9 +427,15 @@ mod tests {
         series.add_histogram_series(histogram_series).unwrap();
 
         let mut scales = PriceScaleCollection::new();
-        scales.add_scale(crate::price_scale::PriceScale::new(PriceScaleId::new(10))).unwrap();
-        scales.assign_series(SeriesId::new(1), PriceScaleId::new(10)).unwrap();
-        scales.assign_series(SeriesId::new(2), PriceScaleId::new(10)).unwrap();
+        scales
+            .add_scale(crate::price_scale::PriceScale::new(PriceScaleId::new(10)))
+            .unwrap();
+        scales
+            .assign_series(SeriesId::new(1), PriceScaleId::new(10))
+            .unwrap();
+        scales
+            .assign_series(SeriesId::new(2), PriceScaleId::new(10))
+            .unwrap();
 
         assert_eq!(
             calculate_visible_price_range_for_scale(
@@ -428,7 +446,9 @@ mod tests {
                 CandlestickAutoscaleMode::HighLow,
                 Some(0.0),
             ),
-            Ok(AutoscaleResult::Range(PriceScaleRange::new(0.0, 120.0).unwrap()))
+            Ok(AutoscaleResult::Range(
+                PriceScaleRange::new(0.0, 120.0).unwrap()
+            ))
         );
     }
 
@@ -436,7 +456,9 @@ mod tests {
     fn scale_autoscale_reports_unknown_scale_and_stale_series_assignments() {
         let series = collection_with_candles(vec![candle(0, 10.0, 11.0, 9.0, 10.0)]);
         let mut scales = PriceScaleCollection::new();
-        scales.add_scale(crate::price_scale::PriceScale::new(PriceScaleId::new(10))).unwrap();
+        scales
+            .add_scale(crate::price_scale::PriceScale::new(PriceScaleId::new(10)))
+            .unwrap();
 
         assert_eq!(
             calculate_visible_price_range_for_scale(
@@ -450,7 +472,9 @@ mod tests {
             Err(AutoscaleError::UnknownPriceScaleId(PriceScaleId::new(20)))
         );
 
-        scales.assign_series(SeriesId::new(99), PriceScaleId::new(10)).unwrap();
+        scales
+            .assign_series(SeriesId::new(99), PriceScaleId::new(10))
+            .unwrap();
         assert_eq!(
             calculate_visible_price_range_for_scale(
                 &series,
@@ -468,7 +492,9 @@ mod tests {
     fn scale_without_assignments_returns_empty() {
         let series = collection_with_candles(vec![candle(0, 10.0, 11.0, 9.0, 10.0)]);
         let mut scales = PriceScaleCollection::new();
-        scales.add_scale(crate::price_scale::PriceScale::new(PriceScaleId::new(10))).unwrap();
+        scales
+            .add_scale(crate::price_scale::PriceScale::new(PriceScaleId::new(10)))
+            .unwrap();
 
         assert_eq!(
             calculate_visible_price_range_for_scale(
