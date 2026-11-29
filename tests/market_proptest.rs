@@ -144,7 +144,7 @@ fn test_carga_end_to_end_btc_usdt() {
 
     let mut chart = ChartState::new();
     chart
-        .add_data_points(&result.data_points)
+        .replace_paired_points(result.candlesticks.clone(), result.histograms.clone())
         .expect("puntos de datos agregados al chart");
     assert!(!chart.is_empty(), "el chart debe tener puntos de datos");
 
@@ -178,7 +178,7 @@ fn test_cambiar_simbolo_no_acumula_velas() {
     let symbol2 = Symbol::from_str("ETH/USDT").expect("símbolo válido");
 
     let result1 = LoadCandles::execute(&provider, symbol1, 0, 60_000).expect("velas BTC cargadas");
-    let count1 = result1.data_points.len();
+    let count1 = result1.candlesticks.len();
     assert!(count1 > 0);
 
     let mut chart = ChartState::new();
@@ -190,7 +190,7 @@ fn test_cambiar_simbolo_no_acumula_velas() {
     chart.clear();
     let result2 = LoadCandles::execute(&provider, symbol2, 0, 60_000).expect("velas ETH cargadas");
     chart
-        .add_data_points(&result2.data_points)
+        .replace_paired_points(result2.candlesticks.clone(), result2.histograms.clone())
         .expect("ETH agregados");
 
     assert_eq!(chart.len(), result2.data_points.len());
