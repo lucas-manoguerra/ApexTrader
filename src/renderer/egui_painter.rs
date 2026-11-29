@@ -7,6 +7,7 @@ use crate::renderer::{
     ChartGpuCallback, ChartRenderer, ChartScene, GpuVertex, RenderFrame, RenderLayer,
     build_geometry,
 };
+use apex_chart::scene::{PriceAxisLabel, TimeAxisLabel, VolumeAxisLabel};
 use eframe::egui;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -75,11 +76,7 @@ struct PriceAxisParams {
     percentage_base: Option<f64>,
 }
 
-#[derive(Debug, Clone, Copy)]
-struct VolumeAxisParams {
-    max_volume: f64,
-}
-
+#[cfg(test)]
 struct TimeAxisParams<'a> {
     viewport: &'a apex_chart::scene::ChartViewportSnapshot,
     candlestick_points: &'a [apex_chart::series::CandlestickPoint],
@@ -87,13 +84,14 @@ struct TimeAxisParams<'a> {
 }
 
 #[derive(Debug, Clone, Copy)]
+#[cfg(test)]
 struct PriceTick {
     value: f64,
     y: f64,
-    label_step: f64,
 }
 
 #[derive(Debug, Clone)]
+#[cfg(test)]
 struct TimeAxisTick {
     screen_x: f64,
     label: String,
@@ -108,6 +106,7 @@ fn price_axis_label(
     apex_chart::axes::format_price_axis_label(value, step, minimum_tick, scale_type)
 }
 
+#[cfg(test)]
 fn price_axis_ticks(top: f64, bottom: f64, params: PriceAxisParams) -> Vec<PriceTick> {
     apex_chart::axes::price_axis_ticks(apex_chart::axes::PriceAxisConfig {
         top,
@@ -125,11 +124,11 @@ fn price_axis_ticks(top: f64, bottom: f64, params: PriceAxisParams) -> Vec<Price
     .map(|tick| PriceTick {
         value: tick.value,
         y: tick.coordinate,
-        label_step: tick.label_step,
     })
     .collect()
 }
 
+#[cfg(test)]
 fn time_axis_ticks(left: f64, right: f64, params: &TimeAxisParams<'_>) -> Vec<TimeAxisTick> {
     apex_chart::axes::time_axis_ticks(
         apex_chart::axes::TimeAxisConfig {
@@ -230,8 +229,8 @@ fn draw_grid(
     painter: &egui::Painter,
     layout: &crate::chart::layout::ChartLayout,
     origin: ScreenPoint,
-    price_ticks: &[PriceTick],
-    time_ticks: &[TimeAxisTick],
+    price_ticks: &[PriceAxisLabel],
+    time_ticks: &[TimeAxisLabel],
 ) {
     let grid = egui::Color32::from_rgb(232, 236, 242);
     let stroke = egui::Stroke::new(1.0, grid);
@@ -241,14 +240,16 @@ fn draw_grid(
     let volume_bottom = (layout.volume_panel.bottom + origin.y) as f32;
 
     for tick in price_ticks {
-        if tick.y >= layout.plot.top + origin.y && tick.y <= layout.plot.bottom + origin.y {
-            let y = tick.y as f32;
+        let y = tick.y + origin.y as f32;
+        if y >= layout.plot.top as f32 + origin.y as f32
+            && y <= layout.plot.bottom as f32 + origin.y as f32
+        {
             painter.line_segment([egui::pos2(left, y), egui::pos2(right, y)], stroke);
         }
     }
 
     for tick in time_ticks {
-        let x = tick.screen_x as f32;
+        let x = tick.x + origin.x as f32;
         painter.line_segment([egui::pos2(x, top), egui::pos2(x, volume_bottom)], stroke);
     }
 }
@@ -257,9 +258,7 @@ fn draw_price_axis(
     painter: &egui::Painter,
     layout: &crate::chart::layout::ChartLayout,
     origin: ScreenPoint,
-    ticks: &[PriceTick],
-    minimum_tick: f64,
-    scale_type: PriceScaleType,
+    ticks: &[PriceAxisLabel],
     font_id: egui::FontId,
 ) {
     let axis_left = (layout.price_axis_right.left + origin.x) as f32;
@@ -268,10 +267,12 @@ fn draw_price_axis(
     let tick_stroke = egui::Stroke::new(1.0, egui::Color32::from_rgb(191, 198, 208));
 
     for tick in ticks {
-        if tick.y < layout.plot.top + origin.y || tick.y > layout.plot.bottom + origin.y {
+        let y = tick.y + origin.y as f32;
+        if y < layout.plot.top as f32 + origin.y as f32
+            || y > layout.plot.bottom as f32 + origin.y as f32
+        {
             continue;
         }
-        let y = tick.y as f32;
         painter.line_segment(
             [egui::pos2(plot_right, y), egui::pos2(plot_right + 5.0, y)],
             tick_stroke,
@@ -279,7 +280,7 @@ fn draw_price_axis(
         painter.text(
             egui::pos2(axis_left + 9.0, y),
             egui::Align2::LEFT_CENTER,
-            price_axis_label(tick.value, tick.label_step, minimum_tick, scale_type),
+            &tick.text,
             font_id.clone(),
             axis_text,
         );
@@ -290,22 +291,17 @@ fn draw_volume_axis(
     painter: &egui::Painter,
     layout: &crate::chart::layout::ChartLayout,
     origin: ScreenPoint,
-    params: VolumeAxisParams,
+    ticks: &[VolumeAxisLabel],
     font_id: egui::FontId,
 ) {
-    let ticks = apex_chart::axes::volume_axis_ticks(apex_chart::axes::VolumeAxisConfig {
-        top: layout.volume_panel.top,
-        bottom: layout.volume_panel.bottom,
-        max_volume: params.max_volume,
-    });
     let axis_left = (layout.price_axis_right.left + origin.x) as f32;
     let axis_text = egui::Color32::from_rgb(112, 120, 132);
     for tick in ticks {
-        let y = (tick.coordinate + origin.y) as f32;
+        let y = tick.y + origin.y as f32;
         painter.text(
             egui::pos2(axis_left + 9.0, y),
             egui::Align2::LEFT_CENTER,
-            tick.label,
+            &tick.text,
             font_id.clone(),
             axis_text,
         );
@@ -316,13 +312,13 @@ fn draw_time_axis(
     painter: &egui::Painter,
     layout: &crate::chart::layout::ChartLayout,
     origin: ScreenPoint,
-    ticks: &[TimeAxisTick],
+    ticks: &[TimeAxisLabel],
     font_id: egui::FontId,
 ) {
     let axis_text = egui::Color32::from_rgb(92, 101, 114);
     let axis_top = (layout.time_axis.top + origin.y) as f32;
     for tick in ticks {
-        let x = tick.screen_x as f32;
+        let x = tick.x + origin.x as f32;
         painter.line_segment(
             [egui::pos2(x, axis_top), egui::pos2(x, axis_top + 5.0)],
             egui::Stroke::new(1.0, egui::Color32::from_rgb(191, 198, 208)),
@@ -330,7 +326,7 @@ fn draw_time_axis(
         painter.text(
             egui::pos2(x, axis_top + 7.0),
             egui::Align2::CENTER_TOP,
-            tick.label.clone(),
+            tick.text.clone(),
             font_id.clone(),
             axis_text,
         );
@@ -519,7 +515,6 @@ impl ChartRenderer for EguiPainterChartRenderer {
         let left = layout.plot.left + ox;
         let right = layout.plot.right + ox;
         let top = layout.plot.top + oy;
-        let bottom = layout.plot.bottom + oy;
         let volume_bottom = layout.volume_panel.bottom + oy;
         let drawing_width = layout.plot_width();
 
@@ -541,16 +536,15 @@ impl ChartRenderer for EguiPainterChartRenderer {
             inverted: scene.viewport.price_scale_inverted(),
             percentage_base: scene.viewport.price_scale_percentage_base(),
         };
-        let price_ticks = price_axis_ticks(top, bottom, price_params);
-        let time_params = TimeAxisParams {
-            viewport: &scene.viewport,
-            candlestick_points: scene.candlestick_points,
-            logical_count: scene.candle_count,
-        };
-        let time_ticks = time_axis_ticks(left, right, &time_params);
-
+        let overlay_layer = scene.build_overlay_layer(layout);
         draw_chart_surfaces(painter, layout, frame.origin);
-        draw_grid(painter, layout, frame.origin, &price_ticks, &time_ticks);
+        draw_grid(
+            painter,
+            layout,
+            frame.origin,
+            &overlay_layer.price_axis_labels,
+            &overlay_layer.time_axis_labels,
+        );
 
         if rebuild_series {
             self.cached_series_layer = frame.layers.first().cloned().unwrap_or_default();
@@ -606,9 +600,7 @@ impl ChartRenderer for EguiPainterChartRenderer {
             painter,
             layout,
             frame.origin,
-            &price_ticks,
-            price_params.minimum_tick,
-            price_params.scale_type,
+            &overlay_layer.price_axis_labels,
             font_id.clone(),
         );
         if let Some((price, color)) = current_price {
@@ -619,12 +611,16 @@ impl ChartRenderer for EguiPainterChartRenderer {
             painter,
             layout,
             frame.origin,
-            VolumeAxisParams {
-                max_volume: scene.max_volume,
-            },
+            &overlay_layer.volume_axis_labels,
             font_id.clone(),
         );
-        draw_time_axis(painter, layout, frame.origin, &time_ticks, font_id.clone());
+        draw_time_axis(
+            painter,
+            layout,
+            frame.origin,
+            &overlay_layer.time_axis_labels,
+            font_id.clone(),
+        );
 
         if let Some(crosshair) = scene.crosshair_pos {
             let chart_point = screen_to_chart_point(crosshair, layout.plot.left, layout.plot.top);
@@ -656,7 +652,7 @@ impl ChartRenderer for EguiPainterChartRenderer {
                     egui::Stroke::new(1.0, crosshair_color),
                 );
 
-                if let Some(crosshair_data) = scene.build_crosshair_render(layout) {
+                if let Some(crosshair_data) = overlay_layer.crosshair.as_ref() {
                     let price_axis_left = (layout.price_axis_right.left + ox) as f32;
                     let price_axis_right = (layout.price_axis_right.right + ox) as f32;
                     let price_marker_rect = egui::Rect::from_min_max(
@@ -671,7 +667,7 @@ impl ChartRenderer for EguiPainterChartRenderer {
                     painter.text(
                         price_marker_rect.center(),
                         egui::Align2::CENTER_CENTER,
-                        crosshair_data.price_label,
+                        crosshair_data.price_label.clone(),
                         egui::FontId::proportional(11.0),
                         egui::Color32::WHITE,
                     );
@@ -700,7 +696,7 @@ impl ChartRenderer for EguiPainterChartRenderer {
                     painter.text(
                         time_marker_rect.center(),
                         egui::Align2::CENTER_CENTER,
-                        crosshair_data.time_label,
+                        crosshair_data.time_label.clone(),
                         egui::FontId::proportional(11.0),
                         egui::Color32::WHITE,
                     );

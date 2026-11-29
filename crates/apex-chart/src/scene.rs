@@ -1,4 +1,7 @@
-use crate::axes::format_price_axis_label;
+use crate::axes::{
+    PriceAxisConfig, TimeAxisConfig, VolumeAxisConfig, format_price_axis_label, price_axis_ticks,
+    time_axis_ticks, volume_axis_ticks,
+};
 use crate::coordinates::{ScreenPoint, VisibleRange, screen_to_chart_point};
 use crate::histogram::HistogramPoint;
 use crate::horizontal_viewport::HorizontalViewport;
@@ -101,6 +104,12 @@ pub struct TimeAxisLabel {
 }
 
 #[derive(Debug, Clone)]
+pub struct VolumeAxisLabel {
+    pub text: String,
+    pub y: f32,
+}
+
+#[derive(Debug, Clone)]
 pub struct CrosshairRender {
     pub x: f32,
     pub y: f32,
@@ -197,6 +206,48 @@ mod tests {
     }
 
     #[test]
+    fn overlay_layer_composes_all_axis_labels_and_crosshair_in_core() {
+        let time_a = TimePoint::new(0, 60_000, 60_000).unwrap();
+        let time_b = TimePoint::new(60_000, 120_000, 60_000).unwrap();
+        let candles = [
+            CandlestickPoint::new(time_a, 100.0, 105.0, 99.0, 103.0).unwrap(),
+            CandlestickPoint::new(time_b, 103.0, 108.0, 102.0, 106.0).unwrap(),
+        ];
+        let volumes = [
+            HistogramPoint::new(time_a, 500.0).unwrap(),
+            HistogramPoint::new(time_b, 700.0).unwrap(),
+        ];
+        let mut scene = sample_scene(&candles, &volumes);
+        scene.crosshair_pos = Some(ScreenPoint { x: 100.0, y: 100.0 });
+        let layout = ChartLayout::compute(500.0, 400.0);
+
+        let overlay = scene.build_overlay_layer(&layout);
+
+        assert!(!overlay.price_axis_labels.is_empty());
+        assert!(!overlay.time_axis_labels.is_empty());
+        assert!(!overlay.volume_axis_labels.is_empty());
+        assert!(overlay.price_axis_labels.iter().all(|label| {
+            label
+                .text
+                .chars()
+                .any(|character| character.is_ascii_digit())
+                && label.y >= layout.plot.top as f32
+                && label.y <= layout.plot.bottom as f32
+        }));
+        assert!(overlay.time_axis_labels.iter().all(|label| {
+            !label.text.is_empty()
+                && label.x >= layout.plot.left as f32
+                && label.x <= layout.plot.right as f32
+        }));
+        assert!(overlay.volume_axis_labels.iter().all(|label| {
+            !label.text.is_empty()
+                && label.y >= layout.volume_panel.top as f32
+                && label.y <= layout.volume_panel.bottom as f32
+        }));
+        assert!(overlay.crosshair.is_some());
+    }
+
+    #[test]
     fn crosshair_render_contains_core_price_and_time_labels() {
         let time_a = TimePoint::new(0, 60_000, 60_000).unwrap();
         let time_b = TimePoint::new(60_000, 120_000, 60_000).unwrap();
@@ -264,6 +315,7 @@ pub struct RenderLayer {
     pub volume_bars: Vec<VolumeBarRender>,
     pub price_axis_labels: Vec<PriceAxisLabel>,
     pub time_axis_labels: Vec<TimeAxisLabel>,
+    pub volume_axis_labels: Vec<VolumeAxisLabel>,
     pub crosshair: Option<CrosshairRender>,
 }
 
@@ -312,6 +364,77 @@ impl<'a> Default for ChartScene<'a> {
 }
 
 impl ChartScene<'_> {
+    pub fn build_overlay_layer(&self, layout: &ChartLayout) -> RenderLayer {
+        if !layout.is_valid() {
+            return RenderLayer::default();
+        }
+
+        let price_ticks = price_axis_ticks(PriceAxisConfig {
+            top: layout.plot.top,
+            bottom: layout.plot.bottom,
+            center_price: self.center_price,
+            offset: self.viewport.offset_y(),
+            price_range: self.price_range,
+            zoom: self.viewport.zoom_y(),
+            minimum_tick: self.price_tick_size,
+            scale_type: self.viewport.price_scale_type(),
+            inverted: self.viewport.price_scale_inverted(),
+            percentage_base: self.viewport.price_scale_percentage_base(),
+        });
+        let time_ticks = time_axis_ticks(
+            TimeAxisConfig {
+                left: layout.plot.left,
+                right: layout.plot.right,
+                logical_count: self.candle_count,
+            },
+            &self.viewport,
+            self.candlestick_points,
+        );
+        let volume_ticks = volume_axis_ticks(VolumeAxisConfig {
+            top: layout.volume_panel.top,
+            bottom: layout.volume_panel.bottom,
+            max_volume: self.max_volume,
+        });
+
+        RenderLayer {
+            price_axis_labels: price_ticks
+                .into_iter()
+                .map(|tick| {
+                    let value = if self.viewport.price_scale_type() == PriceScaleType::Percentage {
+                        tick.scale_value
+                    } else {
+                        tick.value
+                    };
+                    PriceAxisLabel {
+                        text: format_price_axis_label(
+                            value,
+                            tick.label_step,
+                            self.price_tick_size,
+                            self.viewport.price_scale_type(),
+                        ),
+                        y: tick.coordinate as f32,
+                    }
+                })
+                .collect(),
+            time_axis_labels: time_ticks
+                .into_iter()
+                .map(|tick| TimeAxisLabel {
+                    text: tick.label,
+                    x: tick.coordinate as f32,
+                })
+                .collect(),
+            volume_axis_labels: volume_ticks
+                .into_iter()
+                .map(|tick| VolumeAxisLabel {
+                    text: tick.label,
+                    y: tick.coordinate as f32,
+                })
+                .collect(),
+            crosshair: self.build_crosshair_render(layout),
+            ..RenderLayer::default()
+        }
+    }
+
     pub fn build_crosshair_render(&self, layout: &ChartLayout) -> Option<CrosshairRender> {
         let screen = self.crosshair_pos?;
         if !layout.plot.is_valid()
