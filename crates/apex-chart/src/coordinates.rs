@@ -155,7 +155,10 @@ mod tests {
 
     #[test]
     fn candle_body_width_tracks_shared_bar_spacing() {
-        assert_eq!(candle_body_width(1.0), crate::horizontal_viewport::DEFAULT_BAR_SPACING * 0.6);
+        assert_eq!(
+            candle_body_width(1.0),
+            crate::horizontal_viewport::DEFAULT_BAR_SPACING * 0.6
+        );
     }
 
     #[test]
