@@ -545,10 +545,8 @@ impl Viewport {
             return;
         }
         self.horizontal.pan_by_pixels(dx);
-        let mut vertical = self.vertical_transform_for_reference(
-            self.price_scale_range,
-            self.price_scale_center,
-        );
+        let mut vertical =
+            self.vertical_transform_for_reference(self.price_scale_range, self.price_scale_center);
         if let Some(vertical) = vertical.as_mut() {
             vertical.pan_by_pixels(dy, screen_height);
             self.zoom_y = vertical.zoom();
