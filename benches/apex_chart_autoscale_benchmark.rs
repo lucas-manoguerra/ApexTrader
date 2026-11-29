@@ -62,13 +62,12 @@ fn build_model(point_count: usize) -> ChartModel {
 
 fn benchmark_autoscale(point_count: usize, visible_fraction: f64) {
     let model = build_model(point_count);
-    let visible_point_count = ((point_count as f64 * visible_fraction).ceil() as usize)
-        .clamp(1, point_count);
+    let visible_point_count =
+        ((point_count as f64 * visible_fraction).ceil() as usize).clamp(1, point_count);
     let first_visible_index = (point_count - visible_point_count) / 2;
     let last_visible_index = first_visible_index + visible_point_count - 1;
-    let visible_range =
-        LogicalRange::new(first_visible_index as f64, last_visible_index as f64)
-            .expect("rango lógico válido");
+    let visible_range = LogicalRange::new(first_visible_index as f64, last_visible_index as f64)
+        .expect("rango lógico válido");
     let start = Instant::now();
 
     for _ in 0..ITERATIONS {
