@@ -118,7 +118,7 @@ fn include_value(bounds: &mut Option<(f64, f64)>, min: f64, max: f64) {
 mod tests {
     use super::*;
     use crate::histogram::{HistogramPoint, HistogramSeries};
-    use crate::series::{CandlestickSeries, SeriesId};
+    use crate::series::{CandlestickPoint, CandlestickSeries, SeriesId};
     use crate::time_point::TimePoint;
 
     fn time(timestamp_ms: i64) -> TimePoint {
