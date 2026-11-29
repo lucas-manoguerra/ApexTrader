@@ -1,4 +1,5 @@
 pub mod autoscale;
+pub mod axes;
 pub mod chart_model;
 pub mod coordinates;
 pub mod histogram;

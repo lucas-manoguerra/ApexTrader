@@ -53,113 +53,12 @@ fn time_label_at_logical(
     candlestick_points: &[apex_chart::series::CandlestickPoint],
     logical_index: f64,
 ) -> String {
-    if candlestick_points.is_empty() || !logical_index.is_finite() {
-        return String::new();
-    }
-
-    let bounded_index = logical_index.clamp(0.0, (candlestick_points.len() - 1) as f64);
-    let left_index = bounded_index.floor() as usize;
-    let right_index = bounded_index.ceil() as usize;
-    let Some(left) = candlestick_points.get(left_index) else {
-        return String::new();
-    };
-
-    if left_index == right_index {
-        return TimeScale::format_time_point(left.time())
-            .trim_end_matches(" UTC")
-            .to_owned();
-    }
-
-    let Some(right) = candlestick_points.get(right_index) else {
-        return String::new();
-    };
-    let fraction = bounded_index - left_index as f64;
-    let start = left.time().open_time_ms() as i128;
-    let end = right.time().open_time_ms() as i128;
-    let timestamp = (start as f64 + (end - start) as f64 * fraction).round();
-
-    if !timestamp.is_finite() || timestamp < i64::MIN as f64 || timestamp > i64::MAX as f64 {
-        return String::new();
-    }
-
-    TimeScale::format_time_label(timestamp as i64)
-        .trim_end_matches(" UTC")
-        .to_owned()
+    TimeScale::format_logical_time_label(candlestick_points, logical_index)
 }
 
-fn nice_tick_step(range: f64, target_ticks: usize) -> f64 {
-    if !range.is_finite() || range <= 0.0 || target_ticks == 0 {
-        return 1.0;
-    }
-
-    let raw_step = range / target_ticks as f64;
-    if !raw_step.is_finite() || raw_step <= 0.0 {
-        return range;
-    }
-
-    let magnitude = 10.0f64.powi(raw_step.log10().floor() as i32);
-    if !magnitude.is_finite() || magnitude <= 0.0 {
-        return raw_step;
-    }
-
-    let residual = raw_step / magnitude;
-    if residual < 1.5 {
-        magnitude
-    } else if residual < 3.0 {
-        2.0 * magnitude
-    } else if residual < 7.0 {
-        5.0 * magnitude
-    } else {
-        10.0 * magnitude
-    }
-}
-
-fn decimal_places_for_increment(increment: f64) -> usize {
-    if !increment.is_finite() || increment <= 0.0 {
-        return 2;
-    }
-
-    for decimals in 0_i32..=12 {
-        let scale = 10.0_f64.powi(decimals);
-        let scaled = increment * scale;
-        if scaled.is_finite()
-            && (scaled - scaled.round()).abs() <= f64::EPSILON * scaled.abs().max(1.0) * 8.0
-        {
-            return decimals as usize;
-        }
-    }
-    12
-}
-
+#[cfg(test)]
 fn format_price_tick(value: f64, step: f64, minimum_tick: f64) -> String {
-    if !value.is_finite() {
-        return String::new();
-    }
-
-    let decimals = decimal_places_for_increment(step)
-        .max(decimal_places_for_increment(minimum_tick))
-        .clamp(2, 12);
-    format!("{:.*}", decimals, value)
-}
-
-fn aligned_price_tick_step(range: f64, target_ticks: usize, minimum_tick: f64) -> f64 {
-    let minimum_tick = if minimum_tick.is_finite() && minimum_tick > 0.0 {
-        minimum_tick
-    } else {
-        0.01
-    };
-    let nice_step = nice_tick_step(range, target_ticks);
-    if !nice_step.is_finite() || nice_step <= 0.0 {
-        return minimum_tick;
-    }
-
-    let multiples = (nice_step / minimum_tick).ceil().max(1.0);
-    let aligned = multiples * minimum_tick;
-    if aligned.is_finite() && aligned > 0.0 {
-        aligned
-    } else {
-        nice_step
-    }
+    apex_chart::axes::format_price_tick(value, step, minimum_tick)
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -188,7 +87,6 @@ struct TimeAxisParams<'a> {
 #[derive(Debug, Clone, Copy)]
 struct PriceTick {
     value: f64,
-    scale_value: f64,
     y: f64,
     label_step: f64,
 }
@@ -205,209 +103,47 @@ fn price_axis_label(
     minimum_tick: f64,
     scale_type: PriceScaleType,
 ) -> String {
-    match scale_type {
-        PriceScaleType::Percentage => format!("{value:+.2}%"),
-        PriceScaleType::Linear | PriceScaleType::Logarithmic => {
-            format_price_tick(value, step, minimum_tick)
-        }
-    }
+    apex_chart::axes::format_price_axis_label(value, step, minimum_tick, scale_type)
 }
 
 fn price_axis_ticks(top: f64, bottom: f64, params: PriceAxisParams) -> Vec<PriceTick> {
-    let height = bottom - top;
-    if !height.is_finite()
-        || height <= 0.0
-        || !params.price_range.is_finite()
-        || params.price_range <= 0.0
-        || !params.center_price.is_finite()
-        || !params.offset_y.is_finite()
-        || !params.zoom_y.is_finite()
-        || params.zoom_y <= 0.0
-    {
-        return Vec::new();
-    }
-
-    let half_range_visible = params.price_range / (2.0 * params.zoom_y);
-    let visible_center = params.center_price + params.offset_y * params.price_range;
-    let min_visible = visible_center - half_range_visible;
-    let max_visible = visible_center + half_range_visible;
-    let target_ticks = ((height / 56.0).floor() as usize).clamp(4, 8);
-    let pixels_per_unit = height / params.price_range * params.zoom_y;
-    let direction = if params.inverted { -1.0 } else { 1.0 };
-    let y_for_scale_value =
-        |value: f64| top + height / 2.0 - (value - visible_center) * pixels_per_unit * direction;
-    let mut ticks = Vec::with_capacity(target_ticks + 2);
-
-    match params.scale_type {
-        PriceScaleType::Linear => {
-            let tick_step = aligned_price_tick_step(
-                max_visible - min_visible,
-                target_ticks,
-                params.minimum_tick,
-            );
-            if !tick_step.is_finite() || tick_step <= 0.0 {
-                return Vec::new();
-            }
-
-            let mut value = (min_visible / tick_step).ceil() * tick_step;
-            for _ in 0..(target_ticks + 4) {
-                if !value.is_finite() || value > max_visible + tick_step * 1e-9 {
-                    break;
-                }
-                ticks.push(PriceTick {
-                    value,
-                    scale_value: value,
-                    y: y_for_scale_value(value),
-                    label_step: tick_step,
-                });
-                value += tick_step;
-            }
-        }
-        PriceScaleType::Percentage => {
-            let tick_step = nice_tick_step(max_visible - min_visible, target_ticks);
-            if !tick_step.is_finite() || tick_step <= 0.0 {
-                return Vec::new();
-            }
-
-            let mut value = (min_visible / tick_step).ceil() * tick_step;
-            for _ in 0..(target_ticks + 4) {
-                if !value.is_finite() || value > max_visible + tick_step * 1e-9 {
-                    break;
-                }
-                ticks.push(PriceTick {
-                    value,
-                    scale_value: value,
-                    y: y_for_scale_value(value),
-                    label_step: tick_step,
-                });
-                value += tick_step;
-            }
-        }
-        PriceScaleType::Logarithmic => {
-            let Some(min_price) = params
-                .scale_type
-                .from_scale_value(min_visible, params.percentage_base)
-            else {
-                return Vec::new();
-            };
-            let Some(max_price) = params
-                .scale_type
-                .from_scale_value(max_visible, params.percentage_base)
-            else {
-                return Vec::new();
-            };
-            if min_price <= 0.0 || max_price <= min_price {
-                return Vec::new();
-            }
-
-            let first_decade = min_price.log10().floor() as i32 - 1;
-            let last_decade = max_price.log10().ceil() as i32 + 1;
-            let decade_count = (last_decade - first_decade + 1).max(1) as usize;
-            let decade_stride = decade_count.div_ceil(target_ticks.max(1)).max(1);
-            for exponent in (first_decade..=last_decade).step_by(decade_stride) {
-                let decade = 10.0_f64.powi(exponent);
-                if !decade.is_finite() || decade <= 0.0 {
-                    continue;
-                }
-                for multiplier in [1.0, 2.0, 5.0] {
-                    let price = decade * multiplier;
-                    let Some(scale_value) = params
-                        .scale_type
-                        .to_scale_value(price, params.percentage_base)
-                    else {
-                        continue;
-                    };
-                    if scale_value < min_visible - 1e-10 || scale_value > max_visible + 1e-10 {
-                        continue;
-                    }
-                    ticks.push(PriceTick {
-                        value: price,
-                        scale_value,
-                        y: y_for_scale_value(scale_value),
-                        label_step: params.minimum_tick,
-                    });
-                }
-            }
-            ticks.sort_by(|left, right| left.scale_value.total_cmp(&right.scale_value));
-        }
-    }
-
-    ticks
+    apex_chart::axes::price_axis_ticks(apex_chart::axes::PriceAxisConfig {
+        top,
+        bottom,
+        center_price: params.center_price,
+        offset: params.offset_y,
+        price_range: params.price_range,
+        zoom: params.zoom_y,
+        minimum_tick: params.minimum_tick,
+        scale_type: params.scale_type,
+        inverted: params.inverted,
+        percentage_base: params.percentage_base,
+    })
+    .into_iter()
+    .map(|tick| PriceTick {
+        value: tick.value,
+        y: tick.coordinate,
+        label_step: tick.label_step,
+    })
+    .collect()
 }
 
 fn time_axis_ticks(left: f64, right: f64, params: &TimeAxisParams<'_>) -> Vec<TimeAxisTick> {
-    let width = right - left;
-    if !width.is_finite() || width <= 0.0 || params.logical_count == 0 {
-        return Vec::new();
-    }
-
-    let visible = params
-        .viewport
-        .visible_range(params.logical_count.checked_sub(1), width);
-    if visible.is_empty() {
-        return Vec::new();
-    }
-
-    let target_labels = ((width / 118.0).floor() as usize).clamp(2, 9);
-    let logical_span = visible.last.saturating_sub(visible.first).max(1);
-    let bar_step = nice_tick_step(logical_span as f64, target_labels.saturating_sub(1))
-        .round()
-        .clamp(1.0, usize::MAX as f64) as usize;
-
-    let base_interval_ms = params
-        .candlestick_points
-        .iter()
-        .find(|point| point.time().interval_ms() > 0)
-        .map(|point| point.time().interval_ms())
-        .unwrap_or(1);
-    let tick_interval_ms = base_interval_ms
-        .saturating_mul(bar_step.min(i64::MAX as usize) as i64)
-        .max(1);
-
-    let mut ticks = Vec::with_capacity(target_labels + 1);
-    let mut previous_bucket: Option<i64> = None;
-    let mut previous_tick_timestamp: Option<i64> = None;
-    let mut last_screen_x: Option<f64> = None;
-
-    for (index, point) in params.candlestick_points.iter().enumerate() {
-        if index > visible.last {
-            break;
-        }
-
-        let timestamp = point.timestamp_ms();
-        let bucket = timestamp.div_euclid(tick_interval_ms);
-        if index < visible.first {
-            previous_bucket = Some(bucket);
-            continue;
-        }
-        if previous_bucket == Some(bucket) {
-            continue;
-        }
-        previous_bucket = Some(bucket);
-
-        let screen_x = params.viewport.logical_to_screen(
-            index as f64,
-            params.logical_count.checked_sub(1),
-            width,
-        ) + left;
-        if screen_x < left + 4.0 || screen_x > right - 4.0 {
-            continue;
-        }
-
-        let label =
-            TimeScale::format_time_axis_label(timestamp, tick_interval_ms, previous_tick_timestamp);
-
-        let minimum_spacing = (label.chars().count() as f64 * 7.5 + 24.0).max(72.0);
-        if last_screen_x.is_some_and(|last| screen_x - last < minimum_spacing) {
-            continue;
-        }
-
-        ticks.push(TimeAxisTick { screen_x, label });
-        last_screen_x = Some(screen_x);
-        previous_tick_timestamp = Some(timestamp);
-    }
-
-    ticks
+    apex_chart::axes::time_axis_ticks(
+        apex_chart::axes::TimeAxisConfig {
+            left,
+            right,
+            logical_count: params.logical_count,
+        },
+        params.viewport,
+        params.candlestick_points,
+    )
+    .into_iter()
+    .map(|tick| TimeAxisTick {
+        screen_x: tick.coordinate,
+        label: tick.label,
+    })
+    .collect()
 }
 
 fn screen_rect(rect: crate::chart::layout::Rect, origin: ScreenPoint) -> egui::Rect {
@@ -563,7 +299,7 @@ fn draw_volume_axis(
     let bottom = layout.volume_panel.bottom;
     let height = bottom - top;
     let target_ticks = ((height / 22.0).floor() as usize).clamp(2, 4);
-    let tick_step = nice_tick_step(params.max_volume, target_ticks);
+    let tick_step = apex_chart::axes::nice_tick_step(params.max_volume, target_ticks);
     if !tick_step.is_finite() || tick_step <= 0.0 {
         return;
     }
@@ -1054,7 +790,7 @@ mod tests {
         let ticks = price_axis_ticks(100.0, 300.0, params);
         let center = ticks
             .iter()
-            .find(|tick| (tick.scale_value - 100.0).abs() < 1e-9)
+            .find(|tick| (tick.value - 100.0).abs() < 1e-9)
             .expect("debe existir un tick en el precio central");
         assert!((center.y - 200.0).abs() < 1e-9);
     }
@@ -1075,11 +811,14 @@ mod tests {
 
         assert!(ticks.len() >= 4);
         assert!(ticks.iter().any(|tick| (tick.value - 10.0).abs() < 1e-9));
-        assert!(
-            ticks
-                .iter()
-                .all(|tick| { (tick.scale_value - tick.value.ln()).abs() < 1e-10 })
-        );
+        assert!(ticks.iter().all(|tick| {
+            (PriceScaleType::Logarithmic
+                .to_scale_value(tick.value, None)
+                .expect("precio positivo")
+                - tick.value.ln())
+            .abs()
+                < 1e-10
+        }));
     }
 
     #[test]
