@@ -58,6 +58,19 @@ pub struct ScreenPoint {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ChartPoint {
+    pub x: f64,
+    pub y: f64,
+}
+
+pub fn screen_to_chart_point(screen: ScreenPoint, left: f64, top: f64) -> ChartPoint {
+    ChartPoint {
+        x: screen.x - left,
+        y: screen.y - top,
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct DataPoint {
     pub index: f64,
     pub price: f64,
