@@ -131,8 +131,7 @@ impl HorizontalViewport {
         let last = last_logical_index.unwrap_or_default() as f64;
         let visible_center =
             last + self.right_offset - previous_width / (2.0 * self.bar_spacing) + 0.5;
-        let next_right_offset =
-            visible_center - last + next_width / (2.0 * next_spacing) - 0.5;
+        let next_right_offset = visible_center - last + next_width / (2.0 * next_spacing) - 0.5;
         if !next_right_offset.is_finite()
             || (next_spacing == self.bar_spacing && next_right_offset == self.right_offset)
         {
@@ -335,12 +334,16 @@ mod tests {
         let mut viewport = HorizontalViewport::new();
         viewport.set_right_offset(-1_000.0);
         assert!(viewport.clamp_pan_to_data(Some(49), 1_920.0, 0.05));
-        let first = viewport.logical_to_coordinate(0.0, Some(49), 1_920.0).unwrap();
+        let first = viewport
+            .logical_to_coordinate(0.0, Some(49), 1_920.0)
+            .unwrap();
         assert!((first - 1_824.0).abs() < 1e-8);
 
         viewport.set_right_offset(1_000.0);
         assert!(viewport.clamp_pan_to_data(Some(49), 1_920.0, 0.05));
-        let last = viewport.logical_to_coordinate(49.0, Some(49), 1_920.0).unwrap();
+        let last = viewport
+            .logical_to_coordinate(49.0, Some(49), 1_920.0)
+            .unwrap();
         assert!((last - 96.0).abs() < 1e-8);
     }
 
