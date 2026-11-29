@@ -1283,6 +1283,17 @@ mod tests {
     }
 
     #[test]
+    fn visible_range_is_empty_when_the_view_does_not_intersect_data() {
+        let mut viewport = Viewport::new();
+        viewport.set_right_offset(1_000.0);
+        assert!(viewport.visible_range(Some(99), 1_000.0).is_empty());
+
+        viewport.set_right_offset(-1_000.0);
+        assert!(viewport.visible_range(Some(99), 1_000.0).is_empty());
+        assert!(viewport.visible_range(None, 1_000.0).is_empty());
+    }
+
+    #[test]
     fn fit_content_ignores_empty_or_invalid_dimensions() {
         let mut viewport = Viewport::new();
         let before = viewport;
