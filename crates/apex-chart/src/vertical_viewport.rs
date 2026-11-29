@@ -61,8 +61,20 @@ impl VerticalViewport {
     pub const fn zoom_limits(&self) -> (f64, f64) {
         (self.min_zoom, self.max_zoom)
     }
+    pub const fn min_zoom(&self) -> f64 {
+        self.min_zoom
+    }
+    pub const fn max_zoom(&self) -> f64 {
+        self.max_zoom
+    }
     pub const fn reference(&self) -> (f64, f64) {
         (self.range, self.center)
+    }
+    pub const fn range(&self) -> f64 {
+        self.range
+    }
+    pub const fn center(&self) -> f64 {
+        self.center
     }
 
     pub fn set_reference(&mut self, range: f64, center: f64) -> bool {
@@ -377,6 +389,19 @@ mod tests {
         assert!(viewport.is_auto_scaled());
         assert_eq!(viewport.offset(), 0.0);
         assert!((viewport.zoom() - 0.9).abs() < 1e-12);
+    }
+
+    #[test]
+    fn state_accessors_expose_core_owned_vertical_reference() {
+        let mut viewport = VerticalViewport::new();
+        assert_eq!(viewport.min_zoom(), 0.1);
+        assert_eq!(viewport.max_zoom(), 10.0);
+        assert_eq!(viewport.range(), 1.0);
+        assert_eq!(viewport.center(), 0.0);
+        assert!(viewport.set_zoom_limits(0.25, 8.0).is_ok());
+        assert!(viewport.set_reference(42.0, 125.0));
+        assert_eq!(viewport.zoom_limits(), (0.25, 8.0));
+        assert_eq!(viewport.reference(), (42.0, 125.0));
     }
 
     #[test]
