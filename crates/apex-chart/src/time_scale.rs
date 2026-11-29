@@ -144,7 +144,9 @@ impl TimeScale {
         if timestamp_ms >= last {
             return Some((self.timestamps_ms.len() - 1) as f64);
         }
-        let index = self.timestamps_ms.partition_point(|time| *time < timestamp_ms);
+        let index = self
+            .timestamps_ms
+            .partition_point(|time| *time < timestamp_ms);
         Some(index as f64)
     }
 
@@ -405,8 +407,9 @@ mod tests {
 
         let (first, last) = scale.time_range_to_logical_range(16, 46).unwrap();
         assert_eq!((first, last), (2.0, 5.0));
-        let (interpolated_first, interpolated_last) =
-            scale.interpolated_time_range_to_logical_range(16, 46).unwrap();
+        let (interpolated_first, interpolated_last) = scale
+            .interpolated_time_range_to_logical_range(16, 46)
+            .unwrap();
         assert!((interpolated_first - 1.2).abs() < 1e-12);
         assert!((interpolated_last - (4.0 + 1.0 / 15.0)).abs() < 1e-12);
         assert_eq!(scale.indices_in_time_range(16, 46), Some(2..=4));
@@ -426,8 +429,14 @@ mod tests {
             scale.interpolated_logical_range_to_time_range(0.5, 2.5),
             Some((30_000, 3_630_000))
         );
-        assert_eq!(scale.interpolated_logical_range_to_time_range(2.5, 1.5), None);
-        assert_eq!(scale.interpolated_logical_range_to_time_range(f64::NAN, 1.0), None);
+        assert_eq!(
+            scale.interpolated_logical_range_to_time_range(2.5, 1.5),
+            None
+        );
+        assert_eq!(
+            scale.interpolated_logical_range_to_time_range(f64::NAN, 1.0),
+            None
+        );
     }
 
     #[test]
