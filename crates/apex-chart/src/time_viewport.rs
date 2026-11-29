@@ -144,9 +144,9 @@ impl TimeViewport {
         if !screen_x.is_finite() || !screen_width.is_finite() || screen_width <= 0.0 {
             return None;
         }
-        time_scale.logical_to_time_point(
-            self.screen_to_logical(screen_x, screen_width).ceil(),
-        )
+        let logical_index = self.screen_to_logical(screen_x, screen_width);
+        let stable_index = (logical_index * 1_000_000.0).round() / 1_000_000.0;
+        time_scale.logical_to_time_point(stable_index.ceil())
     }
 
     pub fn visible_time_range(
