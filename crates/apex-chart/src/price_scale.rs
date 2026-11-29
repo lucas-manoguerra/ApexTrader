@@ -70,8 +70,7 @@ impl PriceScaleRange {
             (midpoint - half_span, midpoint + half_span)
         };
         let span = max - min;
-        (min.is_finite() && max.is_finite() && span.is_finite() && span > 0.0)
-            .then_some((min, max))
+        (min.is_finite() && max.is_finite() && span.is_finite() && span > 0.0).then_some((min, max))
     }
 }
 
@@ -233,12 +232,7 @@ impl PriceScale {
         coordinate.is_finite().then_some(coordinate)
     }
 
-    fn coordinate_to_scale_value(
-        &self,
-        coordinate: f64,
-        top: f64,
-        bottom: f64,
-    ) -> Option<f64> {
+    fn coordinate_to_scale_value(&self, coordinate: f64, top: f64, bottom: f64) -> Option<f64> {
         if !coordinate.is_finite() {
             return None;
         }
@@ -277,8 +271,7 @@ mod tests {
 
     fn scale() -> PriceScale {
         let mut scale = PriceScale::new(PriceScaleId::new(7));
-        scale
-            .set_range(PriceScaleRange::new(90.0, 110.0).unwrap());
+        scale.set_range(PriceScaleRange::new(90.0, 110.0).unwrap());
         scale
     }
 
@@ -320,7 +313,8 @@ mod tests {
         );
         scale.set_percentage_base(100.0).unwrap();
         scale.set_mode(PriceScaleMode::Percentage).unwrap();
-        assert_eq!(scale.to_scale_value(110.0), Some(10.0));
+        let percentage = scale.to_scale_value(110.0).unwrap();
+        assert!((percentage - 10.0).abs() <= 1e-12);
         let restored = scale.from_scale_value(10.0).unwrap();
         assert!((restored - 110.0).abs() <= 1e-12);
     }
@@ -381,7 +375,10 @@ mod tests {
         right.set_range(PriceScaleRange::new(100.0, 200.0).unwrap());
         left.set_inverted(true);
         left.set_side(PriceScaleSide::Left);
-        assert_eq!(right.range(), PriceScaleRange::new(0.0, 1.0).unwrap());
+        assert_eq!(left.range(), PriceScaleRange::new(10.0, 20.0).unwrap());
+        assert_eq!(right.range(), PriceScaleRange::new(100.0, 200.0).unwrap());
+        assert!(left.inverted());
+        assert_eq!(left.side(), PriceScaleSide::Left);
         assert!(!right.inverted());
         assert_eq!(right.side(), PriceScaleSide::Right);
     }
