@@ -113,19 +113,21 @@ impl HorizontalViewport {
 
     pub fn clamp_pan_to_data(
         &mut self,
-        data_len: usize,
+        last_logical_index: Option<usize>,
         width: f64,
         margin_ratio: f64,
     ) -> bool {
-        if data_len == 0
-            || !Self::valid_width(width)
+        let Some(last) = last_logical_index else {
+            return false;
+        };
+        if !Self::valid_width(width)
             || !margin_ratio.is_finite()
             || !(0.0..0.5).contains(&margin_ratio)
         {
             return false;
         }
 
-        let last = data_len.saturating_sub(1) as f64;
+        let last = last as f64;
         let min_offset = margin_ratio * width / self.bar_spacing - 0.5 - last;
         let max_offset = (1.0 - margin_ratio) * width / self.bar_spacing - 0.5;
         let next = if min_offset <= max_offset {
@@ -300,7 +302,7 @@ mod tests {
     fn pan_clamping_keeps_data_edges_inside_horizontal_margins() {
         let mut viewport = HorizontalViewport::new();
         viewport.set_right_offset(-1_000.0);
-        assert!(viewport.clamp_pan_to_data(50, 1_920.0, 0.05));
+        assert!(viewport.clamp_pan_to_data(Some(49), 1_920.0, 0.05));
         let first = viewport.logical_to_coordinate(0.0, Some(49), 1_920.0).unwrap();
         assert!((first - 1_824.0).abs() < 1e-8);
 
@@ -314,9 +316,9 @@ mod tests {
     fn pan_clamping_rejects_empty_or_invalid_geometry() {
         let mut viewport = HorizontalViewport::new();
         let before = viewport;
-        assert!(!viewport.clamp_pan_to_data(0, 1_920.0, 0.05));
-        assert!(!viewport.clamp_pan_to_data(10, 0.0, 0.05));
-        assert!(!viewport.clamp_pan_to_data(10, 1_920.0, 0.5));
+        assert!(!viewport.clamp_pan_to_data(None, 1_920.0, 0.05));
+        assert!(!viewport.clamp_pan_to_data(Some(9), 0.0, 0.05));
+        assert!(!viewport.clamp_pan_to_data(Some(9), 1_920.0, 0.5));
         assert_eq!(viewport, before);
     }
 
