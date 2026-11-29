@@ -165,7 +165,7 @@ impl HorizontalViewport {
         if !logical_index.is_finite() || !Self::valid_width(width) {
             return false;
         }
-        let right_offset = logical_index - last - width / (2.0 * self.bar_spacing) + 0.5;
+        let right_offset = logical_index - last + width / (2.0 * self.bar_spacing) - 0.5;
         if !right_offset.is_finite() || right_offset == self.right_offset {
             return false;
         }
@@ -193,7 +193,7 @@ impl HorizontalViewport {
                 .clamp(self.min_bar_spacing, self.max_bar_spacing)
         };
         let midpoint = range.from() + span / 2.0;
-        let right_offset = midpoint - last - width / (2.0 * spacing) + 0.5;
+        let right_offset = midpoint - last + width / (2.0 * spacing) - 0.5;
         if !right_offset.is_finite() {
             return false;
         }
