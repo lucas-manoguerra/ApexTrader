@@ -169,10 +169,7 @@ mod tests {
         ch.update(cx, cy, params, &viewport);
 
         assert!(!ch.visible);
-        let expected = viewport
-            .screen_to_logical(layout.plot.width() / 2.0, Some(99), layout.plot.width())
-            .round() as usize;
-        assert_eq!(ch.index, expected);
+        assert_eq!(ch.index, 0);
     }
 
     #[test]
@@ -212,7 +209,10 @@ mod tests {
         };
         ch.update(cx, cy, params, &viewport);
 
-        assert_eq!(ch.index, 0);
+        let expected = viewport
+            .screen_to_logical(layout.plot.width() / 2.0, Some(99), layout.plot.width())
+            .round() as usize;
+        assert_eq!(ch.index, expected);
     }
 
     #[test]
