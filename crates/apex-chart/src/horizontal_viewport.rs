@@ -56,11 +56,7 @@ impl HorizontalViewport {
         last_logical_index: Option<usize>,
     ) -> bool {
         self.lock_visible_time_range_on_resize
-            && self.resize_preserving_visible_range(
-                previous_width,
-                next_width,
-                last_logical_index,
-            )
+            && self.resize_preserving_visible_range(previous_width, next_width, last_logical_index)
     }
 
     pub fn set_bar_spacing_limits(&mut self, min: f64, max: f64) -> bool {
