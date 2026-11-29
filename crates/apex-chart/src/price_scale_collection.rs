@@ -19,10 +19,7 @@ impl PriceScaleCollection {
         Self::default()
     }
 
-    pub fn add_scale(
-        &mut self,
-        scale: PriceScale,
-    ) -> Result<(), PriceScaleCollectionError> {
+    pub fn add_scale(&mut self, scale: PriceScale) -> Result<(), PriceScaleCollectionError> {
         let id = scale.id();
         if self.scales.iter().any(|existing| existing.id() == id) {
             return Err(PriceScaleCollectionError::DuplicatePriceScaleId(id));
@@ -91,13 +88,12 @@ impl PriceScaleCollection {
             })
     }
 
-    pub fn series_for_scale(
-        &self,
-        scale_id: PriceScaleId,
-    ) -> impl Iterator<Item = SeriesId> + '_ {
-        self.assignments.iter().filter_map(move |(series_id, assigned_scale_id)| {
-            (*assigned_scale_id == scale_id).then_some(*series_id)
-        })
+    pub fn series_for_scale(&self, scale_id: PriceScaleId) -> impl Iterator<Item = SeriesId> + '_ {
+        self.assignments
+            .iter()
+            .filter_map(move |(series_id, assigned_scale_id)| {
+                (*assigned_scale_id == scale_id).then_some(*series_id)
+            })
     }
 
     pub fn scales(&self) -> impl Iterator<Item = &PriceScale> {
@@ -160,11 +156,15 @@ mod tests {
             Some(PriceScaleId::new(2))
         );
         assert_eq!(
-            collection.series_for_scale(PriceScaleId::new(1)).collect::<Vec<_>>(),
+            collection
+                .series_for_scale(PriceScaleId::new(1))
+                .collect::<Vec<_>>(),
             vec![SeriesId::new(11)]
         );
         assert_eq!(
-            collection.series_for_scale(PriceScaleId::new(2)).collect::<Vec<_>>(),
+            collection
+                .series_for_scale(PriceScaleId::new(2))
+                .collect::<Vec<_>>(),
             vec![SeriesId::new(10)]
         );
     }
@@ -200,10 +200,12 @@ mod tests {
             collection.unassign_series(SeriesId::new(10)),
             Some(PriceScaleId::new(1))
         );
-        assert!(collection
-            .remove_scale(PriceScaleId::new(1))
-            .unwrap()
-            .is_some());
+        assert!(
+            collection
+                .remove_scale(PriceScaleId::new(1))
+                .unwrap()
+                .is_some()
+        );
         assert!(collection.is_empty());
     }
 
