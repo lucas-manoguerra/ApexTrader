@@ -341,7 +341,7 @@ fn time_axis_ticks(left: f64, right: f64, params: &TimeAxisParams<'_>) -> Vec<Ti
         return Vec::new();
     }
 
-    let visible = params.viewport.visible_range(params.logical_count, width);
+    let visible = params.viewport.visible_range(params.logical_count.checked_sub(1), width);
     if visible.is_empty() {
         return Vec::new();
     }
@@ -807,7 +807,7 @@ impl ChartRenderer for EguiPainterChartRenderer {
 
         let visible = scene
             .viewport
-            .visible_range(scene.candle_count, drawing_width);
+            .visible_range(scene.candle_count.checked_sub(1), drawing_width);
         if visible.is_empty() {
             tracing::trace!("No hay puntos visibles en el viewport");
             return Ok(());
