@@ -1239,8 +1239,8 @@ mod tests {
         assert!(viewport.fit_content(100, 1_000.0));
         let first = viewport.logical_to_screen(0.0, Some(99), 1_000.0);
         let last = viewport.logical_to_screen(99.0, Some(99), 1_000.0);
-        assert!((first - 25.0).abs() < 1e-8);
-        assert!((last - 475.0).abs() < 1e-8);
+        assert!((first - 50.0).abs() < 1e-8);
+        assert!((last - 950.0).abs() < 1e-8);
     }
 
     #[test]
@@ -1250,8 +1250,8 @@ mod tests {
 
         let first = viewport.logical_to_screen(10.5, Some(30), 500.0);
         let last = viewport.logical_to_screen(20.5, Some(30), 500.0);
-        assert!((first - 50.0).abs() < 1e-8);
-        assert!((last - 950.0).abs() < 1e-8);
+        assert!((first - 25.0).abs() < 1e-8);
+        assert!((last - 475.0).abs() < 1e-8);
     }
 
     #[test]
@@ -1272,7 +1272,7 @@ mod tests {
         viewport.set_zoom_x(2.0);
         assert!(viewport.center_on_logical(42.5, Some(50), 800.0));
         assert!((viewport.logical_to_screen(42.5, Some(50), 800.0) - 400.0).abs() < 1e-8);
-        assert!(!viewport.center_on_logical(42.5));
+        assert!(!viewport.center_on_logical(42.5, Some(50), 800.0));
 
         let before = viewport;
         assert!(!viewport.center_on_logical(f64::INFINITY, Some(50), 800.0));
