@@ -559,12 +559,13 @@ impl ApexTraderApp {
                     }
 
                     let initial_load = self.chart.is_empty();
-                    let add_result = if initial_load {
+                    if initial_load {
                         self.chart.clear();
-                        self.chart.merge_paired_points(result.candlesticks.clone(), result.histograms.clone())
-                    } else {
-                        self.chart.merge_paired_points(result.candlesticks.clone(), result.histograms.clone())
-                    };
+                    }
+                    let add_result = self.chart.merge_paired_points(
+                        result.candlesticks.clone(),
+                        result.histograms.clone(),
+                    );
                     self.pending_gap = None;
                     match add_result {
                         Ok(()) => {
