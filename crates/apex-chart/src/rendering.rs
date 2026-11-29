@@ -12,7 +12,12 @@ impl RenderColor {
     pub const ORANGE: Self = Self::rgba(255, 165, 0, 255);
 
     pub const fn rgba(red: u8, green: u8, blue: u8, alpha: u8) -> Self {
-        Self { red, green, blue, alpha }
+        Self {
+            red,
+            green,
+            blue,
+            alpha,
+        }
     }
 }
 
@@ -57,7 +62,10 @@ fn push_rectangle(
     bottom: f32,
     color: RenderColor,
 ) {
-    if ![left, top, right, bottom].iter().all(|value| value.is_finite()) {
+    if ![left, top, right, bottom]
+        .iter()
+        .all(|value| value.is_finite())
+    {
         return;
     }
 
@@ -68,10 +76,22 @@ fn push_rectangle(
         return;
     }
 
-    let top_left = RenderVertex { position: [left, top], color };
-    let top_right = RenderVertex { position: [right, top], color };
-    let bottom_right = RenderVertex { position: [right, bottom], color };
-    let bottom_left = RenderVertex { position: [left, bottom], color };
+    let top_left = RenderVertex {
+        position: [left, top],
+        color,
+    };
+    let top_right = RenderVertex {
+        position: [right, top],
+        color,
+    };
+    let bottom_right = RenderVertex {
+        position: [right, bottom],
+        color,
+    };
+    let bottom_left = RenderVertex {
+        position: [left, bottom],
+        color,
+    };
 
     vertices.extend([
         top_left,
@@ -132,7 +152,10 @@ fn push_volume(vertices: &mut Vec<RenderVertex>, bar: &VolumeBarRender, width: f
 pub fn build_geometry(candles: &[CandleRender], volume_bars: &[VolumeBarRender]) -> RenderGeometry {
     let mut geometry = RenderGeometry {
         vertices: Vec::with_capacity(
-            candles.len().saturating_add(volume_bars.len()).saturating_mul(18),
+            candles
+                .len()
+                .saturating_add(volume_bars.len())
+                .saturating_mul(18),
         ),
     };
 
@@ -186,9 +209,17 @@ mod tests {
         let geometry = build_geometry(&sample_candles(), &sample_volume_bars());
         assert_eq!(geometry.vertices.len(), 18);
         assert!(geometry.vertices.iter().all(|vertex| {
-            vertex.position.iter().all(|coordinate| coordinate.is_finite())
+            vertex
+                .position
+                .iter()
+                .all(|coordinate| coordinate.is_finite())
         }));
-        assert!(geometry.vertices.iter().all(|vertex| vertex.color == RenderColor::GREEN));
+        assert!(
+            geometry
+                .vertices
+                .iter()
+                .all(|vertex| vertex.color == RenderColor::GREEN)
+        );
     }
 
     #[test]
@@ -216,8 +247,14 @@ mod tests {
         let geometry = build_geometry(&candles, &sample_volume_bars());
         assert_eq!(geometry.vertices.len(), 18);
         let body = &geometry.vertices[6..12];
-        let min_y = body.iter().map(|vertex| vertex.position[1]).fold(f32::INFINITY, f32::min);
-        let max_y = body.iter().map(|vertex| vertex.position[1]).fold(f32::NEG_INFINITY, f32::max);
+        let min_y = body
+            .iter()
+            .map(|vertex| vertex.position[1])
+            .fold(f32::INFINITY, f32::min);
+        let max_y = body
+            .iter()
+            .map(|vertex| vertex.position[1])
+            .fold(f32::NEG_INFINITY, f32::max);
         assert_eq!(max_y - min_y, 1.0);
     }
 
