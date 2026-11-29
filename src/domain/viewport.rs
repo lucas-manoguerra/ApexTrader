@@ -1,6 +1,7 @@
 use crate::domain::price::Price;
 use crate::domain::price_range::PriceRange;
 use crate::domain::transforms;
+use apex_chart::time_scale::TimeScale;
 use apex_chart::time_viewport::TimeViewport;
 use rust_decimal::Decimal;
 use rust_decimal::prelude::{FromPrimitive, ToPrimitive};
@@ -832,6 +833,15 @@ impl Viewport {
             Some(d) => Price::new(d).unwrap_or(center_price),
             None => center_price,
         }
+    }
+
+    pub fn visible_time_range(
+        &self,
+        screen_width: f64,
+        time_scale: &TimeScale,
+    ) -> Option<(i64, i64)> {
+        self.time_viewport
+            .visible_time_range(screen_width, time_scale)
     }
 
     pub fn visible_range(
