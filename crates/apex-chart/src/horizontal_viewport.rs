@@ -301,8 +301,12 @@ mod tests {
         let mut viewport = HorizontalViewport::new();
         viewport.set_right_offset(2.0);
         let spacing = viewport.bar_spacing();
-        let before = viewport.logical_to_coordinate(20.0, Some(20), 800.0).unwrap();
-        let after = viewport.logical_to_coordinate(20.0, Some(20), 1200.0).unwrap();
+        let before = viewport
+            .logical_to_coordinate(20.0, Some(20), 800.0)
+            .unwrap();
+        let after = viewport
+            .logical_to_coordinate(20.0, Some(20), 1200.0)
+            .unwrap();
         assert_eq!(viewport.bar_spacing(), spacing);
         assert!((after - before - 400.0).abs() < 1e-10);
     }
@@ -314,7 +318,10 @@ mod tests {
         assert_eq!(viewport.coordinate_to_logical(400.0, None, 800.0), None);
         assert_eq!(viewport.visible_range(None, 800.0), None);
         assert_eq!(viewport.logical_to_coordinate(0.0, Some(0), 0.0), None);
-        assert_eq!(viewport.coordinate_to_logical(f64::NAN, Some(0), 800.0), None);
+        assert_eq!(
+            viewport.coordinate_to_logical(f64::NAN, Some(0), 800.0),
+            None
+        );
     }
 
     #[test]
@@ -325,9 +332,11 @@ mod tests {
             viewport.logical_to_coordinate(0.0, Some(0), 800.0),
             Some(400.0)
         );
-        assert_eq!(
-            viewport.visible_range(Some(0), 800.0).unwrap().contains(0.0),
-            true
+        assert!(
+            viewport
+                .visible_range(Some(0), 800.0)
+                .unwrap()
+                .contains(0.0)
         );
     }
 
