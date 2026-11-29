@@ -163,8 +163,14 @@ pub struct CurrentPriceMarker {
 pub struct CrosshairRender {
     pub x: f32,
     pub y: f32,
+    pub plot_left: f32,
+    pub plot_right: f32,
+    pub plot_top: f32,
+    pub plot_bottom: f32,
     pub price_marker_left: f32,
     pub price_marker_right: f32,
+    pub price_marker_top: f32,
+    pub price_marker_bottom: f32,
     pub time_marker_left: f32,
     pub time_marker_right: f32,
     pub time_marker_top: f32,
@@ -404,6 +410,12 @@ mod tests {
             crosshair.price_marker_right,
             layout.price_axis_right.right as f32 - 1.0
         );
+        assert_eq!(crosshair.plot_left, layout.plot.left as f32);
+        assert_eq!(crosshair.plot_right, layout.plot.right as f32);
+        assert_eq!(crosshair.plot_top, layout.plot.top as f32);
+        assert_eq!(crosshair.plot_bottom, layout.volume_panel.bottom as f32);
+        assert_eq!(crosshair.price_marker_top, crosshair.y - 9.0);
+        assert_eq!(crosshair.price_marker_bottom, crosshair.y + 9.0);
         assert!(crosshair.time_marker_left < crosshair.time_marker_right);
         assert!(crosshair.time_marker_top < crosshair.time_marker_bottom);
         assert!(crosshair.time_marker_left >= layout.time_axis.left as f32 - 55.0);
@@ -788,8 +800,14 @@ impl ChartScene<'_> {
         Some(CrosshairRender {
             x: screen.x as f32,
             y: screen.y as f32,
+            plot_left: layout.plot.left as f32,
+            plot_right: layout.plot.right as f32,
+            plot_top: layout.plot.top as f32,
+            plot_bottom: layout.volume_panel.bottom as f32,
             price_marker_left: layout.price_axis_right.left as f32 + 1.0,
             price_marker_right: layout.price_axis_right.right as f32 - 1.0,
+            price_marker_top: screen.y as f32 - 9.0,
+            price_marker_bottom: screen.y as f32 + 9.0,
             time_marker_left: time_center as f32 - 55.0,
             time_marker_right: time_center as f32 + 55.0,
             time_marker_top: layout.time_axis.top as f32 + 3.0,

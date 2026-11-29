@@ -552,6 +552,10 @@ impl ChartRenderer for EguiPainterChartRenderer {
         if let Some(crosshair) = overlay_layer.crosshair.as_ref() {
             let crosshair_screen_x = crosshair.x + ox as f32;
             let crosshair_screen_y = crosshair.y + oy as f32;
+            let crosshair_plot_left = crosshair.plot_left + ox as f32;
+            let crosshair_plot_right = crosshair.plot_right + ox as f32;
+            let crosshair_plot_top = crosshair.plot_top + oy as f32;
+            let crosshair_plot_bottom = crosshair.plot_bottom + oy as f32;
             let crosshair_color = egui::Color32::from_rgba_unmultiplied(
                 crosshair.color.red,
                 crosshair.color.green,
@@ -565,15 +569,15 @@ impl ChartRenderer for EguiPainterChartRenderer {
             let crosshair_painter = painter.with_clip_rect(crosshair_clip);
             crosshair_painter.line_segment(
                 [
-                    egui::pos2(crosshair_screen_x, top as f32),
-                    egui::pos2(crosshair_screen_x, volume_bottom as f32),
+                    egui::pos2(crosshair_screen_x, crosshair_plot_top),
+                    egui::pos2(crosshair_screen_x, crosshair_plot_bottom),
                 ],
                 egui::Stroke::new(1.0, crosshair_color),
             );
             crosshair_painter.line_segment(
                 [
-                    egui::pos2(left as f32, crosshair_screen_y),
-                    egui::pos2(right as f32, crosshair_screen_y),
+                    egui::pos2(crosshair_plot_left, crosshair_screen_y),
+                    egui::pos2(crosshair_plot_right, crosshair_screen_y),
                 ],
                 egui::Stroke::new(1.0, crosshair_color),
             );
@@ -581,11 +585,11 @@ impl ChartRenderer for EguiPainterChartRenderer {
             let price_marker_rect = egui::Rect::from_min_max(
                 egui::pos2(
                     crosshair.price_marker_left + ox as f32,
-                    crosshair_screen_y - 9.0,
+                    crosshair.price_marker_top + oy as f32,
                 ),
                 egui::pos2(
                     crosshair.price_marker_right + ox as f32,
-                    crosshair_screen_y + 9.0,
+                    crosshair.price_marker_bottom + oy as f32,
                 ),
             );
             painter.rect_filled(
