@@ -131,7 +131,19 @@ impl VerticalViewport {
         self.locked = locked;
     }
     pub fn set_inverted(&mut self, inverted: bool) {
+        if self.inverted == inverted {
+            return;
+        }
+        let midpoint = self.center
+            - if self.inverted {
+                (self.bottom_margin - self.top_margin) * self.range / (2.0 * self.zoom)
+            } else {
+                (self.top_margin - self.bottom_margin) * self.range / (2.0 * self.zoom)
+            };
         self.inverted = inverted;
+        if self.auto_scale {
+            self.center = self.auto_center(midpoint, self.range, self.zoom);
+        }
     }
 
     pub fn set_margins(&mut self, top: f64, bottom: f64) -> Result<(), VerticalViewportError> {
@@ -145,6 +157,10 @@ impl VerticalViewport {
         }
         self.top_margin = top;
         self.bottom_margin = bottom;
+        if self.auto_scale {
+            self.zoom = self.auto_zoom();
+            self.offset = 0.0;
+        }
         Ok(())
     }
 
@@ -153,6 +169,11 @@ impl VerticalViewport {
             return Err(VerticalViewportError::InvalidPercentageBase);
         }
         self.percentage_base = Some(base);
+        if self.scale_type == PriceScaleType::Percentage {
+            self.auto_scale = true;
+            self.zoom = self.auto_zoom();
+            self.offset = 0.0;
+        }
         Ok(())
     }
 
@@ -315,6 +336,48 @@ impl Default for VerticalViewport {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn changing_inversion_preserves_auto_scale_margin_alignment() {
+        let mut viewport = VerticalViewport::new();
+        viewport.set_margins(0.10, 0.05).unwrap();
+        viewport.update_auto_range(90.0, 110.0);
+        let (range, center) = viewport.reference();
+        let midpoint_before = center
+            - (viewport.margins().0 - viewport.margins().1) * range
+                / (2.0 * viewport.zoom());
+        viewport.set_inverted(true);
+        let midpoint_after = center
+            - (viewport.margins().1 - viewport.margins().0) * range
+                / (2.0 * viewport.zoom());
+        assert!((midpoint_before - midpoint_after).abs() < 1e-12);
+        assert!(viewport.is_auto_scaled());
+    }
+
+    #[test]
+    fn changing_margins_updates_automatic_zoom_and_clears_offset() {
+        let mut viewport = VerticalViewport::new();
+        viewport.set_zoom(2.0);
+        viewport.set_offset(0.75);
+        viewport.set_auto_scale(true);
+        viewport.set_margins(0.10, 0.05).unwrap();
+        assert!((viewport.zoom() - 0.85).abs() < 1e-12);
+        assert_eq!(viewport.offset(), 0.0);
+    }
+
+    #[test]
+    fn changing_percentage_base_restores_automatic_vertical_navigation() {
+        let mut viewport = VerticalViewport::new();
+        viewport.set_percentage_base(100.0).unwrap();
+        viewport.set_scale_type(PriceScaleType::Percentage).unwrap();
+        viewport.set_auto_scale(false);
+        viewport.set_zoom(2.5);
+        viewport.set_offset(0.75);
+        viewport.set_percentage_base(120.0).unwrap();
+        assert!(viewport.is_auto_scaled());
+        assert_eq!(viewport.offset(), 0.0);
+        assert!((viewport.zoom() - 0.9).abs() < 1e-12);
+    }
 
     #[test]
     fn defaults_match_legacy_viewport_contract() {
