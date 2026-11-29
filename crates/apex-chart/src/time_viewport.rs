@@ -273,9 +273,14 @@ mod tests {
         viewport.set_zoom(2.0);
         viewport.center_on_logical(1.5);
 
-        let screen = viewport.time_to_screen(1_830_000, &time_scale, 800.0).unwrap();
+        let screen = viewport
+            .time_to_screen(1_830_000, &time_scale, 800.0)
+            .unwrap();
         assert!((screen - 400.0).abs() < 1e-10);
-        assert_eq!(viewport.screen_to_time(screen, 800.0, &time_scale), Some(1_830_000));
+        assert_eq!(
+            viewport.screen_to_time(screen, 800.0, &time_scale),
+            Some(1_830_000)
+        );
     }
 
     #[test]
