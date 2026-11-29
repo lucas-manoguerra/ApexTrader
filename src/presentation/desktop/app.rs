@@ -4,7 +4,7 @@ use crate::application::commands::load_historical_data::LoadHistoricalData;
 use crate::application::session_cancellation::SessionCancellationFactory;
 use crate::application::workers::{LatestRequestWorker, RealtimeConnectionState, RealtimeWorker};
 use crate::chart::layout::ChartLayout;
-use crate::domain::chart::chart_data::ChartDataPoint;
+use crate::application::chart_adapter::adapt_market_candle;
 use crate::domain::chart_state::ChartState;
 #[cfg(test)]
 use crate::domain::price::Price;
@@ -146,7 +146,7 @@ impl eframe::App for ApexTraderApp {
                         let current_scale_type = self.chart.viewport().price_scale_type();
                         let mut selected_scale_type = current_scale_type;
                         let (logarithmic_supported, initial_percentage_base, latest_percentage_base) = {
-                            let points = self.chart.data_points();
+                            let points = self.chart.candlestick_points();
                             (
                                 points.iter().all(|point| point.low() > 0.0),
                                 points
@@ -384,7 +384,7 @@ impl eframe::App for ApexTraderApp {
                 if pre_input_visible.is_empty() {
                     None
                 } else {
-                    let points = self.chart.data_points();
+                    let points = self.chart.candlestick_points();
                     let visible_points =
                         &points[pre_input_visible.first..=pre_input_visible.last];
                     visible_price_range(
@@ -449,10 +449,10 @@ impl eframe::App for ApexTraderApp {
             let max_volume = if visible.is_empty() {
                 0.0
             } else {
-                let visible_points = &points[visible.first..=visible.last];
+                let visible_points = &histogram_points[visible.first..=visible.last];
                 visible_points
                     .iter()
-                    .map(|point| point.volume())
+                    .map(|point| point.value())
                     .fold(0.0_f64, f64::max)
             };
             let (price_range, center_price) = if visible.is_empty() {
@@ -462,7 +462,9 @@ impl eframe::App for ApexTraderApp {
             };
 
             let scene = ChartScene {
-                data_points: points,
+                candlestick_points: points,
+                histogram_points,
+                time_scale: self.chart.time_scale(),
                 viewport: *viewport,
                 price_range,
                 center_price,
@@ -560,7 +562,7 @@ impl ApexTraderApp {
                     let initial_load = self.chart.is_empty();
                     let add_result = if initial_load {
                         self.chart.clear();
-                        self.chart.add_data_points(&result.data_points)
+                        self.chart.merge_paired_points(result.candlesticks.clone(), result.histograms.clone())
                     } else {
                         self.chart.add_data_points(&result.data_points)
                     };
@@ -633,7 +635,7 @@ impl ApexTraderApp {
                 if self.pending_gap.is_none()
                     && let Some(last_point) = self.chart.data_points().last()
                     && let Some(gap) = detect_gap(
-                        last_point.time_point.open_time_ms(),
+                        last_point.timestamp_ms(),
                         update.candle.open_time_ms,
                         DEFAULT_INTERVAL_MS,
                     )
@@ -653,10 +655,10 @@ impl ApexTraderApp {
                     self.pending_gap = Some(gap);
                 }
                 let candle_closed = update.is_closed;
-                match update.candle.to_chart_data_point() {
-                    Ok(point) => {
+                match adapt_market_candle(&update.candle) {
+                    Ok(points) => {
                         let previous_count = self.chart.len();
-                        if let Err(error) = self.chart.add_data_point(point) {
+                        if let Err(error) = self.chart.update_last_paired_points(points.candlestick, points.histogram) {
                             tracing::error!(
                                 "No se pudo aplicar la actualización realtime: {error}"
                             );
@@ -842,7 +844,7 @@ fn create_realtime_worker(
     let close_time_ms = last_point
         .time_point
         .open_time_ms()
-        .checked_add(last_point.time_point.interval_ms())?;
+        .checked_add(last_point.time().interval_ms())?;
     let last_candle = MarketCandle {
         symbol,
         open_time_ms: last_point.time_point.open_time_ms(),
@@ -850,7 +852,7 @@ fn create_realtime_worker(
         high: last_point.high(),
         low: last_point.low(),
         close: last_point.close(),
-        volume: last_point.volume(),
+        volume: last_volume,
         close_time_ms,
     };
     let factory = Arc::clone(factory);
@@ -938,7 +940,7 @@ fn refresh_price_scale_type_for_data(chart: &mut ChartState) {
     }
 }
 
-fn visible_price_range(points: &[ChartDataPoint], mode: PriceScaleMode) -> Option<(f64, f64)> {
+fn visible_price_range(points: &[apex_chart::series::CandlestickPoint], mode: PriceScaleMode) -> Option<(f64, f64)> {
     let mut range: Option<(f64, f64)> = None;
 
     for point in points {
@@ -1010,21 +1012,15 @@ mod price_tick_tests {
 #[cfg(test)]
 mod price_scale_mode_tests {
     use super::*;
-    use crate::domain::candle::Candle;
     use crate::domain::chart::time_point::TimePoint;
+    use apex_chart::series::CandlestickPoint;
 
-    fn sample_points() -> Vec<ChartDataPoint> {
+    fn sample_points() -> Vec<CandlestickPoint> {
         let first_time = TimePoint::new(0, 60_000, 60_000).expect("intervalo válido");
         let second_time = TimePoint::new(60_000, 120_000, 60_000).expect("intervalo válido");
         vec![
-            ChartDataPoint::new(
-                Candle::new(100.0, 120.0, 80.0, 110.0, 500.0).expect("vela válida"),
-                first_time,
-            ),
-            ChartDataPoint::new(
-                Candle::new(112.0, 130.0, 90.0, 105.0, 700.0).expect("vela válida"),
-                second_time,
-            ),
+            CandlestickPoint::new(first_time, 100.0, 120.0, 80.0, 110.0).unwrap(),
+            CandlestickPoint::new(second_time, 112.0, 130.0, 90.0, 105.0).unwrap(),
         ]
     }
 
@@ -1079,13 +1075,18 @@ mod load_failure_tests {
     #[test]
     fn invalid_symbol_clears_the_previous_market_series() {
         let mut chart = ChartState::new();
-        let candle = crate::domain::candle::Candle::new(100.0, 105.0, 99.0, 103.0, 1_000.0)
-            .expect("vela válida");
-        let time = crate::domain::chart::time_point::TimePoint::new(0, 60_000, 60_000)
-            .expect("intervalo válido");
-        chart
-            .add_data_point(ChartDataPoint::new(candle, time))
-            .expect("punto válido");
+        let candle = MarketCandle {
+            symbol: Symbol::from_str("BTC/USDT").unwrap(),
+            open_time_ms: 0,
+            close_time_ms: 60_000,
+            open: 100.0,
+            high: 105.0,
+            low: 99.0,
+            close: 103.0,
+            volume: 1_000.0,
+        };
+        let points = adapt_market_candle(&candle).unwrap();
+        chart.upsert_paired_points(points.candlestick, points.histogram).unwrap();
 
         let error = Symbol::from_str("BTCUSDT").expect_err("símbolo inválido");
         let state = reject_invalid_symbol(&mut chart, error);
