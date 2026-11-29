@@ -103,6 +103,7 @@ pub struct Viewport {
     price_scale_bottom_margin: f64,
     price_scale_locked: bool,
     price_scale_inverted: bool,
+    lock_visible_time_range_on_resize: bool,
 }
 
 impl Viewport {
@@ -126,6 +127,7 @@ impl Viewport {
             price_scale_bottom_margin: DEFAULT_PRICE_SCALE_MARGIN,
             price_scale_locked: false,
             price_scale_inverted: false,
+            lock_visible_time_range_on_resize: false,
         }
     }
 
@@ -358,6 +360,28 @@ impl Viewport {
             self.offset_y = 0.0;
         }
         changed
+    }
+
+    pub fn lock_visible_time_range_on_resize(&self) -> bool {
+        self.lock_visible_time_range_on_resize
+    }
+
+    pub fn set_lock_visible_time_range_on_resize(&mut self, enabled: bool) {
+        self.lock_visible_time_range_on_resize = enabled;
+    }
+
+    pub fn resize_horizontal(
+        &mut self,
+        previous_width: f64,
+        next_width: f64,
+        last_logical_index: Option<usize>,
+    ) -> bool {
+        self.lock_visible_time_range_on_resize
+            && self.horizontal.resize_preserving_visible_range(
+                previous_width,
+                next_width,
+                last_logical_index,
+            )
     }
 
     pub fn right_offset(&self) -> f64 {
@@ -910,6 +934,25 @@ impl Default for Viewport {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn resize_preserves_right_edge_by_default_and_can_lock_visible_logical_range() {
+        let mut viewport = Viewport::new();
+        viewport.set_zoom_x(0.5);
+        viewport.set_right_offset(2.5);
+        let before = viewport.visible_range(Some(99), 800.0);
+
+        assert!(!viewport.resize_horizontal(800.0, 1_200.0, Some(99)));
+        assert_eq!(viewport.candle_spacing(), 10.0);
+        assert_eq!(viewport.right_offset(), 2.5);
+
+        viewport.set_lock_visible_time_range_on_resize(true);
+        assert!(viewport.resize_horizontal(800.0, 1_200.0, Some(99)));
+        let after = viewport.visible_range(Some(99), 1_200.0);
+        assert_eq!(before, after);
+        assert_eq!(viewport.candle_spacing(), 15.0);
+        assert_eq!(viewport.right_offset(), 2.5);
+    }
 
     #[test]
     fn zoom_step_defaults_to_eight_percent_and_accepts_user_configuration() {
