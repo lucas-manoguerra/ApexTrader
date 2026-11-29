@@ -315,8 +315,30 @@ mod tests {
         let viewport = TimeViewport::new();
 
         assert_eq!(viewport.time_to_screen(9, &time_scale, 800.0), None);
+        assert_eq!(viewport.time_to_screen(15, &time_scale, 800.0), None);
         assert_eq!(viewport.time_to_screen(31, &time_scale, 800.0), None);
         assert_eq!(viewport.screen_to_time(0.0, 800.0, &time_scale), None);
+    }
+
+    #[test]
+    fn empty_time_scale_has_no_time_coordinates_or_visible_time_range() {
+        let time_scale = TimeScale::new();
+        let viewport = TimeViewport::new();
+
+        assert_eq!(viewport.time_to_screen(10, &time_scale, 800.0), None);
+        assert_eq!(viewport.screen_to_time(400.0, 800.0, &time_scale), None);
+        assert_eq!(viewport.visible_time_range(800.0, &time_scale), None);
+    }
+
+    #[test]
+    fn one_point_time_scale_returns_only_its_existing_timestamp() {
+        let mut time_scale = TimeScale::new();
+        time_scale.rebuild([42]);
+        let mut viewport = TimeViewport::new();
+        viewport.center_on_logical(0.0);
+
+        assert_eq!(viewport.visible_time_range(800.0, &time_scale), Some((42, 42)));
+        assert_eq!(viewport.screen_to_time(400.0, 800.0, &time_scale), Some(42));
     }
 
     #[test]
