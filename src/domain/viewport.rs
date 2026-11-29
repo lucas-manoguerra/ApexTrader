@@ -538,7 +538,7 @@ impl Viewport {
             self.horizontal.right_offset(),
             self.offset_y
         );
-        changed_x || changed_y || new_zoom_y != previous_zoom_y
+        changed_x || changed_y
     }
 
     pub fn pan(&mut self, dx: f64, dy: f64, screen_height: f64) {
