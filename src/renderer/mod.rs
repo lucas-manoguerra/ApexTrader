@@ -27,16 +27,14 @@ pub fn create_renderer(
 }
 
 mod egui_painter;
-mod geometry;
 mod ir;
 mod wgpu_callback;
 
 pub use egui_painter::EguiPainterChartRenderer;
 pub use ir::{
-    CandleRender, ChartScene, CrosshairRender, InvalidationMask, InvalidationReason,
-    PriceAxisLabel, RenderColor, RenderFrame, RenderGeometry, RenderLayer, RenderVertex,
-    TimeAxisLabel, VolumeBarRender,
+    ChartScene, CrosshairRender, InvalidationMask, InvalidationReason, PriceAxisLabel,
+    RenderFrame, RenderLayer, TimeAxisLabel,
 };
 
-pub use geometry::build_geometry;
+pub use apex_chart::rendering::{build_geometry, CandleRender, RenderColor, RenderGeometry, RenderVertex, VolumeBarRender};
 pub use wgpu_callback::{ChartGpuCallback, GpuVertex};
