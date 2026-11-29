@@ -11,6 +11,7 @@ pub struct HorizontalViewport {
     right_offset: f64,
     min_bar_spacing: f64,
     max_bar_spacing: f64,
+    lock_visible_time_range_on_resize: bool,
 }
 
 impl HorizontalViewport {
@@ -20,6 +21,7 @@ impl HorizontalViewport {
             right_offset: 0.0,
             min_bar_spacing: MIN_BAR_SPACING,
             max_bar_spacing: MAX_BAR_SPACING,
+            lock_visible_time_range_on_resize: false,
         }
     }
 
@@ -37,6 +39,28 @@ impl HorizontalViewport {
 
     pub fn max_bar_spacing(&self) -> f64 {
         self.max_bar_spacing
+    }
+
+    pub fn lock_visible_time_range_on_resize(&self) -> bool {
+        self.lock_visible_time_range_on_resize
+    }
+
+    pub fn set_lock_visible_time_range_on_resize(&mut self, enabled: bool) {
+        self.lock_visible_time_range_on_resize = enabled;
+    }
+
+    pub fn resize_on_container_change(
+        &mut self,
+        previous_width: f64,
+        next_width: f64,
+        last_logical_index: Option<usize>,
+    ) -> bool {
+        self.lock_visible_time_range_on_resize
+            && self.resize_preserving_visible_range(
+                previous_width,
+                next_width,
+                last_logical_index,
+            )
     }
 
     pub fn set_bar_spacing_limits(&mut self, min: f64, max: f64) -> bool {
