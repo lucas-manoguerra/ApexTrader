@@ -648,7 +648,7 @@ impl Viewport {
     }
 
     pub fn reset(&mut self) {
-        self.time_viewport.set_zoom(1.0);
+        self.time_viewport.reset();
         self.price_scale_top_margin = DEFAULT_PRICE_SCALE_MARGIN;
         self.price_scale_bottom_margin = DEFAULT_PRICE_SCALE_MARGIN;
         self.zoom_y = self.auto_price_scale_zoom();
