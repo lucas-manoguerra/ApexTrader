@@ -2,9 +2,10 @@ use crate::chart::layout::{ChartLayout, Rect};
 use crate::domain::transforms::ScreenPoint;
 use crate::domain::viewport::Viewport;
 use apex_chart::histogram::HistogramPoint;
-use apex_chart::rendering::{CandleRender, RenderColor, VolumeBarRender};
+use apex_chart::rendering::{build_series_render_data, CandleRender, RenderColor, VolumeBarRender};
 use apex_chart::scene::{CrosshairRender, InvalidationMask, PriceAxisLabel, TimeAxisLabel};
 use apex_chart::series::CandlestickPoint;
+use apex_chart::series_rendering::SeriesRenderContext;
 
 #[derive(Debug, Clone, Default)]
 pub struct RenderLayer {
@@ -107,75 +108,38 @@ fn build_series_layer(scene: &ChartScene<'_>, layout: &ChartLayout) -> RenderLay
         return RenderLayer::default();
     }
 
-    let candle_width = crate::domain::transforms::candle_body_width(scene.viewport.zoom_x())
-        .clamp(4.0, 40.0) as f32;
-    let price_pixels_per_unit = layout.plot_height() / scene.price_range * scene.viewport.zoom_y();
-    let volume_panel_height = layout.volume_panel.height();
-    let price_to_y = |price: f64| -> f32 {
-        let Some(scale_value) = scene.viewport.price_to_scale_value(price) else {
-            return f32::NAN;
-        };
-        let relative_price =
-            scale_value - scene.center_price - scene.viewport.offset_y() * scene.price_range;
-        let direction = if scene.viewport.price_scale_inverted() {
-            -1.0
-        } else {
-            1.0
-        };
-        (layout.plot.top + layout.plot.height() / 2.0
-            - relative_price * price_pixels_per_unit * direction) as f32
-    };
+    let first_center_x = scene.viewport.logical_to_screen(
+        visible.first as f64,
+        scene.candle_count.checked_sub(1),
+        plot_width,
+    ) + layout.plot.left;
+    let (candles, volume_bars) = build_series_render_data(
+        scene.candlestick_points,
+        scene.histogram_points,
+        SeriesRenderContext {
+            visible_range: visible,
+            first_center_x,
+            bar_spacing: scene.viewport.candle_spacing(),
+            plot_top: layout.plot.top,
+            plot_height: layout.plot_height(),
+            volume_panel_height: layout.volume_panel.height(),
+            volume_panel_bottom: layout.volume_panel.bottom,
+            price_range: scene.price_range,
+            center_price: scene.center_price,
+            zoom_y: scene.viewport.zoom_y(),
+            offset_y: scene.viewport.offset_y(),
+            price_scale_type: scene.viewport.price_scale_type(),
+            percentage_base: scene.viewport.price_scale_percentage_base(),
+            inverted: scene.viewport.price_scale_inverted(),
+            max_volume: scene.max_volume,
+        },
+    );
 
-    let mut layer = RenderLayer {
-        candles: Vec::with_capacity(visible.len()),
-        volume_bars: Vec::with_capacity(visible.len()),
+    RenderLayer {
+        candles,
+        volume_bars,
         ..RenderLayer::default()
-    };
-
-    for index in visible.first..=visible.last {
-        let Some(point) = scene.candlestick_points.get(index) else {
-            continue;
-        };
-        let Some(volume_point) = scene.histogram_points.get(index) else {
-            continue;
-        };
-        let center_x = (scene.viewport.logical_to_screen(
-            index as f64,
-            scene.candle_count.checked_sub(1),
-            plot_width,
-        ) + layout.plot.left) as f32;
-        let color = if point.close() >= point.open() {
-            RenderColor::GREEN
-        } else {
-            RenderColor::RED
-        };
-        let volume = volume_point.value();
-        let volume_fraction = if scene.max_volume.is_finite() && scene.max_volume > 0.0 {
-            (volume / scene.max_volume).max(0.0)
-        } else {
-            0.0
-        };
-        let volume_height = (volume_fraction * volume_panel_height).max(1.0) as f32;
-        layer.candles.push(CandleRender {
-            index,
-            open_y: price_to_y(point.open()),
-            high_y: price_to_y(point.high()),
-            low_y: price_to_y(point.low()),
-            close_y: price_to_y(point.close()),
-            center_x,
-            body_width: candle_width,
-            color,
-            volume,
-        });
-        layer.volume_bars.push(VolumeBarRender {
-            index,
-            center_x,
-            height: volume_height,
-            base_y: layout.volume_panel.bottom as f32,
-            color,
-        });
     }
-    layer
 }
 
 #[cfg(test)]
