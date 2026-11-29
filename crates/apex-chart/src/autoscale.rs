@@ -119,7 +119,8 @@ fn calculate_range_for_series<'a>(
         match series {
             ChartSeriesRef::Candlestick(series) => {
                 let points = series.points();
-                let first_point = points.partition_point(|point| point.timestamp_ms() < first_timestamp);
+                let first_point =
+                    points.partition_point(|point| point.timestamp_ms() < first_timestamp);
                 let after_last_point =
                     points.partition_point(|point| point.timestamp_ms() <= last_timestamp);
                 for point in &points[first_point..after_last_point] {
@@ -155,7 +156,6 @@ fn calculate_range_for_series<'a>(
 
     Ok(AutoscaleResult::Range(PriceScaleRange::new(min, max)?))
 }
-
 
 fn include_value(bounds: &mut Option<(f64, f64)>, min: f64, max: f64) {
     *bounds = Some(match *bounds {
