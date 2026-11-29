@@ -20,18 +20,17 @@ fn build_model(point_count: usize) -> ChartModel {
     let mut histograms = HistogramSeries::new(HISTOGRAM_SERIES_ID);
     let candle_points = (0..point_count).map(|index| {
         let timestamp_ms = index as i64 * 60_000;
-        let time = TimePoint::new(timestamp_ms, timestamp_ms + 60_000, 60_000)
-            .expect("timestamp válido");
+        let time =
+            TimePoint::new(timestamp_ms, timestamp_ms + 60_000, 60_000).expect("timestamp válido");
         let close = 50_000.0 + (index as f64 * 0.01).sin() * 500.0;
         CandlestickPoint::new(time, close, close + 8.0, close - 8.0, close + 2.0)
             .expect("vela válida")
     });
     let histogram_points = (0..point_count).map(|index| {
         let timestamp_ms = index as i64 * 60_000;
-        let time = TimePoint::new(timestamp_ms, timestamp_ms + 60_000, 60_000)
-            .expect("timestamp válido");
-        HistogramPoint::new(time, 100.0 + (index % 1_000) as f64)
-            .expect("histograma válido")
+        let time =
+            TimePoint::new(timestamp_ms, timestamp_ms + 60_000, 60_000).expect("timestamp válido");
+        HistogramPoint::new(time, 100.0 + (index % 1_000) as f64).expect("histograma válido")
     });
 
     candlesticks
@@ -62,9 +61,8 @@ fn build_model(point_count: usize) -> ChartModel {
 
 fn benchmark_autoscale(point_count: usize, iterations: usize) {
     let model = build_model(point_count);
-    let visible_range =
-        LogicalRange::new(0.0, (point_count.saturating_sub(1)) as f64)
-            .expect("rango lógico válido");
+    let visible_range = LogicalRange::new(0.0, (point_count.saturating_sub(1)) as f64)
+        .expect("rango lógico válido");
     let start = Instant::now();
 
     for _ in 0..iterations {
