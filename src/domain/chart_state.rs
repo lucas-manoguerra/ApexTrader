@@ -1,7 +1,8 @@
 use crate::domain::viewport::Viewport;
 use crate::errors::ChartError;
 use apex_chart::autoscale::{
-    AutoscaleResult, CandlestickAutoscaleMode, calculate_visible_price_range,
+    AutoscaleResult, CandlestickAutoscaleMode,
+    calculate_visible_candlestick_price_range as calculate_candlestick_price_range,
 };
 use apex_chart::chart_model::ChartModel;
 use apex_chart::histogram::{HistogramPoint, HistogramSeries};
@@ -65,7 +66,7 @@ impl ChartState {
         mode: CandlestickAutoscaleMode,
     ) -> Option<(f64, f64)> {
         let visible_range = LogicalRange::new(first_index as f64, last_index as f64)?;
-        match calculate_visible_price_range(self.model.series(), visible_range, mode, None).ok()? {
+        match calculate_candlestick_price_range(self.model.series(), visible_range, mode).ok()? {
             AutoscaleResult::Range(range) => Some((range.min(), range.max())),
             AutoscaleResult::Empty => None,
         }
