@@ -189,12 +189,12 @@ mod tests {
             "no debería haber rechazos con datos mock válidos"
         );
 
-        for dp in &result.data_points {
-            assert!(dp.open().is_finite());
-            assert!(dp.high().is_finite());
-            assert!(dp.low().is_finite());
-            assert!(dp.close().is_finite());
-            assert!(dp.time_point.open_time_ms() >= 0);
+        for point in &result.candlesticks {
+            assert!(point.open().is_finite());
+            assert!(point.high().is_finite());
+            assert!(point.low().is_finite());
+            assert!(point.close().is_finite());
+            assert!(point.timestamp_ms() >= 0);
         }
     }
 
@@ -205,9 +205,9 @@ mod tests {
 
         let result = LoadCandles::execute(&provider, symbol, 0, 120_000).expect("velas cargadas");
 
-        assert_eq!(result.data_points[0].time_point.open_time_ms(), 0);
+        assert_eq!(result.candlesticks[0].timestamp_ms(), 0);
 
-        for w in result.data_points.windows(2) {
+        for w in result.candlesticks.windows(2) {
             assert!(
                 w[0].timestamp_ms() < w[1].timestamp_ms(),
                 "puntos de datos ordenados por tiempo ascendente"
@@ -230,7 +230,7 @@ mod tests {
         let result = LoadCandles::execute(&provider, symbol, 0, 60_000)
             .expect("la ingestión debe informar rechazos sin abortar");
 
-        assert_eq!(result.data_points.len(), 1);
+        assert_eq!(result.candlesticks.len(), 1);
         assert_eq!(result.rejected.len(), 3);
         assert!(result.rejected[0].reason.contains("vela inválida"));
         assert!(
