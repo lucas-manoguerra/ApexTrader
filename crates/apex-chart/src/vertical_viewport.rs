@@ -1,10 +1,5 @@
 use crate::price_scale::PriceScaleType;
 
-/// Owns the numeric state and coordinate transforms for the vertical chart axis.
-///
-/// This type is deliberately independent from application prices, layouts, UI
-/// frameworks, and rendering backends. Callers provide already-normalized
-/// floating-point values and pixel geometry.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct VerticalViewport {
     zoom: f64,
@@ -139,7 +134,6 @@ impl VerticalViewport {
         self.scale_type.from_scale_value(value, self.percentage_base)
     }
 
-    /// Recomputes the automatic range from finite data-space bounds.
     pub fn update_auto_range(&mut self, min: f64, max: f64) -> bool {
         if !self.auto_scale || !min.is_finite() || !max.is_finite() || max < min {
             return false;
@@ -163,7 +157,6 @@ impl VerticalViewport {
         changed
     }
 
-    /// Maps a data-space value to a y coordinate within the supplied plot bounds.
     pub fn value_to_coordinate(&self, value: f64, top: f64, bottom: f64) -> Option<f64> {
         let value = self.to_scale_value(value)?;
         let (min, max) = self.coordinate_range()?;
@@ -182,7 +175,6 @@ impl VerticalViewport {
         self.from_scale_value(scaled)
     }
 
-    /// Zooms around a normalized vertical anchor (0 = top, 1 = bottom).
     pub fn zoom_to_at(&mut self, zoom: f64, anchor: f64) -> bool {
         if self.locked || !zoom.is_finite() || zoom <= 0.0 || !anchor.is_finite() || !(0.0..=1.0).contains(&anchor) {
             return false;
@@ -196,7 +188,6 @@ impl VerticalViewport {
         true
     }
 
-    /// Applies a pixel pan, preserving the current scale.
     pub fn pan_by_pixels(&mut self, delta_y: f64, height: f64) -> bool {
         if self.locked || !delta_y.is_finite() || !height.is_finite() || height <= 0.0 {
             return false;
