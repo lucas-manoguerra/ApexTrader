@@ -12,42 +12,6 @@ pub fn candle_body_width(zoom_level: f64) -> f64 {
     candle_spacing(zoom_level) * CANDLE_BODY_WIDTH_RATIO
 }
 
-pub fn data_x_to_screen(index: usize, screen_width: f64, zoom_level: f64, offset_x: f64) -> f64 {
-    let spacing = candle_spacing(zoom_level);
-    let center_x = screen_width / 2.0;
-    center_x + (index as f64 * spacing) + offset_x * spacing
-}
-
-pub fn screen_x_to_data(
-    screen_x: f64,
-    screen_width: f64,
-    zoom_level: f64,
-    offset_x: f64,
-    candle_count: usize,
-) -> usize {
-    if candle_count == 0
-        || !screen_x.is_finite()
-        || !screen_width.is_finite()
-        || screen_width <= 0.0
-    {
-        return 0;
-    }
-
-    let spacing = candle_spacing(zoom_level);
-    if spacing <= 0.0 || !spacing.is_finite() {
-        return 0;
-    }
-
-    let center_x = screen_width / 2.0;
-    let index = (screen_x - center_x - offset_x * spacing) / spacing;
-    let index = index.round();
-
-    if index < 0.0 {
-        return 0;
-    }
-    (index as usize).min(candle_count.saturating_sub(1))
-}
-
 pub fn price_to_screen(
     price: f64,
     screen_height: f64,
@@ -89,12 +53,6 @@ pub fn validate_price_range(min: f64, max: f64) -> Option<f64> {
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ScreenPoint {
-    pub x: f64,
-    pub y: f64,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct ChartPoint {
     pub x: f64,
     pub y: f64,
 }
