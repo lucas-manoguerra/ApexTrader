@@ -72,6 +72,10 @@ impl ChartViewportSnapshot {
         self.vertical.coordinate_to_value(y, top, bottom)
     }
 
+    pub fn price_to_coordinate(&self, price: f64, top: f64, bottom: f64) -> Option<f64> {
+        self.vertical.value_to_coordinate(price, top, bottom)
+    }
+
     pub fn zoom_y(&self) -> f64 {
         self.vertical.zoom()
     }
@@ -107,6 +111,14 @@ pub struct TimeAxisLabel {
 pub struct VolumeAxisLabel {
     pub text: String,
     pub y: f32,
+}
+
+#[derive(Debug, Clone)]
+pub struct CurrentPriceMarker {
+    pub price: f64,
+    pub y: f32,
+    pub label: String,
+    pub color: RenderColor,
 }
 
 #[derive(Debug, Clone)]
@@ -245,6 +257,10 @@ mod tests {
                 && label.y <= layout.volume_panel.bottom as f32
         }));
         assert!(overlay.crosshair.is_some());
+        let marker = overlay.current_price_marker.as_ref().unwrap();
+        assert_eq!(marker.price, 106.0);
+        assert!(!marker.label.is_empty());
+        assert!(marker.y >= layout.plot.top as f32 && marker.y <= layout.plot.bottom as f32);
     }
 
     #[test]
@@ -316,6 +332,7 @@ pub struct RenderLayer {
     pub price_axis_labels: Vec<PriceAxisLabel>,
     pub time_axis_labels: Vec<TimeAxisLabel>,
     pub volume_axis_labels: Vec<VolumeAxisLabel>,
+    pub current_price_marker: Option<CurrentPriceMarker>,
     pub crosshair: Option<CrosshairRender>,
 }
 
@@ -430,9 +447,43 @@ impl ChartScene<'_> {
                     y: tick.coordinate as f32,
                 })
                 .collect(),
+            current_price_marker: self.build_current_price_marker(layout),
             crosshair: self.build_crosshair_render(layout),
             ..RenderLayer::default()
         }
+    }
+
+    pub fn build_current_price_marker(&self, layout: &ChartLayout) -> Option<CurrentPriceMarker> {
+        let candle = self.candlestick_points.last()?;
+        let price = candle.close();
+        let y = self
+            .viewport
+            .price_to_coordinate(price, layout.plot.top, layout.plot.bottom)?;
+        if !y.is_finite() || y < layout.plot.top || y > layout.plot.bottom {
+            return None;
+        }
+        let scale_value = self.viewport.price_to_scale_value(price)?;
+        let label_value = if self.viewport.price_scale_type() == PriceScaleType::Percentage {
+            scale_value
+        } else {
+            price
+        };
+        let color = if candle.close() >= candle.open() {
+            RenderColor::rgba(8, 153, 129, 255)
+        } else {
+            RenderColor::rgba(242, 54, 69, 255)
+        };
+        Some(CurrentPriceMarker {
+            price,
+            y: y as f32,
+            label: format_price_axis_label(
+                label_value,
+                self.price_tick_size,
+                self.price_tick_size,
+                self.viewport.price_scale_type(),
+            ),
+            color,
+        })
     }
 
     pub fn build_crosshair_render(&self, layout: &ChartLayout) -> Option<CrosshairRender> {

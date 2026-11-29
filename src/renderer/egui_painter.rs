@@ -1,13 +1,14 @@
 #[cfg(test)]
 use crate::domain::chart::time_scale::TimeScale;
 use crate::domain::transforms::{ScreenPoint, screen_to_chart_point};
+#[cfg(test)]
 use crate::domain::viewport::PriceScaleType;
 use crate::errors::RendererError;
 use crate::renderer::{
     ChartGpuCallback, ChartRenderer, ChartScene, GpuVertex, RenderFrame, RenderLayer,
     build_geometry,
 };
-use apex_chart::scene::{PriceAxisLabel, TimeAxisLabel, VolumeAxisLabel};
+use apex_chart::scene::{CurrentPriceMarker, PriceAxisLabel, TimeAxisLabel, VolumeAxisLabel};
 use eframe::egui;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -64,6 +65,7 @@ fn format_price_tick(value: f64, step: f64, minimum_tick: f64) -> String {
     apex_chart::axes::format_price_tick(value, step, minimum_tick)
 }
 
+#[cfg(test)]
 #[derive(Debug, Clone, Copy)]
 struct PriceAxisParams {
     center_price: f64,
@@ -97,6 +99,7 @@ struct TimeAxisTick {
     label: String,
 }
 
+#[cfg(test)]
 fn price_axis_label(
     value: f64,
     step: f64,
@@ -337,61 +340,38 @@ fn draw_current_price_marker(
     painter: &egui::Painter,
     layout: &crate::chart::layout::ChartLayout,
     origin: ScreenPoint,
-    params: PriceAxisParams,
-    price: f64,
-    color: egui::Color32,
+    marker: &CurrentPriceMarker,
 ) {
-    if !price.is_finite() || params.price_range <= 0.0 || params.zoom_y <= 0.0 {
-        return;
-    }
-
-    let top = layout.plot.top;
-    let height = layout.plot_height();
-    let Some(scale_value) = params
-        .scale_type
-        .to_scale_value(price, params.percentage_base)
-    else {
-        return;
-    };
-    let relative_price = scale_value - params.center_price - params.offset_y * params.price_range;
-    let pixels_per_unit = height / params.price_range * params.zoom_y;
-    let direction = if params.inverted { -1.0 } else { 1.0 };
-    let y = top + height / 2.0 - relative_price * pixels_per_unit * direction;
-    if !y.is_finite() || y < top || y > layout.plot.bottom {
-        return;
-    }
-
-    let screen_y = (y + origin.y) as f32;
+    let screen_y = marker.y + origin.y as f32;
     let left = (layout.plot.left + origin.x) as f32;
     let right = (layout.plot.right + origin.x) as f32;
     let axis_left = (layout.price_axis_right.left + origin.x) as f32;
     let axis_right = (layout.price_axis_right.right + origin.x) as f32;
-    let marker_y = screen_y;
-
-    let line_color = egui::Color32::from_rgba_unmultiplied(color.r(), color.g(), color.b(), 150);
+    let color = egui::Color32::from_rgba_unmultiplied(
+        marker.color.red,
+        marker.color.green,
+        marker.color.blue,
+        marker.color.alpha,
+    );
+    let line_color = egui::Color32::from_rgba_unmultiplied(
+        marker.color.red,
+        marker.color.green,
+        marker.color.blue,
+        150,
+    );
     painter.line_segment(
         [egui::pos2(left, screen_y), egui::pos2(right, screen_y)],
         egui::Stroke::new(1.0, line_color),
     );
-
     let marker_rect = egui::Rect::from_min_max(
-        egui::pos2(axis_left + 1.0, marker_y - 9.0),
-        egui::pos2(axis_right - 1.0, marker_y + 9.0),
+        egui::pos2(axis_left + 1.0, screen_y - 9.0),
+        egui::pos2(axis_right - 1.0, screen_y + 9.0),
     );
     painter.rect_filled(marker_rect, egui::CornerRadius::same(2), color);
     painter.text(
         marker_rect.center(),
         egui::Align2::CENTER_CENTER,
-        price_axis_label(
-            if params.scale_type == PriceScaleType::Percentage {
-                scale_value
-            } else {
-                price
-            },
-            params.minimum_tick,
-            params.minimum_tick,
-            params.scale_type,
-        ),
+        &marker.label,
         egui::FontId::proportional(11.0),
         egui::Color32::WHITE,
     );
@@ -526,16 +506,6 @@ impl ChartRenderer for EguiPainterChartRenderer {
             return Ok(());
         }
 
-        let price_params = PriceAxisParams {
-            center_price: scene.center_price,
-            offset_y: scene.viewport.offset_y(),
-            price_range: scene.price_range,
-            zoom_y: scene.viewport.zoom_y(),
-            minimum_tick: scene.price_tick_size,
-            scale_type: scene.viewport.price_scale_type(),
-            inverted: scene.viewport.price_scale_inverted(),
-            percentage_base: scene.viewport.price_scale_percentage_base(),
-        };
         let overlay_layer = scene.build_overlay_layer(layout);
         draw_chart_surfaces(painter, layout, frame.origin);
         draw_grid(
@@ -586,16 +556,6 @@ impl ChartRenderer for EguiPainterChartRenderer {
         }
 
         let font_id = egui::FontId::proportional(11.0);
-        let last_point = scene.candlestick_points.last();
-        let current_price = last_point.map(|point| {
-            let color = if point.close() >= point.open() {
-                egui::Color32::from_rgb(8, 153, 129)
-            } else {
-                egui::Color32::from_rgb(242, 54, 69)
-            };
-            (point.close(), color)
-        });
-
         draw_price_axis(
             painter,
             layout,
@@ -603,8 +563,8 @@ impl ChartRenderer for EguiPainterChartRenderer {
             &overlay_layer.price_axis_labels,
             font_id.clone(),
         );
-        if let Some((price, color)) = current_price {
-            draw_current_price_marker(painter, layout, frame.origin, price_params, price, color);
+        if let Some(marker) = overlay_layer.current_price_marker.as_ref() {
+            draw_current_price_marker(painter, layout, frame.origin, marker);
         }
 
         draw_volume_axis(
