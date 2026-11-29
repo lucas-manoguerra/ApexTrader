@@ -840,7 +840,8 @@ impl Viewport {
         screen_width: f64,
         time_scale: &TimeScale,
     ) -> Option<(i64, i64)> {
-        self.time_viewport.visible_time_range(screen_width, time_scale)
+        self.time_viewport
+            .visible_time_range(screen_width, time_scale)
     }
 
     pub fn visible_range(
