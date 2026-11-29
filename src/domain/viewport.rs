@@ -456,9 +456,13 @@ impl Viewport {
 
         let spacing = self.horizontal.bar_spacing();
         let last = candle_count.saturating_sub(1) as f64;
-        let min_offset = -last - HORIZONTAL_PAN_MARGIN_RATIO * screen_width / spacing - 0.5;
-        let max_offset = (1.0 + HORIZONTAL_PAN_MARGIN_RATIO) * screen_width / spacing - 0.5;
-        let offset = self.horizontal.right_offset().clamp(min_offset, max_offset);
+        let min_offset = HORIZONTAL_PAN_MARGIN_RATIO * screen_width / spacing - 0.5 - last;
+        let max_offset = (1.0 - HORIZONTAL_PAN_MARGIN_RATIO) * screen_width / spacing - 0.5;
+        let offset = if min_offset <= max_offset {
+            self.horizontal.right_offset().clamp(min_offset, max_offset)
+        } else {
+            (min_offset + max_offset) / 2.0
+        };
         self.horizontal.set_right_offset(offset);
     }
 
@@ -600,8 +604,8 @@ impl Viewport {
         tracing::debug!("Viewport restablecido a valores por defecto");
     }
 
-    pub fn data_x_to_screen(&self, index: usize, screen_width: f64, logical_count: usize) -> f64 {
-        self.logical_to_screen(index as f64, logical_count.checked_sub(1), screen_width)
+    pub fn data_x_to_screen(&self, index: usize, last_logical_index: Option<usize>, screen_width: f64) -> f64 {
+        self.logical_to_screen(index as f64, last_logical_index, screen_width)
     }
 
     pub fn logical_to_screen(&self, logical_index: f64, last_logical_index: Option<usize>, screen_width: f64) -> f64 {
