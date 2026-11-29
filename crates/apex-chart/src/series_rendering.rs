@@ -159,11 +159,8 @@ mod tests {
     #[test]
     fn builds_aligned_candles_and_volume_bars_for_visible_indices() {
         let (candles, histograms) = points();
-        let (renders, bars) = build_series_render_data(
-            &candles,
-            &histograms,
-            context(VisibleRange::new(0, 1)),
-        );
+        let (renders, bars) =
+            build_series_render_data(&candles, &histograms, context(VisibleRange::new(0, 1)));
         assert_eq!(renders.len(), 2);
         assert_eq!(bars.len(), 2);
         assert_eq!(renders[1].index, bars[1].index);
@@ -177,11 +174,8 @@ mod tests {
     #[test]
     fn clips_visible_range_to_available_series_points() {
         let (candles, histograms) = points();
-        let (renders, bars) = build_series_render_data(
-            &candles,
-            &histograms,
-            context(VisibleRange::new(1, 20)),
-        );
+        let (renders, bars) =
+            build_series_render_data(&candles, &histograms, context(VisibleRange::new(1, 20)));
         assert_eq!(renders.len(), 1);
         assert_eq!(renders[0].index, 1);
         assert_eq!(bars.len(), 1);
@@ -200,8 +194,7 @@ mod tests {
         percentage.price_scale_type = PriceScaleType::Percentage;
         percentage.percentage_base = Some(100.0);
         percentage.center_scale_value = 2.0;
-        let (percentage_renders, _) =
-            build_series_render_data(&candles, &histograms, percentage);
+        let (percentage_renders, _) = build_series_render_data(&candles, &histograms, percentage);
         assert!(percentage_renders[0].open_y.is_finite());
         assert_ne!(log_renders[0].open_y, percentage_renders[0].open_y);
     }
@@ -209,16 +202,11 @@ mod tests {
     #[test]
     fn inverted_scale_reverses_vertical_direction() {
         let (candles, histograms) = points();
-        let normal = build_series_render_data(
-            &candles,
-            &histograms,
-            context(VisibleRange::new(0, 0)),
-        )
-        .0;
+        let normal =
+            build_series_render_data(&candles, &histograms, context(VisibleRange::new(0, 0))).0;
         let mut inverted_context = context(VisibleRange::new(0, 0));
         inverted_context.inverted = true;
-        let inverted =
-            build_series_render_data(&candles, &histograms, inverted_context).0;
+        let inverted = build_series_render_data(&candles, &histograms, inverted_context).0;
         assert!(normal[0].open_y > normal[0].close_y);
         assert!(inverted[0].open_y < inverted[0].close_y);
     }
@@ -233,7 +221,11 @@ mod tests {
         );
         let mut invalid = context(VisibleRange::new(0, 1));
         invalid.price_range = f64::NAN;
-        assert!(build_series_render_data(&candles, &histograms, invalid).0.is_empty());
+        assert!(
+            build_series_render_data(&candles, &histograms, invalid)
+                .0
+                .is_empty()
+        );
     }
 
     #[test]
