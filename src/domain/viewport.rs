@@ -1,11 +1,13 @@
 use crate::domain::price::Price;
 use crate::domain::price_range::PriceRange;
 use crate::domain::transforms;
+use apex_chart::horizontal_viewport::{DEFAULT_BAR_SPACING, HorizontalViewport};
 use apex_chart::time_scale::TimeScale;
-use apex_chart::horizontal_viewport::{HorizontalViewport, DEFAULT_BAR_SPACING};
 use apex_chart::logical_range::LogicalRange;
 use rust_decimal::Decimal;
 use rust_decimal::prelude::{FromPrimitive, ToPrimitive};
+
+const HORIZONTAL_PAN_MARGIN_RATIO: f64 = 0.05;
 
 const DEFAULT_PRICE_SCALE_MARGIN: f64 = 0.05;
 
@@ -411,8 +413,10 @@ impl Viewport {
             self.min_zoom = self.max_zoom;
         }
 
-        self.time_viewport
-            .set_zoom_limits(self.min_zoom, self.max_zoom);
+        self.horizontal.set_bar_spacing_limits(
+            DEFAULT_BAR_SPACING * self.min_zoom,
+            DEFAULT_BAR_SPACING * self.max_zoom.min(2.5),
+        );
         self.zoom_y = self.zoom_y.clamp(self.min_zoom, self.max_zoom);
     }
 
@@ -466,14 +470,10 @@ impl Viewport {
         }
 
         let max_zoom_by_candle = 5.0;
-
-        let min_allowed = self.min_zoom;
-        let max_allowed = self.max_zoom.min(max_zoom_by_candle);
-
-        if min_allowed <= max_allowed {
-            let max_spacing = (screen_width / candle_count.max(1) as f64).max(DEFAULT_BAR_SPACING * self.min_zoom);
+        let max_allowed = self.max_zoom.min(max_zoom_by_candle).min(2.5);
+        if self.min_zoom <= max_allowed {
             self.horizontal.set_bar_spacing(
-                self.horizontal.bar_spacing().min(max_spacing.max(DEFAULT_BAR_SPACING * self.min_zoom)),
+                self.horizontal.bar_spacing().min(DEFAULT_BAR_SPACING * max_allowed),
             );
         }
     }
@@ -553,7 +553,8 @@ impl Viewport {
 
         let new_zoom_x = zoom_x.clamp(self.min_zoom, self.max_zoom.min(2.5));
         let new_zoom_y = zoom_y.clamp(self.min_zoom, self.max_zoom);
-        if new_zoom_x == self.zoom_x() && new_zoom_y == self.zoom_y {
+        let previous_zoom_y = self.zoom_y;
+        if new_zoom_x == self.zoom_x() && new_zoom_y == previous_zoom_y {
             return false;
         }
 
@@ -577,7 +578,7 @@ impl Viewport {
             self.horizontal.right_offset(),
             self.offset_y
         );
-        changed_x || new_zoom_y != self.zoom_y
+        changed_x || new_zoom_y != previous_zoom_y
     }
 
     pub fn pan(&mut self, dx: f64, dy: f64, screen_height: f64) {
