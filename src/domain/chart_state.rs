@@ -6,7 +6,6 @@ use apex_chart::autoscale::{
 use apex_chart::chart_model::ChartModel;
 use apex_chart::histogram::{HistogramPoint, HistogramSeries};
 use apex_chart::logical_range::LogicalRange;
-use apex_chart::price_scale::PriceScaleRange;
 use apex_chart::series::{CandlestickPoint, CandlestickSeries, SeriesId};
 
 const CANDLESTICK_SERIES_ID: SeriesId = SeriesId::new(1);
@@ -67,15 +66,7 @@ impl ChartState {
     ) -> Option<(f64, f64)> {
         let visible_range = LogicalRange::new(first_index as f64, last_index as f64)?;
         match calculate_visible_price_range(self.model.series(), visible_range, mode, None).ok()? {
-            AutoscaleResult::Range(PriceScaleRange { .. }) => {
-                let AutoscaleResult::Range(range) =
-                    calculate_visible_price_range(self.model.series(), visible_range, mode, None)
-                        .ok()?
-                else {
-                    return None;
-                };
-                Some((range.min(), range.max()))
-            }
+            AutoscaleResult::Range(range) => Some((range.min(), range.max())),
             AutoscaleResult::Empty => None,
         }
     }
