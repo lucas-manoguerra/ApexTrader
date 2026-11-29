@@ -1,7 +1,7 @@
 use crate::domain::transforms;
-use apex_chart::time_viewport::CANDLE_SPACING_BASE;
+use apex_chart::time_viewport::CANDLE_SPACING_BASE as APEX_CANDLE_SPACING_BASE;
 
-pub const CANDLE_SPACING_BASE: f64 = CANDLE_SPACING_BASE;
+pub const CANDLE_SPACING_BASE: f64 = APEX_CANDLE_SPACING_BASE;
 
 pub const CANDLE_BODY_WIDTH_RATIO: f64 = transforms::CANDLE_BODY_WIDTH_RATIO;
 
