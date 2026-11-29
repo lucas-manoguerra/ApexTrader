@@ -18,7 +18,12 @@ impl RenderColor {
     pub const ORANGE: Self = Self::rgba(255, 165, 0, 255);
 
     pub const fn rgba(red: u8, green: u8, blue: u8, alpha: u8) -> Self {
-        Self { red, green, blue, alpha }
+        Self {
+            red,
+            green,
+            blue,
+            alpha,
+        }
     }
 }
 
@@ -84,14 +89,26 @@ pub struct RenderFrame {
 }
 
 impl RenderFrame {
-    pub fn from_scene(scene: &ChartScene<'_>, width: f64, height: f64, origin: ScreenPoint, include_series: bool) -> Self {
+    pub fn from_scene(
+        scene: &ChartScene<'_>,
+        width: f64,
+        height: f64,
+        origin: ScreenPoint,
+        include_series: bool,
+    ) -> Self {
         let layout = ChartLayout::compute(width, height);
         let layers = if include_series && layout.is_valid() {
             vec![build_series_layer(scene, &layout)]
         } else {
             Vec::new()
         };
-        Self { rect: layout.full, origin, layout, layers, crosshair_pos: scene.crosshair_pos }
+        Self {
+            rect: layout.full,
+            origin,
+            layout,
+            layers,
+            crosshair_pos: scene.crosshair_pos,
+        }
     }
 }
 
@@ -139,10 +156,20 @@ pub struct InvalidationMask {
 }
 
 impl InvalidationMask {
-    pub fn none() -> Self { Self { level: InvalidationReason::None } }
-    pub fn is_none(&self) -> bool { self.level == InvalidationReason::None }
+    pub fn none() -> Self {
+        Self {
+            level: InvalidationReason::None,
+        }
+    }
+    pub fn is_none(&self) -> bool {
+        self.level == InvalidationReason::None
+    }
     pub fn merge(self, other: Self) -> Self {
-        let level = if self.level as u8 > other.level as u8 { self.level } else { other.level };
+        let level = if self.level as u8 > other.level as u8 {
+            self.level
+        } else {
+            other.level
+        };
         Self { level }
     }
 }
@@ -167,7 +194,9 @@ impl<'a> ChartScene<'a> {
 }
 
 impl<'a> Default for ChartScene<'a> {
-    fn default() -> Self { Self::empty() }
+    fn default() -> Self {
+        Self::empty()
+    }
 }
 
 fn build_series_layer(scene: &ChartScene<'_>, layout: &ChartLayout) -> RenderLayer {
@@ -182,16 +211,27 @@ fn build_series_layer(scene: &ChartScene<'_>, layout: &ChartLayout) -> RenderLay
 
     let plot_width = layout.plot_width();
     let visible = scene.viewport.visible_range(scene.candle_count, plot_width);
-    if visible.is_empty() { return RenderLayer::default(); }
+    if visible.is_empty() {
+        return RenderLayer::default();
+    }
 
-    let candle_width = crate::domain::transforms::candle_body_width(scene.viewport.zoom_x()).clamp(4.0, 40.0) as f32;
+    let candle_width = crate::domain::transforms::candle_body_width(scene.viewport.zoom_x())
+        .clamp(4.0, 40.0) as f32;
     let price_pixels_per_unit = layout.plot_height() / scene.price_range * scene.viewport.zoom_y();
     let volume_panel_height = layout.volume_panel.height();
     let price_to_y = |price: f64| -> f32 {
-        let Some(scale_value) = scene.viewport.price_to_scale_value(price) else { return f32::NAN; };
-        let relative_price = scale_value - scene.center_price - scene.viewport.offset_y() * scene.price_range;
-        let direction = if scene.viewport.price_scale_inverted() { -1.0 } else { 1.0 };
-        (layout.plot.top + layout.plot.height() / 2.0 - relative_price * price_pixels_per_unit * direction) as f32
+        let Some(scale_value) = scene.viewport.price_to_scale_value(price) else {
+            return f32::NAN;
+        };
+        let relative_price =
+            scale_value - scene.center_price - scene.viewport.offset_y() * scene.price_range;
+        let direction = if scene.viewport.price_scale_inverted() {
+            -1.0
+        } else {
+            1.0
+        };
+        (layout.plot.top + layout.plot.height() / 2.0
+            - relative_price * price_pixels_per_unit * direction) as f32
     };
 
     let mut layer = RenderLayer {
@@ -201,12 +241,25 @@ fn build_series_layer(scene: &ChartScene<'_>, layout: &ChartLayout) -> RenderLay
     };
 
     for index in visible.first..=visible.last {
-        let Some(point) = scene.candlestick_points.get(index) else { continue; };
-        let Some(volume_point) = scene.histogram_points.get(index) else { continue; };
-        let center_x = (scene.viewport.logical_to_screen(index as f64, plot_width) + layout.plot.left) as f32;
-        let color = if point.close() >= point.open() { RenderColor::GREEN } else { RenderColor::RED };
+        let Some(point) = scene.candlestick_points.get(index) else {
+            continue;
+        };
+        let Some(volume_point) = scene.histogram_points.get(index) else {
+            continue;
+        };
+        let center_x =
+            (scene.viewport.logical_to_screen(index as f64, plot_width) + layout.plot.left) as f32;
+        let color = if point.close() >= point.open() {
+            RenderColor::GREEN
+        } else {
+            RenderColor::RED
+        };
         let volume = volume_point.value();
-        let volume_fraction = if scene.max_volume.is_finite() && scene.max_volume > 0.0 { (volume / scene.max_volume).max(0.0) } else { 0.0 };
+        let volume_fraction = if scene.max_volume.is_finite() && scene.max_volume > 0.0 {
+            (volume / scene.max_volume).max(0.0)
+        } else {
+            0.0
+        };
         let volume_height = (volume_fraction * volume_panel_height).max(1.0) as f32;
         layer.candles.push(CandleRender {
             index,
@@ -235,7 +288,10 @@ mod tests {
     use super::*;
     use apex_chart::time_point::TimePoint;
 
-    fn sample_scene<'a>(candlesticks: &'a [CandlestickPoint], histograms: &'a [HistogramPoint]) -> ChartScene<'a> {
+    fn sample_scene<'a>(
+        candlesticks: &'a [CandlestickPoint],
+        histograms: &'a [HistogramPoint],
+    ) -> ChartScene<'a> {
         ChartScene {
             candlestick_points: candlesticks,
             histogram_points: histograms,
@@ -279,7 +335,10 @@ mod tests {
             CandlestickPoint::new(time_a, 100.0, 105.0, 99.0, 103.0).unwrap(),
             CandlestickPoint::new(time_b, 103.0, 108.0, 102.0, 106.0).unwrap(),
         ];
-        let volumes = [HistogramPoint::new(time_a, 500.0).unwrap(), HistogramPoint::new(time_b, 700.0).unwrap()];
+        let volumes = [
+            HistogramPoint::new(time_a, 500.0).unwrap(),
+            HistogramPoint::new(time_b, 700.0).unwrap(),
+        ];
         let scene = sample_scene(&candles, &volumes);
         let layout = ChartLayout::compute(500.0, 400.0);
         let layer = build_series_layer(&scene, &layout);
