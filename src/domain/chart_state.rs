@@ -189,17 +189,8 @@ impl ChartState {
     }
 
     pub fn visible_time_range(&self, screen_width: f64) -> Option<(i64, i64)> {
-        if !screen_width.is_finite() || screen_width <= 0.0 {
-            return None;
-        }
-        let visible = self
-            .viewport
-            .visible_range(self.time_scale().len(), screen_width);
-        if visible.is_empty() {
-            return None;
-        }
-        self.time_scale()
-            .logical_range_to_time_range(visible.first as f64, visible.last as f64)
+        self.viewport
+            .visible_time_range(screen_width, self.time_scale())
     }
 
     pub fn viewport(&self) -> &Viewport {
@@ -322,6 +313,29 @@ mod tests {
         assert_eq!(chart.visible_time_range(f64::NAN), None);
         assert!(!chart.center_on_time(-1));
         assert!(!chart.fit_time_range(3_600_001, 4_000_000, 500.0));
+    }
+
+    #[test]
+    fn visible_time_range_preserves_fractional_viewport_boundaries() {
+        let mut chart = ChartState::new();
+        let first = pair(0, 100.0, 25.0);
+        let middle = pair(60_000, 101.0, 30.0);
+        let last = pair(3_600_000, 102.0, 40.0);
+        chart
+            .replace_paired_points(
+                vec![first.0, middle.0, last.0],
+                vec![first.1, middle.1, last.1],
+            )
+            .unwrap();
+
+        chart.viewport_mut().set_zoom_x(10.0);
+        chart.viewport_mut().set_offset_x(-0.25);
+
+        assert_eq!(
+            chart.visible_time_range(500.0),
+            Some((0, 1_830_000))
+        );
+        assert_eq!(chart.visible_time_range(f64::NAN), None);
     }
 
     #[test]
