@@ -1,11 +1,11 @@
 use crate::domain::price::Price;
 use crate::domain::price_range::PriceRange;
 use crate::domain::transforms;
-use apex_chart::time_scale::TimeScale;
 use apex_chart::horizontal_viewport::{
     DEFAULT_BAR_SPACING, HorizontalViewport, MAX_BAR_SPACING, MIN_BAR_SPACING,
 };
 use apex_chart::logical_range::LogicalRange;
+use apex_chart::time_scale::TimeScale;
 use rust_decimal::Decimal;
 use rust_decimal::prelude::{FromPrimitive, ToPrimitive};
 
@@ -405,9 +405,13 @@ impl Viewport {
             self.max_zoom = self.min_zoom;
         }
 
-        let min_spacing = (DEFAULT_BAR_SPACING * self.min_zoom.min(2.5)).clamp(MIN_BAR_SPACING, MAX_BAR_SPACING);
-        let max_spacing = (DEFAULT_BAR_SPACING * self.max_zoom.min(2.5)).max(min_spacing).min(MAX_BAR_SPACING);
-        self.horizontal.set_bar_spacing_limits(min_spacing, max_spacing);
+        let min_spacing =
+            (DEFAULT_BAR_SPACING * self.min_zoom.min(2.5)).clamp(MIN_BAR_SPACING, MAX_BAR_SPACING);
+        let max_spacing = (DEFAULT_BAR_SPACING * self.max_zoom.min(2.5))
+            .max(min_spacing)
+            .min(MAX_BAR_SPACING);
+        self.horizontal
+            .set_bar_spacing_limits(min_spacing, max_spacing);
         self.zoom_y = self.zoom_y.clamp(self.min_zoom, self.max_zoom);
     }
 
@@ -472,7 +476,11 @@ impl Viewport {
         let last = candle_count.saturating_sub(1) as f64;
         let min_offset = HORIZONTAL_PAN_MARGIN_RATIO * screen_width / spacing - 0.5 - last;
         let max_offset = (1.0 - HORIZONTAL_PAN_MARGIN_RATIO) * screen_width / spacing - 0.5;
-        let offset = if min_offset <= max_offset { self.horizontal.right_offset().clamp(min_offset, max_offset) } else { (min_offset + max_offset) / 2.0 };
+        let offset = if min_offset <= max_offset {
+            self.horizontal.right_offset().clamp(min_offset, max_offset)
+        } else {
+            (min_offset + max_offset) / 2.0
+        };
         self.horizontal.set_right_offset(offset);
     }
 
@@ -481,18 +489,9 @@ impl Viewport {
             return;
         }
 
-        let max_zoom_by_candle = 5.0;
-
-        let min_allowed = self.min_zoom;
-        let max_allowed = self.max_zoom.min(max_zoom_by_candle);
-
-        if min_allowed <= max_allowed {
-            let max_zoom = self.max_zoom.min(5.0).min(2.5);
-            let min_zoom = self.min_zoom.min(2.5).max(MIN_BAR_SPACING / DEFAULT_BAR_SPACING);
-            if min_zoom <= max_zoom {
-                self.horizontal.set_bar_spacing(self.horizontal.bar_spacing().min(DEFAULT_BAR_SPACING * max_zoom));
-            }
-        }
+        let max_spacing = DEFAULT_BAR_SPACING * self.max_zoom.min(2.5);
+        self.horizontal
+            .set_bar_spacing(self.horizontal.bar_spacing().min(max_spacing));
     }
 
     pub fn zoom_at(
