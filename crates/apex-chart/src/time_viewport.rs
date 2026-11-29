@@ -44,7 +44,8 @@ impl TimeViewport {
     }
 
     pub fn set_zoom_limits(&mut self, min_zoom: f64, max_zoom: f64) {
-        if !min_zoom.is_finite() || !max_zoom.is_finite() || min_zoom <= 0.0 || max_zoom < min_zoom {
+        if !min_zoom.is_finite() || !max_zoom.is_finite() || min_zoom <= 0.0 || max_zoom < min_zoom
+        {
             return;
         }
         self.min_zoom = min_zoom;
@@ -167,7 +168,9 @@ impl TimeViewport {
         }
         let margin = screen_width * margin_ratio;
         let min_offset = (margin - screen_width / 2.0) / spacing;
-        let max_offset = (screen_width - margin - screen_width / 2.0 - (data_len as f64 - 1.0) * spacing) / spacing;
+        let max_offset =
+            (screen_width - margin - screen_width / 2.0 - (data_len as f64 - 1.0) * spacing)
+                / spacing;
         if min_offset <= max_offset {
             self.offset = self.offset.clamp(min_offset, max_offset);
         }
@@ -235,7 +238,6 @@ mod tests {
         assert!(viewport.center_on_logical(42.5));
         assert!((viewport.logical_to_screen(42.5, 800.0) - 400.0).abs() < 1e-8);
     }
-
 
     #[test]
     fn horizontal_pan_moves_the_logical_view_by_pixel_delta() {
