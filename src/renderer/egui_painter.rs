@@ -1,6 +1,6 @@
 #[cfg(test)]
 use crate::domain::chart::time_scale::TimeScale;
-use crate::domain::transforms::{ScreenPoint, screen_to_chart_point};
+use crate::domain::transforms::ScreenPoint;
 #[cfg(test)]
 use crate::domain::viewport::PriceScaleType;
 use crate::errors::RendererError;
@@ -582,86 +582,80 @@ impl ChartRenderer for EguiPainterChartRenderer {
             font_id.clone(),
         );
 
-        if let Some(crosshair) = scene.crosshair_pos {
-            let chart_point = screen_to_chart_point(crosshair, layout.plot.left, layout.plot.top);
-            if chart_point.x >= 0.0
-                && chart_point.x <= layout.plot_width()
-                && chart_point.y >= 0.0
-                && chart_point.y <= layout.plot_height()
-            {
-                let crosshair_screen_x = crosshair.x + ox;
-                let crosshair_screen_y = crosshair.y + oy;
-                let crosshair_color = egui::Color32::from_rgb(104, 116, 132);
-                let crosshair_clip = egui::Rect::from_min_max(
-                    egui::pos2(left as f32, top as f32),
-                    egui::pos2(right as f32, volume_bottom as f32),
-                );
-                let crosshair_painter = painter.with_clip_rect(crosshair_clip);
-                crosshair_painter.line_segment(
-                    [
-                        egui::pos2(crosshair_screen_x as f32, top as f32),
-                        egui::pos2(crosshair_screen_x as f32, volume_bottom as f32),
-                    ],
-                    egui::Stroke::new(1.0, crosshair_color),
-                );
-                crosshair_painter.line_segment(
-                    [
-                        egui::pos2(left as f32, crosshair_screen_y as f32),
-                        egui::pos2(right as f32, crosshair_screen_y as f32),
-                    ],
-                    egui::Stroke::new(1.0, crosshair_color),
-                );
+        if let Some(crosshair) = overlay_layer.crosshair.as_ref() {
+            let crosshair_screen_x = crosshair.x + ox as f32;
+            let crosshair_screen_y = crosshair.y + oy as f32;
+            let crosshair_color = egui::Color32::from_rgba_unmultiplied(
+                crosshair.color.red,
+                crosshair.color.green,
+                crosshair.color.blue,
+                crosshair.color.alpha,
+            );
+            let crosshair_clip = egui::Rect::from_min_max(
+                egui::pos2(left as f32, top as f32),
+                egui::pos2(right as f32, volume_bottom as f32),
+            );
+            let crosshair_painter = painter.with_clip_rect(crosshair_clip);
+            crosshair_painter.line_segment(
+                [
+                    egui::pos2(crosshair_screen_x, top as f32),
+                    egui::pos2(crosshair_screen_x, volume_bottom as f32),
+                ],
+                egui::Stroke::new(1.0, crosshair_color),
+            );
+            crosshair_painter.line_segment(
+                [
+                    egui::pos2(left as f32, crosshair_screen_y),
+                    egui::pos2(right as f32, crosshair_screen_y),
+                ],
+                egui::Stroke::new(1.0, crosshair_color),
+            );
 
-                if let Some(crosshair_data) = overlay_layer.crosshair.as_ref() {
-                    let price_axis_left = (layout.price_axis_right.left + ox) as f32;
-                    let price_axis_right = (layout.price_axis_right.right + ox) as f32;
-                    let price_marker_rect = egui::Rect::from_min_max(
-                        egui::pos2(price_axis_left + 1.0, crosshair_screen_y as f32 - 9.0),
-                        egui::pos2(price_axis_right - 1.0, crosshair_screen_y as f32 + 9.0),
-                    );
-                    painter.rect_filled(
-                        price_marker_rect,
-                        egui::CornerRadius::same(2),
-                        egui::Color32::from_rgb(72, 84, 101),
-                    );
-                    painter.text(
-                        price_marker_rect.center(),
-                        egui::Align2::CENTER_CENTER,
-                        crosshair_data.price_label.clone(),
-                        egui::FontId::proportional(11.0),
-                        egui::Color32::WHITE,
-                    );
+            let price_marker_rect = egui::Rect::from_min_max(
+                egui::pos2(
+                    crosshair.price_marker_left + ox as f32,
+                    crosshair_screen_y - 9.0,
+                ),
+                egui::pos2(
+                    crosshair.price_marker_right + ox as f32,
+                    crosshair_screen_y + 9.0,
+                ),
+            );
+            painter.rect_filled(
+                price_marker_rect,
+                egui::CornerRadius::same(2),
+                crosshair_color,
+            );
+            painter.text(
+                price_marker_rect.center(),
+                egui::Align2::CENTER_CENTER,
+                &crosshair.price_label,
+                egui::FontId::proportional(11.0),
+                egui::Color32::WHITE,
+            );
 
-                    let time_axis_left = (layout.time_axis.left + ox) as f32;
-                    let time_axis_right = (layout.time_axis.right + ox) as f32;
-                    let time_axis_width = time_axis_right - time_axis_left;
-                    let time_center = if time_axis_width >= 112.0 {
-                        (crosshair_screen_x as f32)
-                            .clamp(time_axis_left + 56.0, time_axis_right - 56.0)
-                    } else {
-                        (time_axis_left + time_axis_right) * 0.5
-                    };
-                    let time_marker_rect = egui::Rect::from_min_max(
-                        egui::pos2(time_center - 55.0, (layout.time_axis.top + oy + 3.0) as f32),
-                        egui::pos2(
-                            time_center + 55.0,
-                            (layout.time_axis.bottom + oy - 3.0) as f32,
-                        ),
-                    );
-                    painter.rect_filled(
-                        time_marker_rect,
-                        egui::CornerRadius::same(2),
-                        egui::Color32::from_rgb(72, 84, 101),
-                    );
-                    painter.text(
-                        time_marker_rect.center(),
-                        egui::Align2::CENTER_CENTER,
-                        crosshair_data.time_label.clone(),
-                        egui::FontId::proportional(11.0),
-                        egui::Color32::WHITE,
-                    );
-                }
-            }
+            let time_marker_rect = egui::Rect::from_min_max(
+                egui::pos2(
+                    crosshair.time_marker_left + ox as f32,
+                    crosshair.time_marker_top + oy as f32,
+                ),
+                egui::pos2(
+                    crosshair.time_marker_right + ox as f32,
+                    crosshair.time_marker_bottom + oy as f32,
+                ),
+            );
+            painter.rect_filled(
+                time_marker_rect,
+                egui::CornerRadius::same(2),
+                crosshair_color,
+            );
+            painter.text(
+                time_marker_rect.center(),
+                egui::Align2::CENTER_CENTER,
+                &crosshair.time_label,
+                egui::FontId::proportional(11.0),
+                egui::Color32::WHITE,
+            );
         }
 
         tracing::debug!("Renderizado con glow completado correctamente");

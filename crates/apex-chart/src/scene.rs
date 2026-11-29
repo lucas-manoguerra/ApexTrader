@@ -125,6 +125,12 @@ pub struct CurrentPriceMarker {
 pub struct CrosshairRender {
     pub x: f32,
     pub y: f32,
+    pub price_marker_left: f32,
+    pub price_marker_right: f32,
+    pub time_marker_left: f32,
+    pub time_marker_right: f32,
+    pub time_marker_top: f32,
+    pub time_marker_bottom: f32,
     pub price: f64,
     pub index: usize,
     pub price_label: String,
@@ -283,6 +289,17 @@ mod tests {
         assert_eq!(crosshair.index, 0);
         assert!(!crosshair.price_label.is_empty());
         assert_eq!(crosshair.time_label, "01/01 00:00");
+        assert_eq!(
+            crosshair.price_marker_left,
+            layout.price_axis_right.left as f32 + 1.0
+        );
+        assert_eq!(
+            crosshair.price_marker_right,
+            layout.price_axis_right.right as f32 - 1.0
+        );
+        assert!(crosshair.time_marker_left < crosshair.time_marker_right);
+        assert!(crosshair.time_marker_top < crosshair.time_marker_bottom);
+        assert!(crosshair.time_marker_left >= layout.time_axis.left as f32 - 55.0);
     }
 
     #[test]
@@ -536,9 +553,23 @@ impl ChartScene<'_> {
             self.candlestick_points,
             logical,
         );
+        let time_axis_width = layout.time_axis.right - layout.time_axis.left;
+        let time_center = if time_axis_width >= 112.0 {
+            screen
+                .x
+                .clamp(layout.time_axis.left + 56.0, layout.time_axis.right - 56.0)
+        } else {
+            (layout.time_axis.left + layout.time_axis.right) * 0.5
+        };
         Some(CrosshairRender {
             x: screen.x as f32,
             y: screen.y as f32,
+            price_marker_left: layout.price_axis_right.left as f32 + 1.0,
+            price_marker_right: layout.price_axis_right.right as f32 - 1.0,
+            time_marker_left: time_center as f32 - 55.0,
+            time_marker_right: time_center as f32 + 55.0,
+            time_marker_top: layout.time_axis.top as f32 + 3.0,
+            time_marker_bottom: layout.time_axis.bottom as f32 - 3.0,
             price,
             index: logical.round().clamp(0.0, (self.candle_count - 1) as f64) as usize,
             price_label,
