@@ -114,6 +114,25 @@ pub struct VolumeAxisLabel {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SurfaceRender {
+    pub left: f32,
+    pub top: f32,
+    pub right: f32,
+    pub bottom: f32,
+    pub color: RenderColor,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct DividerRender {
+    pub start_x: f32,
+    pub start_y: f32,
+    pub end_x: f32,
+    pub end_y: f32,
+    pub color: RenderColor,
+    pub width: f32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct GridLineRender {
     pub start_x: f32,
     pub start_y: f32,
@@ -270,6 +289,22 @@ mod tests {
                 && label.y >= layout.volume_panel.top as f32
                 && label.y <= layout.volume_panel.bottom as f32
         }));
+        assert_eq!(overlay.surfaces.len(), 4);
+        assert_eq!(overlay.dividers.len(), 3);
+        assert!(
+            overlay
+                .surfaces
+                .iter()
+                .all(|surface| surface.left.is_finite()
+                    && surface.top.is_finite()
+                    && surface.right > surface.left
+                    && surface.bottom > surface.top)
+        );
+        assert!(overlay.dividers.iter().all(|line| line.start_x.is_finite()
+            && line.start_y.is_finite()
+            && line.end_x.is_finite()
+            && line.end_y.is_finite()
+            && line.width > 0.0));
         assert!(!overlay.grid_lines.is_empty());
         assert!(overlay.grid_lines.iter().all(|line| {
             line.start_x.is_finite()
@@ -368,6 +403,8 @@ pub struct RenderLayer {
     pub price_axis_labels: Vec<PriceAxisLabel>,
     pub time_axis_labels: Vec<TimeAxisLabel>,
     pub volume_axis_labels: Vec<VolumeAxisLabel>,
+    pub surfaces: Vec<SurfaceRender>,
+    pub dividers: Vec<DividerRender>,
     pub grid_lines: Vec<GridLineRender>,
     pub current_price_marker: Option<CurrentPriceMarker>,
     pub crosshair: Option<CrosshairRender>,
@@ -483,6 +520,66 @@ impl ChartScene<'_> {
                 y: tick.coordinate as f32,
             })
             .collect();
+        let surface = |rect: crate::layout::Rect, color: [u8; 4]| SurfaceRender {
+            left: rect.left as f32,
+            top: rect.top as f32,
+            right: rect.right as f32,
+            bottom: rect.bottom as f32,
+            color: RenderColor {
+                red: color[0],
+                green: color[1],
+                blue: color[2],
+                alpha: color[3],
+            },
+        };
+        let divider_color = RenderColor {
+            red: 220,
+            green: 225,
+            blue: 232,
+            alpha: 255,
+        };
+        let divider = |start_x, start_y, end_x, end_y| DividerRender {
+            start_x: start_x as f32,
+            start_y: start_y as f32,
+            end_x: end_x as f32,
+            end_y: end_y as f32,
+            color: divider_color,
+            width: 1.0,
+        };
+        let surfaces = vec![
+            surface(layout.full, [255, 255, 255, 255]),
+            surface(layout.volume_panel, [252, 253, 255, 255]),
+            surface(
+                crate::layout::Rect::new(
+                    layout.price_axis_right.left,
+                    layout.plot.top,
+                    layout.full.right,
+                    layout.volume_panel.bottom,
+                ),
+                [249, 250, 252, 255],
+            ),
+            surface(layout.time_axis, [249, 250, 252, 255]),
+        ];
+        let dividers = vec![
+            divider(
+                layout.plot.right,
+                layout.plot.top,
+                layout.plot.right,
+                layout.volume_panel.bottom,
+            ),
+            divider(
+                layout.plot.left,
+                layout.plot.bottom,
+                layout.full.right,
+                layout.plot.bottom,
+            ),
+            divider(
+                layout.plot.left,
+                layout.volume_panel.bottom,
+                layout.full.right,
+                layout.volume_panel.bottom,
+            ),
+        ];
         let mut grid_lines = Vec::with_capacity(price_axis_labels.len() + time_axis_labels.len());
         for tick in &price_axis_labels {
             if tick.y >= layout.plot.top as f32 && tick.y <= layout.plot.bottom as f32 {
@@ -508,6 +605,8 @@ impl ChartScene<'_> {
             price_axis_labels,
             time_axis_labels,
             volume_axis_labels,
+            surfaces,
+            dividers,
             grid_lines,
             current_price_marker: self.build_current_price_marker(layout),
             crosshair: self.build_crosshair_render(layout),

@@ -150,82 +150,52 @@ fn time_axis_ticks(left: f64, right: f64, params: &TimeAxisParams<'_>) -> Vec<Ti
     .collect()
 }
 
-fn screen_rect(rect: crate::chart::layout::Rect, origin: ScreenPoint) -> egui::Rect {
-    egui::Rect::from_min_max(
-        egui::pos2((rect.left + origin.x) as f32, (rect.top + origin.y) as f32),
-        egui::pos2(
-            (rect.right + origin.x) as f32,
-            (rect.bottom + origin.y) as f32,
-        ),
-    )
-}
-
 fn draw_chart_surfaces(
     painter: &egui::Painter,
-    layout: &crate::chart::layout::ChartLayout,
+    surfaces: &[apex_chart::scene::SurfaceRender],
+    dividers: &[apex_chart::scene::DividerRender],
     origin: ScreenPoint,
 ) {
-    let white = egui::Color32::from_rgb(255, 255, 255);
-    let panel = egui::Color32::from_rgb(249, 250, 252);
-    let volume = egui::Color32::from_rgb(252, 253, 255);
-    let divider = egui::Color32::from_rgb(220, 225, 232);
-
-    painter.rect_filled(
-        screen_rect(layout.full, origin),
-        egui::CornerRadius::ZERO,
-        white,
-    );
-    painter.rect_filled(
-        screen_rect(layout.volume_panel, origin),
-        egui::CornerRadius::ZERO,
-        volume,
-    );
-
-    let right_axis_background = egui::Rect::from_min_max(
-        egui::pos2(
-            (layout.price_axis_right.left + origin.x) as f32,
-            (layout.plot.top + origin.y) as f32,
-        ),
-        egui::pos2(
-            (layout.full.right + origin.x) as f32,
-            (layout.volume_panel.bottom + origin.y) as f32,
-        ),
-    );
-    painter.rect_filled(right_axis_background, egui::CornerRadius::ZERO, panel);
-    painter.rect_filled(
-        screen_rect(layout.time_axis, origin),
-        egui::CornerRadius::ZERO,
-        panel,
-    );
-
-    let plot_left = (layout.plot.left + origin.x) as f32;
-    let plot_right = (layout.plot.right + origin.x) as f32;
-    let plot_top = (layout.plot.top + origin.y) as f32;
-    let plot_bottom = (layout.plot.bottom + origin.y) as f32;
-    let volume_bottom = (layout.volume_panel.bottom + origin.y) as f32;
-    let full_right = (layout.full.right + origin.x) as f32;
-
-    painter.line_segment(
-        [
-            egui::pos2(plot_right, plot_top),
-            egui::pos2(plot_right, volume_bottom),
-        ],
-        egui::Stroke::new(1.0, divider),
-    );
-    painter.line_segment(
-        [
-            egui::pos2(plot_left, plot_bottom),
-            egui::pos2(full_right, plot_bottom),
-        ],
-        egui::Stroke::new(1.0, divider),
-    );
-    painter.line_segment(
-        [
-            egui::pos2(plot_left, volume_bottom),
-            egui::pos2(full_right, volume_bottom),
-        ],
-        egui::Stroke::new(1.0, divider),
-    );
+    for surface in surfaces {
+        let rect = egui::Rect::from_min_max(
+            egui::pos2(
+                surface.left + origin.x as f32,
+                surface.top + origin.y as f32,
+            ),
+            egui::pos2(
+                surface.right + origin.x as f32,
+                surface.bottom + origin.y as f32,
+            ),
+        );
+        let color = egui::Color32::from_rgba_unmultiplied(
+            surface.color.red,
+            surface.color.green,
+            surface.color.blue,
+            surface.color.alpha,
+        );
+        painter.rect_filled(rect, egui::CornerRadius::ZERO, color);
+    }
+    for divider in dividers {
+        let color = egui::Color32::from_rgba_unmultiplied(
+            divider.color.red,
+            divider.color.green,
+            divider.color.blue,
+            divider.color.alpha,
+        );
+        painter.line_segment(
+            [
+                egui::pos2(
+                    divider.start_x + origin.x as f32,
+                    divider.start_y + origin.y as f32,
+                ),
+                egui::pos2(
+                    divider.end_x + origin.x as f32,
+                    divider.end_y + origin.y as f32,
+                ),
+            ],
+            egui::Stroke::new(divider.width, color),
+        );
+    }
 }
 
 fn draw_grid(
@@ -498,7 +468,12 @@ impl ChartRenderer for EguiPainterChartRenderer {
         }
 
         let overlay_layer = scene.build_overlay_layer(layout);
-        draw_chart_surfaces(painter, layout, frame.origin);
+        draw_chart_surfaces(
+            painter,
+            &overlay_layer.surfaces,
+            &overlay_layer.dividers,
+            frame.origin,
+        );
         draw_grid(painter, &overlay_layer.grid_lines, frame.origin);
 
         if rebuild_series {
