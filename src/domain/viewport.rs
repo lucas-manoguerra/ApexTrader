@@ -22,44 +22,24 @@ pub use apex_chart::autoscale::CandlestickAutoscaleMode as PriceScaleMode;
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Viewport {
     horizontal: HorizontalViewport,
-    zoom_y: f64,
-    offset_y: f64,
+    vertical: VerticalViewport,
     zoom_step: f64,
-    min_zoom: f64,
-    max_zoom: f64,
-    price_scale_range: f64,
-    price_scale_center: f64,
-    price_scale_auto: bool,
     price_scale_mode: PriceScaleMode,
-    price_scale_type: PriceScaleType,
-    price_scale_percentage_base: Option<f64>,
-    price_scale_top_margin: f64,
-    price_scale_bottom_margin: f64,
-    price_scale_locked: bool,
-    price_scale_inverted: bool,
 }
 
 impl Viewport {
     pub fn new() -> Self {
         let mut horizontal = HorizontalViewport::new();
         horizontal.set_bar_spacing_limits(DEFAULT_BAR_SPACING * 0.1, DEFAULT_BAR_SPACING * 2.5);
+        let mut vertical = VerticalViewport::new();
+        vertical
+            .set_margins(DEFAULT_PRICE_SCALE_MARGIN, DEFAULT_PRICE_SCALE_MARGIN)
+            .expect("default price scale margins are valid");
         Self {
             horizontal,
-            zoom_y: 1.0,
-            offset_y: 0.0,
+            vertical,
             zoom_step: 0.08,
-            min_zoom: 0.1,
-            max_zoom: 10.0,
-            price_scale_range: 1.0,
-            price_scale_center: 0.0,
-            price_scale_auto: true,
             price_scale_mode: PriceScaleMode::HighLow,
-            price_scale_type: PriceScaleType::Linear,
-            price_scale_percentage_base: None,
-            price_scale_top_margin: DEFAULT_PRICE_SCALE_MARGIN,
-            price_scale_bottom_margin: DEFAULT_PRICE_SCALE_MARGIN,
-            price_scale_locked: false,
-            price_scale_inverted: false,
         }
     }
 
@@ -68,11 +48,11 @@ impl Viewport {
     }
 
     pub fn zoom_y(&self) -> f64 {
-        self.zoom_y
+        self.vertical.zoom()
     }
 
     pub fn price_scale_auto(&self) -> bool {
-        self.price_scale_auto
+        self.vertical.is_auto_scaled()
     }
 
     pub fn price_scale_mode(&self) -> PriceScaleMode {
@@ -84,53 +64,27 @@ impl Viewport {
     }
 
     pub fn price_scale_type(&self) -> PriceScaleType {
-        self.price_scale_type
+        self.vertical.scale_type()
     }
 
     pub fn price_scale_percentage_base(&self) -> Option<f64> {
-        self.price_scale_percentage_base
+        self.vertical.percentage_base()
     }
 
     pub fn set_price_scale_percentage_base(&mut self, base: f64) -> bool {
-        if !base.is_finite() || base <= 0.0 {
-            return false;
-        }
-        if self.price_scale_percentage_base == Some(base) {
-            return true;
-        }
-
-        self.price_scale_percentage_base = Some(base);
-        if self.price_scale_type == PriceScaleType::Percentage {
-            self.price_scale_auto = true;
-            self.zoom_y = self.auto_price_scale_zoom();
-            self.offset_y = 0.0;
-        }
-        true
+        self.vertical.set_percentage_base(base).is_ok()
     }
 
     pub fn set_price_scale_type(&mut self, scale_type: PriceScaleType) -> bool {
-        if scale_type == self.price_scale_type {
-            return true;
-        }
-        if scale_type == PriceScaleType::Percentage && self.price_scale_percentage_base.is_none() {
-            return false;
-        }
-
-        self.price_scale_type = scale_type;
-        self.price_scale_auto = true;
-        self.zoom_y = self.auto_price_scale_zoom();
-        self.offset_y = 0.0;
-        true
+        self.vertical.set_scale_type(scale_type).is_ok()
     }
 
     pub fn price_to_scale_value(&self, price: f64) -> Option<f64> {
-        self.price_scale_type
-            .to_scale_value(price, self.price_scale_percentage_base)
+        self.vertical.to_scale_value(price)
     }
 
     pub fn scale_value_to_price(&self, value: f64) -> Option<f64> {
-        self.price_scale_type
-            .from_scale_value(value, self.price_scale_percentage_base)
+        self.vertical.from_scale_value(value)
     }
 
     pub fn screen_y_to_price_value(
@@ -148,12 +102,15 @@ impl Viewport {
         {
             return None;
         }
-        self.vertical_transform_for_reference(price_range, center_scale_value)?
-            .coordinate_to_value(screen_y, 0.0, screen_height)
+        let mut vertical = self.vertical;
+        vertical
+            .set_reference(price_range, center_scale_value)
+            .then_some(())?;
+        vertical.coordinate_to_value(screen_y, 0.0, screen_height)
     }
 
     pub fn price_scale_margins(&self) -> (f64, f64) {
-        (self.price_scale_top_margin, self.price_scale_bottom_margin)
+        self.vertical.margins()
     }
 
     pub fn set_price_scale_margins(&mut self, top: f64, bottom: f64) -> bool {
@@ -165,14 +122,7 @@ impl Viewport {
         {
             return false;
         }
-
-        self.price_scale_top_margin = top;
-        self.price_scale_bottom_margin = bottom;
-        if self.price_scale_auto {
-            self.zoom_y = self.auto_price_scale_zoom();
-            self.offset_y = 0.0;
-        }
-        true
+        self.vertical.set_margins(top, bottom).is_ok()
     }
 
     pub fn reset_price_scale_margins(&mut self) {
@@ -180,106 +130,45 @@ impl Viewport {
             self.set_price_scale_margins(DEFAULT_PRICE_SCALE_MARGIN, DEFAULT_PRICE_SCALE_MARGIN);
     }
 
+    #[cfg(test)]
     fn auto_price_scale_zoom(&self) -> f64 {
-        (1.0 - self.price_scale_top_margin - self.price_scale_bottom_margin)
-            .clamp(self.min_zoom, self.max_zoom)
-    }
-
-    fn auto_price_scale_center(&self, midpoint: f64, range: f64, zoom: f64) -> f64 {
-        let (top_margin, bottom_margin) = if self.price_scale_inverted {
-            (self.price_scale_bottom_margin, self.price_scale_top_margin)
-        } else {
-            (self.price_scale_top_margin, self.price_scale_bottom_margin)
-        };
-        midpoint + (top_margin - bottom_margin) * range / (2.0 * zoom)
+        let mut vertical = self.vertical;
+        vertical.set_auto_scale(true);
+        let (top, bottom) = vertical.margins();
+        let _ = vertical.set_margins(top, bottom);
+        vertical.zoom()
     }
 
     pub fn set_price_scale_auto(&mut self, enabled: bool) {
-        self.price_scale_auto = enabled;
+        self.vertical.set_auto_scale(enabled);
         if enabled {
-            self.zoom_y = self.auto_price_scale_zoom();
-            self.offset_y = 0.0;
+            let (top, bottom) = self.vertical.margins();
+            let _ = self.vertical.set_margins(top, bottom);
         }
     }
 
     pub fn price_scale_locked(&self) -> bool {
-        self.price_scale_locked
+        self.vertical.is_locked()
     }
 
     pub fn set_price_scale_locked(&mut self, locked: bool) {
-        self.price_scale_locked = locked;
+        self.vertical.set_locked(locked);
     }
 
     pub fn price_scale_inverted(&self) -> bool {
-        self.price_scale_inverted
+        self.vertical.is_inverted()
     }
 
     pub fn set_price_scale_inverted(&mut self, inverted: bool) {
-        if self.price_scale_inverted == inverted {
-            return;
-        }
-
-        let midpoint = self.price_scale_center
-            - if self.price_scale_inverted {
-                (self.price_scale_bottom_margin - self.price_scale_top_margin)
-                    * self.price_scale_range
-                    / (2.0 * self.zoom_y)
-            } else {
-                (self.price_scale_top_margin - self.price_scale_bottom_margin)
-                    * self.price_scale_range
-                    / (2.0 * self.zoom_y)
-            };
-        self.price_scale_inverted = inverted;
-        if self.price_scale_auto {
-            self.price_scale_center =
-                self.auto_price_scale_center(midpoint, self.price_scale_range, self.zoom_y);
-        }
+        self.vertical.set_inverted(inverted);
     }
 
     pub fn price_scale_reference(&self) -> (f64, f64) {
-        (self.price_scale_range, self.price_scale_center)
+        self.vertical.reference()
     }
 
     pub fn update_auto_price_scale(&mut self, min_price: f64, max_price: f64) -> bool {
-        if !self.price_scale_auto
-            || !min_price.is_finite()
-            || !max_price.is_finite()
-            || max_price < min_price
-        {
-            return false;
-        }
-
-        let Some(min_scale_value) = self.price_to_scale_value(min_price) else {
-            return false;
-        };
-        let Some(max_scale_value) = self.price_to_scale_value(max_price) else {
-            return false;
-        };
-        let midpoint = min_scale_value + (max_scale_value - min_scale_value) / 2.0;
-        let raw_range = max_scale_value - min_scale_value;
-        if !midpoint.is_finite() || !raw_range.is_finite() {
-            return false;
-        }
-
-        let range = if raw_range > f64::EPSILON {
-            raw_range
-        } else {
-            (midpoint.abs() * 0.002).max(1e-6)
-        };
-        let zoom_y = self.auto_price_scale_zoom();
-        let center = self.auto_price_scale_center(midpoint, range, zoom_y);
-
-        let changed = self.price_scale_range != range
-            || self.price_scale_center != center
-            || self.zoom_y != zoom_y
-            || self.offset_y != 0.0;
-        if changed {
-            self.price_scale_range = range;
-            self.price_scale_center = center;
-            self.zoom_y = zoom_y;
-            self.offset_y = 0.0;
-        }
-        changed
+        self.vertical.update_auto_range(min_price, max_price)
     }
 
     pub fn lock_visible_time_range_on_resize(&self) -> bool {
@@ -310,7 +199,7 @@ impl Viewport {
     }
 
     pub fn offset_y(&self) -> f64 {
-        self.offset_y
+        self.vertical.offset()
     }
 
     pub fn zoom_step(&self) -> f64 {
@@ -326,11 +215,11 @@ impl Viewport {
     }
 
     pub fn min_zoom(&self) -> f64 {
-        self.min_zoom
+        self.vertical.min_zoom()
     }
 
     pub fn max_zoom(&self) -> f64 {
-        self.max_zoom
+        self.vertical.max_zoom()
     }
 
     pub fn candle_spacing(&self) -> f64 {
@@ -341,38 +230,35 @@ impl Viewport {
         if !value.is_finite() || value <= 0.0 {
             return;
         }
-        self.min_zoom = value;
-        if self.min_zoom > self.max_zoom {
-            self.max_zoom = self.min_zoom;
+        let (_, max_zoom) = self.vertical.zoom_limits();
+        let max_zoom = max_zoom.max(value);
+        if self.vertical.set_zoom_limits(value, max_zoom).is_err() {
+            return;
         }
-
-        let min_spacing =
-            (DEFAULT_BAR_SPACING * self.min_zoom.min(2.5)).clamp(MIN_BAR_SPACING, MAX_BAR_SPACING);
-        let max_spacing = (DEFAULT_BAR_SPACING * self.max_zoom.min(2.5))
-            .max(min_spacing)
-            .min(MAX_BAR_SPACING);
-        self.horizontal
-            .set_bar_spacing_limits(min_spacing, max_spacing);
-        self.zoom_y = self.zoom_y.clamp(self.min_zoom, self.max_zoom);
+        self.update_horizontal_zoom_limits();
     }
 
     pub fn set_max_zoom(&mut self, value: f64) {
         if !value.is_finite() || value <= 0.0 {
             return;
         }
-        self.max_zoom = value;
-        if self.max_zoom < self.min_zoom {
-            self.min_zoom = self.max_zoom;
+        let (min_zoom, _) = self.vertical.zoom_limits();
+        let min_zoom = min_zoom.min(value);
+        if self.vertical.set_zoom_limits(min_zoom, value).is_err() {
+            return;
         }
+        self.update_horizontal_zoom_limits();
+    }
 
+    fn update_horizontal_zoom_limits(&mut self) {
+        let (min_zoom, max_zoom) = self.vertical.zoom_limits();
         let min_spacing =
-            (DEFAULT_BAR_SPACING * self.min_zoom.min(2.5)).clamp(MIN_BAR_SPACING, MAX_BAR_SPACING);
-        let max_spacing = (DEFAULT_BAR_SPACING * self.max_zoom.min(2.5))
+            (DEFAULT_BAR_SPACING * min_zoom.min(2.5)).clamp(MIN_BAR_SPACING, MAX_BAR_SPACING);
+        let max_spacing = (DEFAULT_BAR_SPACING * max_zoom.min(2.5))
             .max(min_spacing)
             .min(MAX_BAR_SPACING);
         self.horizontal
             .set_bar_spacing_limits(min_spacing, max_spacing);
-        self.zoom_y = self.zoom_y.clamp(self.min_zoom, self.max_zoom);
     }
 
     pub fn set_zoom(&mut self, x: f64, y: f64) {
@@ -388,10 +274,7 @@ impl Viewport {
     }
 
     pub fn set_zoom_y(&mut self, value: f64) {
-        if !value.is_finite() || value <= 0.0 {
-            return;
-        }
-        self.zoom_y = value.clamp(self.min_zoom, self.max_zoom);
+        self.vertical.set_zoom_preserving_auto_scale(value);
     }
 
     pub fn set_right_offset(&mut self, value: f64) {
@@ -403,9 +286,7 @@ impl Viewport {
     }
 
     pub fn set_offset_y(&mut self, value: f64) {
-        if value.is_finite() {
-            self.offset_y = value;
-        }
+        self.vertical.set_offset_preserving_auto_scale(value);
     }
 
     pub fn clamp_pan_to_candles(&mut self, last_logical_index: Option<usize>, screen_width: f64) {
@@ -421,7 +302,7 @@ impl Viewport {
             return;
         }
 
-        let max_spacing = DEFAULT_BAR_SPACING * self.max_zoom.min(2.5);
+        let max_spacing = DEFAULT_BAR_SPACING * self.max_zoom().min(2.5);
         self.horizontal
             .set_bar_spacing(self.horizontal.bar_spacing().min(max_spacing));
     }
@@ -467,7 +348,7 @@ impl Viewport {
 
         self.zoom_to_at(
             self.zoom_x() * factor_x,
-            self.zoom_y * factor_y,
+            self.vertical.zoom() * factor_y,
             center_x,
             center_y,
             screen_width,
@@ -501,14 +382,12 @@ impl Viewport {
             return false;
         }
 
-        let min_horizontal_zoom = self
-            .min_zoom
-            .clamp(MIN_BAR_SPACING / DEFAULT_BAR_SPACING, 2.5);
-        let max_horizontal_zoom = self.max_zoom.min(2.5).max(min_horizontal_zoom);
+        let (min_zoom, max_zoom) = self.vertical.zoom_limits();
+        let min_horizontal_zoom = min_zoom.clamp(MIN_BAR_SPACING / DEFAULT_BAR_SPACING, 2.5);
+        let max_horizontal_zoom = max_zoom.min(2.5).max(min_horizontal_zoom);
         let new_zoom_x = zoom_x.clamp(min_horizontal_zoom, max_horizontal_zoom);
-        let new_zoom_y = zoom_y.clamp(self.min_zoom, self.max_zoom);
-        let previous_zoom_y = self.zoom_y;
-        if new_zoom_x == self.zoom_x() && new_zoom_y == previous_zoom_y {
+        let previous_zoom_y = self.vertical.zoom();
+        if new_zoom_x == self.zoom_x() && zoom_y.clamp(min_zoom, max_zoom) == previous_zoom_y {
             return false;
         }
 
@@ -518,23 +397,14 @@ impl Viewport {
             last_logical_index,
             screen_width,
         );
-        let center_y_anchor = center_y.clamp(0.0, 1.0);
-        let mut vertical =
-            self.vertical_transform_for_reference(self.price_scale_range, self.price_scale_center);
-        let changed_y = vertical
-            .as_mut()
-            .is_some_and(|viewport| viewport.zoom_to_at(new_zoom_y, center_y_anchor));
-        if let Some(vertical) = vertical {
-            self.zoom_y = vertical.zoom();
-            self.offset_y = vertical.offset();
-        }
+        let changed_y = self.vertical.zoom_to_at(zoom_y, center_y.clamp(0.0, 1.0));
 
         tracing::debug!(
             "Zoom: x={:.2}, y={:.2}, offset=({:.2}, {:.2})",
             self.zoom_x(),
-            self.zoom_y,
+            self.vertical.zoom(),
             self.horizontal.right_offset(),
-            self.offset_y
+            self.vertical.offset()
         );
         changed_x || changed_y
     }
@@ -545,20 +415,14 @@ impl Viewport {
             return;
         }
         self.horizontal.pan_by_pixels(dx);
-        let mut vertical =
-            self.vertical_transform_for_reference(self.price_scale_range, self.price_scale_center);
-        if let Some(vertical) = vertical.as_mut() {
-            vertical.pan_by_pixels(dy, screen_height);
-            self.zoom_y = vertical.zoom();
-            self.offset_y = vertical.offset();
-        }
+        self.vertical.pan_by_pixels(dy, screen_height);
 
         tracing::trace!(
             "Pan: offset=({:.2}, {:.2}), zoom=({:.2}, {:.2})",
             self.horizontal.right_offset(),
-            self.offset_y,
+            self.vertical.offset(),
             self.zoom_x(),
-            self.zoom_y
+            self.vertical.zoom()
         );
     }
 
@@ -589,34 +453,20 @@ impl Viewport {
             .to_f64()
             .expect("precio máximo convertible");
 
-        let (Some(min_scale_value), Some(max_scale_value)) = (
-            self.price_to_scale_value(min_price_f64),
-            self.price_to_scale_value(max_price_f64),
-        ) else {
+        let mut vertical = self.vertical;
+        vertical.set_auto_scale(true);
+        if !vertical.update_auto_range(min_price_f64, max_price_f64) {
             return;
-        };
-        let Some(price_range_value) =
-            transforms::validate_price_range(min_scale_value, max_scale_value)
-        else {
-            return;
-        };
-
-        let new_zoom_y = self.auto_price_scale_zoom();
-        let midpoint = min_scale_value + price_range_value / 2.0;
-
-        self.price_scale_range = price_range_value;
-        self.price_scale_center =
-            self.auto_price_scale_center(midpoint, price_range_value, new_zoom_y);
-        self.price_scale_auto = true;
-        self.offset_y = 0.0;
-        self.zoom_y = new_zoom_y;
+        }
+        self.vertical = vertical;
+        let price_range_value = vertical.range();
 
         tracing::debug!(
             "Autoescala (solo eje Y/precio): zoom_y={:.4}, offset_y={:.4}, \
              rango_precio={:.2}..{:.2}, centro_precio={:.2}, \
              pantalla={:.0}x{:.0}, rango_valor={:.2}",
-            self.zoom_y,
-            self.offset_y,
+            vertical.zoom(),
+            vertical.offset(),
             min_price_f64,
             max_price_f64,
             price_range.midpoint().value(),
@@ -628,19 +478,10 @@ impl Viewport {
 
     pub fn reset(&mut self) {
         self.horizontal.reset();
-        self.price_scale_top_margin = DEFAULT_PRICE_SCALE_MARGIN;
-        self.price_scale_bottom_margin = DEFAULT_PRICE_SCALE_MARGIN;
-        self.zoom_y = self.auto_price_scale_zoom();
-        self.horizontal.set_right_offset(0.0);
-        self.offset_y = 0.0;
-        self.price_scale_range = 1.0;
-        self.price_scale_center = 0.0;
-        self.price_scale_auto = true;
+        self.vertical.reset();
+        let (top, bottom) = self.vertical.margins();
+        let _ = self.vertical.set_margins(top, bottom);
         self.price_scale_mode = PriceScaleMode::HighLow;
-        self.price_scale_type = PriceScaleType::Linear;
-        self.price_scale_percentage_base = None;
-        self.price_scale_locked = false;
-        self.price_scale_inverted = false;
         tracing::debug!("Viewport restablecido a valores por defecto");
     }
 
@@ -722,23 +563,8 @@ impl Viewport {
         range: f64,
         center: f64,
     ) -> Option<VerticalViewport> {
-        let mut vertical = VerticalViewport::new();
-        vertical
-            .set_zoom_limits(self.min_zoom, self.max_zoom)
-            .ok()?;
-        if let Some(base) = self.price_scale_percentage_base {
-            vertical.set_percentage_base(base).ok()?;
-        }
-        vertical.set_scale_type(self.price_scale_type).ok()?;
-        vertical
-            .set_margins(self.price_scale_top_margin, self.price_scale_bottom_margin)
-            .ok()?;
+        let mut vertical = self.vertical;
         vertical.set_reference(range, center).then_some(())?;
-        vertical.set_zoom(self.zoom_y).then_some(())?;
-        vertical.set_offset(self.offset_y).then_some(())?;
-        vertical.set_inverted(self.price_scale_inverted);
-        vertical.set_locked(self.price_scale_locked);
-        vertical.set_auto_scale(false);
         Some(vertical)
     }
 

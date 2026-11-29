@@ -132,6 +132,22 @@ impl VerticalViewport {
         true
     }
 
+    pub fn set_zoom_preserving_auto_scale(&mut self, zoom: f64) -> bool {
+        if !zoom.is_finite() || zoom <= 0.0 {
+            return false;
+        }
+        self.zoom = zoom.clamp(self.min_zoom, self.max_zoom);
+        true
+    }
+
+    pub fn set_offset_preserving_auto_scale(&mut self, offset: f64) -> bool {
+        if !offset.is_finite() {
+            return false;
+        }
+        self.offset = offset;
+        true
+    }
+
     pub fn set_auto_scale(&mut self, enabled: bool) {
         self.auto_scale = enabled;
         if enabled {
@@ -180,6 +196,9 @@ impl VerticalViewport {
         if !base.is_finite() || base <= 0.0 {
             return Err(VerticalViewportError::InvalidPercentageBase);
         }
+        if self.percentage_base == Some(base) {
+            return Ok(());
+        }
         self.percentage_base = Some(base);
         if self.scale_type == PriceScaleType::Percentage {
             self.auto_scale = true;
@@ -193,6 +212,9 @@ impl VerticalViewport {
         &mut self,
         scale_type: PriceScaleType,
     ) -> Result<(), VerticalViewportError> {
+        if scale_type == self.scale_type {
+            return Ok(());
+        }
         if scale_type == PriceScaleType::Percentage && self.percentage_base.is_none() {
             return Err(VerticalViewportError::MissingPercentageBase);
         }
@@ -246,6 +268,12 @@ impl VerticalViewport {
         let value = self.to_scale_value(value)?;
         let (min, max) = self.coordinate_range()?;
         let (usable_top, usable_bottom) = self.usable_bounds(top, bottom)?;
+        // Preserve the exact center coordinate instead of allowing floating-point
+        // interpolation to introduce a sub-ULP drift around the reference value.
+        let visible_center = self.center + self.offset * self.range;
+        if value == visible_center {
+            return Some(usable_top + (usable_bottom - usable_top) / 2.0);
+        }
         let fraction = if self.inverted {
             (value - min) / (max - min)
         } else {
