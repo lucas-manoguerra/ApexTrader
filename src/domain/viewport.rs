@@ -36,7 +36,6 @@ pub struct Viewport {
     price_scale_bottom_margin: f64,
     price_scale_locked: bool,
     price_scale_inverted: bool,
-    lock_visible_time_range_on_resize: bool,
 }
 
 impl Viewport {
@@ -60,7 +59,6 @@ impl Viewport {
             price_scale_bottom_margin: DEFAULT_PRICE_SCALE_MARGIN,
             price_scale_locked: false,
             price_scale_inverted: false,
-            lock_visible_time_range_on_resize: false,
         }
     }
 
@@ -296,11 +294,12 @@ impl Viewport {
     }
 
     pub fn lock_visible_time_range_on_resize(&self) -> bool {
-        self.lock_visible_time_range_on_resize
+        self.horizontal.lock_visible_time_range_on_resize()
     }
 
     pub fn set_lock_visible_time_range_on_resize(&mut self, enabled: bool) {
-        self.lock_visible_time_range_on_resize = enabled;
+        self.horizontal
+            .set_lock_visible_time_range_on_resize(enabled);
     }
 
     pub fn resize_horizontal(
@@ -309,12 +308,11 @@ impl Viewport {
         next_width: f64,
         last_logical_index: Option<usize>,
     ) -> bool {
-        self.lock_visible_time_range_on_resize
-            && self.horizontal.resize_preserving_visible_range(
-                previous_width,
-                next_width,
-                last_logical_index,
-            )
+        self.horizontal.resize_on_container_change(
+            previous_width,
+            next_width,
+            last_logical_index,
+        )
     }
 
     pub fn right_offset(&self) -> f64 {
