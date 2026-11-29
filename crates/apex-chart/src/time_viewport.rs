@@ -236,6 +236,47 @@ mod tests {
         assert!((viewport.logical_to_screen(42.5, 800.0) - 400.0).abs() < 1e-8);
     }
 
+
+    #[test]
+    fn horizontal_pan_moves_the_logical_view_by_pixel_delta() {
+        let mut viewport = TimeViewport::new();
+        viewport.pan(40.0);
+        assert_eq!(viewport.offset(), 2.0);
+        assert_eq!(viewport.logical_to_screen(0.0, 800.0), 440.0);
+    }
+
+    #[test]
+    fn data_zoom_limit_does_not_change_configured_zoom_limits() {
+        let mut viewport = TimeViewport::new();
+        viewport.set_zoom(8.0);
+        viewport.clamp_zoom_to_data(20);
+        assert_eq!(viewport.zoom(), 5.0);
+        assert_eq!(viewport.max_zoom(), 10.0);
+    }
+
+    #[test]
+    fn reset_restores_default_horizontal_state_without_changing_limits() {
+        let mut viewport = TimeViewport::new();
+        viewport.set_zoom_limits(0.5, 8.0);
+        viewport.set_zoom(3.0);
+        viewport.set_offset(-12.0);
+        viewport.reset();
+        assert_eq!(viewport.zoom(), 1.0);
+        assert_eq!(viewport.offset(), 0.0);
+        assert_eq!(viewport.min_zoom(), 0.5);
+        assert_eq!(viewport.max_zoom(), 8.0);
+    }
+
+    #[test]
+    fn visible_range_keeps_fractional_and_out_of_data_logical_bounds() {
+        let mut viewport = TimeViewport::new();
+        viewport.set_zoom(2.0);
+        viewport.set_offset(4.25);
+        let range = viewport.visible_range(800.0).unwrap();
+        assert!(range.from() < 0.0);
+        assert!(range.to() < 0.0);
+    }
+
     #[test]
     fn invalid_operations_do_not_mutate_state() {
         let mut viewport = TimeViewport::new();
