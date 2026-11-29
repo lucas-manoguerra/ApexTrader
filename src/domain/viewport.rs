@@ -395,7 +395,8 @@ impl Viewport {
             self.max_zoom = self.min_zoom;
         }
 
-        self.time_viewport.set_zoom_limits(self.min_zoom, self.max_zoom);
+        self.time_viewport
+            .set_zoom_limits(self.min_zoom, self.max_zoom);
         self.zoom_y = self.zoom_y.clamp(self.min_zoom, self.max_zoom);
     }
 
@@ -448,7 +449,11 @@ impl Viewport {
             return;
         }
 
-        self.time_viewport.clamp_pan_to_data(candle_count, screen_width, HORIZONTAL_PAN_MARGIN_RATIO);
+        self.time_viewport.clamp_pan_to_data(
+            candle_count,
+            screen_width,
+            HORIZONTAL_PAN_MARGIN_RATIO,
+        );
     }
 
     pub fn clamp_zoom_to_candles(&mut self, candle_count: usize, screen_width: f64) {
@@ -546,7 +551,8 @@ impl Viewport {
 
         let cursor_from_center_y = center_y_px - screen_height / 2.0;
 
-        self.time_viewport.zoom_to_at(new_zoom_x, center_x, screen_width);
+        self.time_viewport
+            .zoom_to_at(new_zoom_x, center_x, screen_width);
         let vertical_direction = if self.price_scale_inverted { -1.0 } else { 1.0 };
         self.offset_y += vertical_direction
             * (cursor_from_center_y / screen_height)
@@ -672,7 +678,8 @@ impl Viewport {
         if !logical_index.is_finite() || !screen_width.is_finite() || screen_width <= 0.0 {
             return screen_width / 2.0;
         }
-        self.time_viewport.logical_to_screen(logical_index, screen_width)
+        self.time_viewport
+            .logical_to_screen(logical_index, screen_width)
     }
 
     pub fn screen_to_logical(&self, screen_x: f64, screen_width: f64) -> f64 {
@@ -714,7 +721,8 @@ impl Viewport {
             return false;
         }
 
-        self.time_viewport.fit_logical_range(first_logical, last_logical, screen_width)
+        self.time_viewport
+            .fit_logical_range(first_logical, last_logical, screen_width)
     }
 
     pub fn screen_x_to_data(&self, screen_x: f64, screen_width: f64, candle_count: usize) -> usize {
@@ -834,8 +842,16 @@ impl Viewport {
             return transforms::VisibleRange::empty();
         }
 
-        let first = self.time_viewport.screen_to_logical(0.0, screen_width).ceil().max(0.0) as usize;
-        let last = self.time_viewport.screen_to_logical(screen_width, screen_width).floor().min(candle_count as f64 - 1.0) as usize;
+        let first = self
+            .time_viewport
+            .screen_to_logical(0.0, screen_width)
+            .ceil()
+            .max(0.0) as usize;
+        let last = self
+            .time_viewport
+            .screen_to_logical(screen_width, screen_width)
+            .floor()
+            .min(candle_count as f64 - 1.0) as usize;
 
         if first > last {
             return transforms::VisibleRange::empty();
