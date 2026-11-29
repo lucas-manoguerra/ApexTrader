@@ -1107,27 +1107,14 @@ mod tests {
         );
     }
 
-    fn minute_points(
-        start_ms: i64,
-        interval_ms: i64,
-        count: usize,
-    ) -> Vec<apex_chart::series::CandlestickPoint> {
-        use crate::domain::candle::Candle;
+    fn minute_points(start_ms: i64, interval_ms: i64, count: usize) -> Vec<apex_chart::series::CandlestickPoint> {
         use apex_chart::series::CandlestickPoint;
-        use crate::domain::chart::time_point::TimePoint;
-
-        let candle = Candle::new(100.0, 101.0, 99.0, 100.5, 1_000.0).expect("vela válida");
-        (0..count)
-            .map(|index| {
-                let open_time_ms = start_ms + index as i64 * interval_ms;
-                let time_point =
-                    TimePoint::new(open_time_ms, open_time_ms + interval_ms, interval_ms)
-                        .expect("intervalo válido");
-                let mut point = ChartDataPoint::new(candle, time_point);
-                point.logical_index = Some(index);
-                point
-            })
-            .collect()
+        use apex_chart::time_point::TimePoint;
+        (0..count).map(|index| {
+            let open_time_ms = start_ms + index as i64 * interval_ms;
+            let time = TimePoint::new(open_time_ms, open_time_ms + interval_ms, interval_ms).unwrap();
+            CandlestickPoint::new(time, 100.0, 101.0, 99.0, 100.5).unwrap()
+        }).collect()
     }
 
     #[test]
@@ -1221,39 +1208,22 @@ mod tests {
 
     #[test]
     fn crosshair_time_label_interpolates_irregular_time_intervals() {
-        use crate::domain::candle::Candle;
         use apex_chart::series::CandlestickPoint;
-        use crate::domain::chart::time_point::TimePoint;
-
-        let candle = Candle::new(100.0, 105.0, 99.0, 103.0, 1_000.0).unwrap();
+        use apex_chart::time_point::TimePoint;
         let points = [
-            ChartDataPoint::new(candle, TimePoint::new(0, 60_000, 60_000).unwrap()),
-            ChartDataPoint::new(
-                candle,
-                TimePoint::new(3_600_000, 3_660_000, 60_000).unwrap(),
-            ),
-            ChartDataPoint::new(
-                candle,
-                TimePoint::new(7_200_000, 7_260_000, 60_000).unwrap(),
-            ),
+            CandlestickPoint::new(TimePoint::new(0, 60_000, 60_000).unwrap(), 100.0, 105.0, 99.0, 103.0).unwrap(),
+            CandlestickPoint::new(TimePoint::new(3_600_000, 3_660_000, 60_000).unwrap(), 100.0, 105.0, 99.0, 103.0).unwrap(),
+            CandlestickPoint::new(TimePoint::new(7_200_000, 7_260_000, 60_000).unwrap(), 100.0, 105.0, 99.0, 103.0).unwrap(),
         ];
-
         assert_eq!(time_label_at_logical(&points, 0.5), "01/01 00:30");
         assert_eq!(time_label_at_logical(&points, 1.5), "01/01 01:30");
     }
 
     #[test]
     fn crosshair_time_label_clamps_to_history_and_handles_invalid_input() {
-        use crate::domain::candle::Candle;
         use apex_chart::series::CandlestickPoint;
-        use crate::domain::chart::time_point::TimePoint;
-
-        let candle = Candle::new(100.0, 105.0, 99.0, 103.0, 1_000.0).unwrap();
-        let points = [ChartDataPoint::new(
-            candle,
-            TimePoint::new(0, 60_000, 60_000).unwrap(),
-        )];
-
+        use apex_chart::time_point::TimePoint;
+        let points = [CandlestickPoint::new(TimePoint::new(0, 60_000, 60_000).unwrap(), 100.0, 105.0, 99.0, 103.0).unwrap()];
         assert_eq!(time_label_at_logical(&points, -10.0), "01/01 00:00");
         assert_eq!(time_label_at_logical(&points, 10.0), "01/01 00:00");
         assert_eq!(time_label_at_logical(&points, f64::NAN), "");
