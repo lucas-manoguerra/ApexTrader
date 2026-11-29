@@ -32,7 +32,7 @@ proptest! {
         let screen_width = 1920.0f64;
         let candle_count = 100usize;
 
-        let screen_x = viewport.data_x_to_screen(idx, screen_width);
+        let screen_x = viewport.data_x_to_screen(idx, Some(candle_count - 1), screen_width);
         let recovered = viewport.screen_x_to_data(screen_x, screen_width, candle_count);
 
         assert_eq!(recovered, idx);
