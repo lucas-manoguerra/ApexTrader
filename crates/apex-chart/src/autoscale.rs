@@ -42,8 +42,8 @@ pub fn calculate_visible_price_range(
         return Ok(AutoscaleResult::Empty);
     };
 
-    let first_index = *indices.start() as f64;
-    let last_index = *indices.end() as f64;
+    let first_index = *indices.start();
+    let last_index = *indices.end();
     let mut bounds: Option<(f64, f64)> = None;
 
     for series in collection.iter() {
@@ -98,12 +98,12 @@ pub fn calculate_visible_price_range(
 fn is_in_logical_range(
     collection: &SeriesCollection,
     timestamp_ms: i64,
-    first_index: f64,
-    last_index: f64,
+    first_index: usize,
+    last_index: usize,
 ) -> bool {
     collection
         .time_scale()
-        .time_to_logical(timestamp_ms)
+        .logical_index(timestamp_ms)
         .is_some_and(|index| (first_index..=last_index).contains(&index))
 }
 
@@ -211,6 +211,27 @@ mod tests {
             ),
             Ok(AutoscaleResult::Range(
                 PriceScaleRange::new(4.0, 31.0).unwrap()
+            ))
+        );
+    }
+
+    #[test]
+    fn narrow_fractional_ranges_include_adjacent_logical_points() {
+        let collection = collection_with_candles(vec![
+            candle(0, 10.0, 11.0, 9.0, 10.0),
+            candle(1, 20.0, 21.0, 19.0, 20.0),
+            candle(2, 30.0, 31.0, 29.0, 30.0),
+        ]);
+
+        assert_eq!(
+            calculate_visible_price_range(
+                &collection,
+                LogicalRange::new(1.2, 1.8).unwrap(),
+                CandlestickAutoscaleMode::HighLow,
+                None
+            ),
+            Ok(AutoscaleResult::Range(
+                PriceScaleRange::new(19.0, 21.0).unwrap()
             ))
         );
     }
