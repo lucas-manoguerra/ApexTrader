@@ -1,8 +1,9 @@
 use crate::domain::viewport::Viewport;
 use crate::errors::ChartError;
 use apex_chart::histogram::{HistogramPoint, HistogramSeries};
-use apex_chart::series::{CandlestickPoint, CandlestickSeries, SeriesId};
 use apex_chart::chart_model::ChartModel;
+use apex_chart::series::{CandlestickPoint, CandlestickSeries, SeriesId};
+use apex_chart::series_collection::SeriesCollection;
 use apex_chart::time_scale::TimeScale;
 
 const CANDLESTICK_SERIES_ID: SeriesId = SeriesId::new(1);
