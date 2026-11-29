@@ -499,7 +499,6 @@ mod tests {
         assert!(!right.inverted());
         assert_eq!(right.side(), PriceScaleSide::Right);
     }
-}
     #[test]
     fn linear_logarithmic_and_percentage_types_round_trip() {
         for price in [0.01, 1.0, 42.5, 100.0, 1_000_000.0] {
@@ -527,4 +526,4 @@ mod tests {
         assert_eq!(PriceScaleType::Logarithmic.from_scale_value(f64::MAX, None), None);
         assert_eq!(PriceScaleType::Linear.from_scale_value(f64::INFINITY, None), None);
     }
-
+}
