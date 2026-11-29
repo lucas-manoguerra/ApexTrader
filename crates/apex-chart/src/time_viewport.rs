@@ -3,7 +3,7 @@ use crate::logical_range::LogicalRange;
 const DEFAULT_MIN_ZOOM: f64 = 0.1;
 const DEFAULT_MAX_ZOOM: f64 = 10.0;
 const MAX_CANDLE_ZOOM: f64 = 5.0;
-const CANDLE_SPACING_BASE: f64 = 20.0;
+pub const CANDLE_SPACING_BASE: f64 = 20.0;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct TimeViewport {
@@ -50,6 +50,11 @@ impl TimeViewport {
         self.min_zoom = min_zoom;
         self.max_zoom = max_zoom;
         self.zoom = self.zoom.clamp(min_zoom, max_zoom);
+    }
+
+    pub fn reset(&mut self) {
+        self.zoom = 1.0;
+        self.offset = 0.0;
     }
 
     pub fn set_zoom(&mut self, zoom: f64) {
@@ -108,12 +113,10 @@ impl TimeViewport {
         if !screen_width.is_finite() || screen_width <= 0.0 {
             return None;
         }
-        let half_width = screen_width / 2.0;
-        let spacing = self.spacing();
         LogicalRange::new(
             self.screen_to_logical(0.0, screen_width),
             self.screen_to_logical(screen_width, screen_width),
-        ).or_else(|| LogicalRange::new((-half_width / spacing) - self.offset, (half_width / spacing) - self.offset))
+        )
     }
 
     pub fn fit_logical_range(&mut self, first: f64, last: f64, screen_width: f64) -> bool {
