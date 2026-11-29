@@ -2,7 +2,7 @@ use crate::chart::layout::{ChartLayout, Rect};
 use crate::domain::transforms::ScreenPoint;
 use crate::domain::viewport::Viewport;
 use apex_chart::histogram::HistogramPoint;
-use apex_chart::rendering::{CandleRender, RenderColor, RenderGeometry, RenderVertex, VolumeBarRender};
+use apex_chart::rendering::{CandleRender, RenderColor, VolumeBarRender};
 use apex_chart::series::CandlestickPoint;
 
 #[derive(Debug, Clone, Default)]
