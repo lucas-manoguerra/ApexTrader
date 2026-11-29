@@ -170,8 +170,9 @@ impl ChartState {
         let Some(logical_index) = self.time_scale().time_to_logical(timestamp_ms) else {
             return false;
         };
+        let last_logical_index = self.last_logical_index();
         self.viewport
-            .center_on_logical(logical_index, self.last_logical_index(), screen_width)
+            .center_on_logical(logical_index, last_logical_index, screen_width)
     }
 
     pub fn fit_time_range(
@@ -186,8 +187,9 @@ impl ChartState {
         else {
             return false;
         };
+        let last_logical_index = self.last_logical_index();
         self.viewport
-            .fit_logical_range(first, last, self.last_logical_index(), screen_width)
+            .fit_logical_range(first, last, last_logical_index, screen_width)
     }
 
     pub fn visible_time_range(&self, screen_width: f64) -> Option<(i64, i64)> {
