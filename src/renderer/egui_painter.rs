@@ -383,7 +383,7 @@ fn time_axis_ticks(left: f64, right: f64, params: &TimeAxisParams<'_>) -> Vec<Ti
         }
         previous_bucket = Some(bucket);
 
-        let screen_x = params.viewport.logical_to_screen(index as f64, width) + left;
+        let screen_x = params.viewport.logical_to_screen(index as f64, params.logical_count.checked_sub(1), width) + left;
         if screen_x < left + 4.0 || screen_x > right - 4.0 {
             continue;
         }
@@ -945,7 +945,7 @@ impl ChartRenderer for EguiPainterChartRenderer {
                     .unwrap_or_default();
                 let logical_at_cursor = scene
                     .viewport
-                    .screen_to_logical(chart_point.x, layout.plot_width());
+                    .screen_to_logical(chart_point.x, scene.candle_count.checked_sub(1), layout.plot_width());
                 let time_label = time_label_at_logical(scene.candlestick_points, logical_at_cursor);
 
                 let price_axis_left = (layout.price_axis_right.left + ox) as f32;
