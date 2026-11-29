@@ -30,8 +30,9 @@ mod egui_painter;
 mod ir;
 mod wgpu_callback;
 
+pub use apex_chart::scene::{ChartScene, RenderLayer};
 pub use egui_painter::EguiPainterChartRenderer;
-pub use ir::{ChartScene, RenderFrame, RenderLayer};
+pub use ir::RenderFrame;
 
 pub use apex_chart::scene::{
     CrosshairRender, InvalidationMask, InvalidationReason, PriceAxisLabel, TimeAxisLabel,

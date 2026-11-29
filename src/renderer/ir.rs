@@ -1,19 +1,9 @@
 use crate::chart::layout::{ChartLayout, Rect};
-use crate::domain::transforms::ScreenPoint;
-use apex_chart::histogram::HistogramPoint;
-use apex_chart::rendering::{CandleRender, VolumeBarRender};
-use apex_chart::scene::{CrosshairRender, InvalidationMask, PriceAxisLabel, TimeAxisLabel};
-use apex_chart::series::CandlestickPoint;
-use apex_chart::series_rendering::{SeriesRenderContext, build_series_render_data};
+use apex_chart::coordinates::ScreenPoint;
 
-#[derive(Debug, Clone, Default)]
-pub struct RenderLayer {
-    pub candles: Vec<CandleRender>,
-    pub volume_bars: Vec<VolumeBarRender>,
-    pub price_axis_labels: Vec<PriceAxisLabel>,
-    pub time_axis_labels: Vec<TimeAxisLabel>,
-    pub crosshair: Option<CrosshairRender>,
-}
+use apex_chart::scene::{ChartScene, RenderLayer};
+
+use apex_chart::series_rendering::{SeriesRenderContext, build_series_render_data};
 
 #[derive(Debug, Clone)]
 pub struct RenderFrame {
@@ -45,50 +35,6 @@ impl RenderFrame {
             layers,
             crosshair_pos: scene.crosshair_pos,
         }
-    }
-}
-
-#[derive(Debug, Clone)]
-pub struct ChartScene<'a> {
-    pub candlestick_points: &'a [CandlestickPoint],
-    pub histogram_points: &'a [HistogramPoint],
-    pub viewport: apex_chart::scene::ChartViewportSnapshot,
-    pub price_range: f64,
-    pub center_price: f64,
-    pub price_tick_size: f64,
-    pub max_volume: f64,
-    pub candle_count: usize,
-    pub screen_width: f64,
-    pub screen_height: f64,
-    pub crosshair_pos: Option<ScreenPoint>,
-    pub invalidation_mask: InvalidationMask,
-}
-
-impl<'a> ChartScene<'a> {
-    pub fn empty() -> Self {
-        Self {
-            candlestick_points: &[],
-            histogram_points: &[],
-            viewport: apex_chart::scene::ChartViewportSnapshot::new(
-                apex_chart::horizontal_viewport::HorizontalViewport::new(),
-                apex_chart::vertical_viewport::VerticalViewport::new(),
-            ),
-            price_range: 0.0,
-            center_price: 0.0,
-            price_tick_size: 0.01,
-            max_volume: 0.0,
-            candle_count: 0,
-            screen_width: 0.0,
-            screen_height: 0.0,
-            crosshair_pos: None,
-            invalidation_mask: InvalidationMask::none(),
-        }
-    }
-}
-
-impl<'a> Default for ChartScene<'a> {
-    fn default() -> Self {
-        Self::empty()
     }
 }
 
@@ -147,6 +93,9 @@ fn build_series_layer(scene: &ChartScene<'_>, layout: &ChartLayout) -> RenderLay
 #[cfg(test)]
 mod tests {
     use super::*;
+    use apex_chart::histogram::HistogramPoint;
+    use apex_chart::scene::InvalidationMask;
+    use apex_chart::series::CandlestickPoint;
     use apex_chart::time_point::TimePoint;
 
     fn sample_scene<'a>(

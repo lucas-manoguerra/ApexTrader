@@ -1,6 +1,9 @@
-use crate::coordinates::VisibleRange;
+use crate::coordinates::{ScreenPoint, VisibleRange};
+use crate::histogram::HistogramPoint;
 use crate::horizontal_viewport::HorizontalViewport;
 use crate::price_scale::PriceScaleType;
+use crate::rendering::{CandleRender, VolumeBarRender};
+use crate::series::CandlestickPoint;
 use crate::vertical_viewport::VerticalViewport;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -180,5 +183,58 @@ mod tests {
         assert_eq!(InvalidationMask::none().merge(mask), mask);
         assert!(InvalidationMask::none().is_none());
         assert!(!mask.is_none());
+    }
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct RenderLayer {
+    pub candles: Vec<CandleRender>,
+    pub volume_bars: Vec<VolumeBarRender>,
+    pub price_axis_labels: Vec<PriceAxisLabel>,
+    pub time_axis_labels: Vec<TimeAxisLabel>,
+    pub crosshair: Option<CrosshairRender>,
+}
+
+#[derive(Debug, Clone)]
+pub struct ChartScene<'a> {
+    pub candlestick_points: &'a [CandlestickPoint],
+    pub histogram_points: &'a [HistogramPoint],
+    pub viewport: ChartViewportSnapshot,
+    pub price_range: f64,
+    pub center_price: f64,
+    pub price_tick_size: f64,
+    pub max_volume: f64,
+    pub candle_count: usize,
+    pub screen_width: f64,
+    pub screen_height: f64,
+    pub crosshair_pos: Option<ScreenPoint>,
+    pub invalidation_mask: InvalidationMask,
+}
+
+impl<'a> ChartScene<'a> {
+    pub fn empty() -> Self {
+        Self {
+            candlestick_points: &[],
+            histogram_points: &[],
+            viewport: ChartViewportSnapshot::new(
+                HorizontalViewport::new(),
+                VerticalViewport::new(),
+            ),
+            price_range: 0.0,
+            center_price: 0.0,
+            price_tick_size: 0.01,
+            max_volume: 0.0,
+            candle_count: 0,
+            screen_width: 0.0,
+            screen_height: 0.0,
+            crosshair_pos: None,
+            invalidation_mask: InvalidationMask::none(),
+        }
+    }
+}
+
+impl<'a> Default for ChartScene<'a> {
+    fn default() -> Self {
+        Self::empty()
     }
 }
