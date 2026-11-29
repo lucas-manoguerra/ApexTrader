@@ -202,17 +202,14 @@ mod tests {
     }
 
     #[test]
-    fn realtime_updates_convert_to_chart_data_points() {
+    fn realtime_updates_preserve_valid_market_candles() {
         let mut realtime = provider(3);
         let update = realtime.next_update().expect("tick realtime");
-        let point = update
-            .candle
-            .to_chart_data_point()
-            .expect("punto temporal válido");
-
-        assert_eq!(point.time_point.open_time_ms(), update.candle.open_time_ms);
-        assert_eq!(point.time_point.interval_ms(), 60_000);
-        assert_eq!(point.volume(), update.candle.volume);
+        assert!(update.candle.is_valid());
+        assert_eq!(
+            update.candle.close_time_ms - update.candle.open_time_ms,
+            60_000
+        );
     }
 
     #[test]

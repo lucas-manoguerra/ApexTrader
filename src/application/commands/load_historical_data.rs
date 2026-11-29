@@ -31,8 +31,7 @@ impl LoadHistoricalData {
             }
         };
 
-        chart.clear();
-        chart.add_data_points(&result.data_points)?;
+        chart.replace_paired_points(result.candlesticks.clone(), result.histograms.clone())?;
 
         Ok(result)
     }
@@ -41,8 +40,6 @@ impl LoadHistoricalData {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::candle::Candle;
-    use crate::domain::chart::time_point::TimePoint;
     use crate::market::candle::MarketCandle;
     use crate::market::mock::MockMarketDataProvider;
     use std::str::FromStr;
@@ -66,13 +63,20 @@ mod tests {
 
     fn populated_chart() -> ChartState {
         let mut chart = ChartState::new();
-        let candle = Candle::new(100.0, 105.0, 99.0, 103.0, 1_000.0).expect("vela válida");
-        let time = TimePoint::new(0, 60_000, 60_000).expect("intervalo válido");
+        let candle = MarketCandle {
+            symbol: Symbol::from_str("BTC/USDT").unwrap(),
+            open_time_ms: 0,
+            close_time_ms: 60_000,
+            open: 100.0,
+            high: 105.0,
+            low: 99.0,
+            close: 103.0,
+            volume: 1_000.0,
+        };
+        let points = crate::application::chart_adapter::adapt_market_candle(&candle).unwrap();
         chart
-            .add_data_point(crate::domain::chart::chart_data::ChartDataPoint::new(
-                candle, time,
-            ))
-            .expect("punto válido");
+            .upsert_paired_points(points.candlestick, points.histogram)
+            .unwrap();
         chart
     }
 
@@ -85,14 +89,14 @@ mod tests {
         let result = LoadHistoricalData::execute(&mut chart, &provider, symbol, 0, 120_000)
             .expect("carga histórica válida");
 
-        assert_eq!(chart.len(), result.data_points.len());
+        assert_eq!(chart.len(), result.candlesticks.len());
         assert_eq!(
-            chart.data_points()[0].time_point.open_time_ms(),
-            result.data_points[0].time_point.open_time_ms()
+            chart.candlestick_points()[0].timestamp_ms(),
+            result.candlesticks[0].timestamp_ms()
         );
         assert_eq!(
-            chart.data_points()[0].close(),
-            result.data_points[0].close()
+            chart.candlestick_points()[0].close(),
+            result.candlesticks[0].close()
         );
         assert!(result.is_clean());
     }

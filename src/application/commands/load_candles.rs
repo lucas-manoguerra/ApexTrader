@@ -1,8 +1,10 @@
-use crate::domain::chart::chart_data::ChartDataPoint;
+use crate::application::chart_adapter::adapt_market_candle;
 use crate::market::cancellation::CancellationToken;
 use crate::market::errors::MarketError;
 use crate::market::provider::MarketDataProvider;
 use crate::market::symbol::Symbol;
+use apex_chart::histogram::HistogramPoint;
+use apex_chart::series::CandlestickPoint;
 
 #[derive(Debug, Clone)]
 pub struct IngestionRejection {
@@ -13,7 +15,8 @@ pub struct IngestionRejection {
 
 #[derive(Debug)]
 pub struct LoadCandlesResult {
-    pub data_points: Vec<ChartDataPoint>,
+    pub candlesticks: Vec<CandlestickPoint>,
+    pub histograms: Vec<HistogramPoint>,
     pub rejected: Vec<IngestionRejection>,
     pub symbol: Symbol,
     pub from_ms: i64,
@@ -26,7 +29,7 @@ impl LoadCandlesResult {
     }
 
     pub fn total_received(&self) -> usize {
-        self.data_points.len() + self.rejected.len()
+        self.candlesticks.len() + self.rejected.len()
     }
 }
 
@@ -58,7 +61,8 @@ impl LoadCandles {
         let market_candles =
             provider.fetch_candles_cancellable(symbol.clone(), from_ms, to_ms, cancellation)?;
 
-        let mut data_points = Vec::with_capacity(market_candles.len());
+        let mut candlesticks = Vec::with_capacity(market_candles.len());
+        let mut histograms = Vec::with_capacity(market_candles.len());
         let mut rejected = Vec::new();
         let mut last_open_time: Option<i64> = None;
 
@@ -104,8 +108,11 @@ impl LoadCandles {
                 continue;
             }
 
-            match mc.to_chart_data_point() {
-                Ok(dp) => data_points.push(dp),
+            match adapt_market_candle(mc) {
+                Ok(points) => {
+                    candlesticks.push(points.candlestick);
+                    histograms.push(points.histogram);
+                }
                 Err(e) => {
                     rejected.push(IngestionRejection {
                         index,
@@ -117,7 +124,8 @@ impl LoadCandles {
         }
 
         Ok(LoadCandlesResult {
-            data_points,
+            candlesticks,
+            histograms,
             rejected,
             symbol,
             from_ms,
@@ -172,7 +180,8 @@ mod tests {
 
         let result = LoadCandles::execute(&provider, symbol, 0, 120_000).expect("velas cargadas");
 
-        assert!(!result.data_points.is_empty());
+        assert!(!result.candlesticks.is_empty());
+        assert_eq!(result.candlesticks.len(), result.histograms.len());
         assert_eq!(result.symbol.as_string(), "BTC/USDT");
         assert_eq!(result.from_ms, 0);
         assert_eq!(result.to_ms, 120_000);
@@ -181,12 +190,12 @@ mod tests {
             "no debería haber rechazos con datos mock válidos"
         );
 
-        for dp in &result.data_points {
-            assert!(dp.open().is_finite());
-            assert!(dp.high().is_finite());
-            assert!(dp.low().is_finite());
-            assert!(dp.close().is_finite());
-            assert!(dp.time_point.open_time_ms() >= 0);
+        for point in &result.candlesticks {
+            assert!(point.open().is_finite());
+            assert!(point.high().is_finite());
+            assert!(point.low().is_finite());
+            assert!(point.close().is_finite());
+            assert!(point.timestamp_ms() >= 0);
         }
     }
 
@@ -197,11 +206,13 @@ mod tests {
 
         let result = LoadCandles::execute(&provider, symbol, 0, 120_000).expect("velas cargadas");
 
-        assert_eq!(result.data_points[0].time_point.open_time_ms(), 0);
+        assert_eq!(result.candlesticks[0].timestamp_ms(), 0);
+        assert_eq!(result.histograms[0].timestamp_ms(), 0);
+        assert_eq!(result.candlesticks.len(), result.histograms.len());
 
-        for w in result.data_points.windows(2) {
+        for w in result.candlesticks.windows(2) {
             assert!(
-                w[0].time_point.open_time_ms() < w[1].time_point.open_time_ms(),
+                w[0].timestamp_ms() < w[1].timestamp_ms(),
                 "puntos de datos ordenados por tiempo ascendente"
             );
         }
@@ -222,7 +233,7 @@ mod tests {
         let result = LoadCandles::execute(&provider, symbol, 0, 60_000)
             .expect("la ingestión debe informar rechazos sin abortar");
 
-        assert_eq!(result.data_points.len(), 1);
+        assert_eq!(result.candlesticks.len(), 1);
         assert_eq!(result.rejected.len(), 3);
         assert!(result.rejected[0].reason.contains("vela inválida"));
         assert!(

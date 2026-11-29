@@ -1,5 +1,6 @@
+use apex_chart::histogram::HistogramPoint;
+use apex_chart::series::CandlestickPoint;
 use apex_trader::domain::candle::Candle;
-use apex_trader::domain::chart::chart_data::ChartDataPoint;
 use apex_trader::domain::chart::time_point::TimePoint;
 use apex_trader::domain::chart_state::ChartState;
 use apex_trader::domain::viewport::Viewport;
@@ -14,16 +15,17 @@ fn candle_is_pure_domain_type() {
 }
 
 #[test]
-fn chart_state_lends_data_points_and_viewport() {
+fn chart_state_lends_typed_series_and_viewport() {
     let mut chart = ChartState::new();
-    let candle = Candle::new(1.0, 2.0, 0.5, 1.5, 100.0).expect("vela válida debe aceptarse");
     let tp = TimePoint::new(0, 60_000, 60_000).expect("intervalo válido");
+    let candlestick = CandlestickPoint::new(tp, 1.0, 2.0, 0.5, 1.5).expect("vela válida");
+    let histogram = HistogramPoint::new(tp, 100.0).expect("volumen válido");
     chart
-        .add_data_point(ChartDataPoint::new(candle, tp))
-        .expect("punto de datos válido debe agregarse");
+        .upsert_paired_points(candlestick, histogram)
+        .expect("series emparejadas válidas");
 
-    let points = chart.data_points();
-    assert_eq!(points.len(), 1);
+    assert_eq!(chart.candlestick_points().len(), 1);
+    assert_eq!(chart.histogram_points().len(), 1);
 
     let viewport = chart.viewport();
 
@@ -45,9 +47,10 @@ fn chart_state_rejects_non_finite_prices() {
     let result = Candle::new(f64::NAN, 2.0, 0.5, 1.5, 0.0);
     assert!(result.is_err());
 
-    let valid = Candle::new(1.0, 2.0, 0.5, 1.5, 100.0).expect("vela válida");
     let tp = TimePoint::new(0, 60_000, 60_000).expect("intervalo válido");
-    assert!(chart.add_data_point(ChartDataPoint::new(valid, tp)).is_ok());
+    let valid = CandlestickPoint::new(tp, 1.0, 2.0, 0.5, 1.5).expect("vela válida");
+    let histogram = HistogramPoint::new(tp, 100.0).expect("volumen válido");
+    assert!(chart.upsert_paired_points(valid, histogram).is_ok());
 }
 
 #[test]

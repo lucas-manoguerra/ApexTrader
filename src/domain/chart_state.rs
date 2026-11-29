@@ -1,100 +1,175 @@
-use crate::domain::chart::chart_data::ChartDataPoint;
-use crate::domain::chart::time_scale::TimeScale;
 use crate::domain::viewport::Viewport;
 use crate::errors::ChartError;
+use apex_chart::histogram::{HistogramPoint, HistogramSeries};
+use apex_chart::series::{CandlestickPoint, CandlestickSeries, SeriesId};
+use apex_chart::series_collection::SeriesCollection;
+use apex_chart::time_scale::TimeScale;
+
+const CANDLESTICK_SERIES_ID: SeriesId = SeriesId::new(1);
+const HISTOGRAM_SERIES_ID: SeriesId = SeriesId::new(2);
 
 pub struct ChartState {
-    data_points: Vec<ChartDataPoint>,
+    series: SeriesCollection,
     viewport: Viewport,
-    time_scale: TimeScale,
     data_revision: u64,
 }
 
 impl ChartState {
     pub fn new() -> Self {
-        tracing::debug!("Creando ChartState vacío");
+        let mut series = SeriesCollection::new();
+        series
+            .add_series(CandlestickSeries::new(CANDLESTICK_SERIES_ID))
+            .expect("identidad de serie OHLC única");
+        series
+            .add_histogram_series(HistogramSeries::new(HISTOGRAM_SERIES_ID))
+            .expect("identidad de serie de volumen única");
         Self {
-            data_points: Vec::new(),
+            series,
             viewport: Viewport::new(),
-            time_scale: TimeScale::new(),
             data_revision: 0,
         }
     }
 
-    pub fn add_data_point(&mut self, data_point: ChartDataPoint) -> Result<(), ChartError> {
-        tracing::debug!(
-            "Agregando punto de datos: open={:.2}, high={:.2}, low={:.2}, close={:.2}, tiempo={}",
-            data_point.open(),
-            data_point.high(),
-            data_point.low(),
-            data_point.close(),
-            data_point.time_point.open_time_ms()
-        );
+    fn register_series(&mut self) -> Result<(), ChartError> {
+        self.series
+            .add_series(CandlestickSeries::new(CANDLESTICK_SERIES_ID))?;
+        self.series
+            .add_histogram_series(HistogramSeries::new(HISTOGRAM_SERIES_ID))?;
+        Ok(())
+    }
 
-        let timestamp_ms = data_point.time_point.open_time_ms();
-        match self
-            .data_points
-            .binary_search_by_key(&timestamp_ms, |point| point.time_point.open_time_ms())
-        {
-            Ok(index) => {
-                let mut updated_point = data_point;
-                updated_point.logical_index = Some(index);
-                self.data_points[index] = updated_point;
+    pub fn candlestick_series_id(&self) -> SeriesId {
+        CANDLESTICK_SERIES_ID
+    }
+    pub fn histogram_series_id(&self) -> SeriesId {
+        HISTOGRAM_SERIES_ID
+    }
+
+    pub fn candlestick_points(&self) -> &[CandlestickPoint] {
+        match self.series.series(CANDLESTICK_SERIES_ID) {
+            Some(apex_chart::series_collection::ChartSeriesRef::Candlestick(series)) => {
+                series.points()
             }
-            Err(index) if index == self.data_points.len() => {
-                if self.time_scale.push(timestamp_ms) {
-                    let mut appended_point = data_point;
-                    appended_point.logical_index = Some(self.data_points.len());
-                    self.data_points.push(appended_point);
-                } else {
-                    self.data_points.insert(index, data_point);
-                    self.rebuild_time_scale();
-                }
-            }
-            Err(index) => {
-                self.data_points.insert(index, data_point);
-                self.rebuild_time_scale();
-            }
+            _ => &[],
         }
+    }
+
+    pub fn histogram_points(&self) -> &[HistogramPoint] {
+        match self.series.series(HISTOGRAM_SERIES_ID) {
+            Some(apex_chart::series_collection::ChartSeriesRef::Histogram(series)) => {
+                series.points()
+            }
+            _ => &[],
+        }
+    }
+
+    pub fn replace_paired_points(
+        &mut self,
+        candlesticks: Vec<CandlestickPoint>,
+        histograms: Vec<HistogramPoint>,
+    ) -> Result<(), ChartError> {
+        if candlesticks.is_empty() && histograms.is_empty() && self.is_empty() {
+            return Ok(());
+        }
+        self.series.replace_paired_points(
+            CANDLESTICK_SERIES_ID,
+            candlesticks,
+            HISTOGRAM_SERIES_ID,
+            histograms,
+        )?;
         self.data_revision = self.data_revision.wrapping_add(1);
         Ok(())
     }
 
-    pub fn add_data_points(&mut self, data_points: &[ChartDataPoint]) -> Result<(), ChartError> {
-        if data_points.is_empty() {
+    pub fn merge_paired_points(
+        &mut self,
+        candlesticks: Vec<CandlestickPoint>,
+        histograms: Vec<HistogramPoint>,
+    ) -> Result<(), ChartError> {
+        if candlesticks.len() != histograms.len() {
+            return Err(ChartError::MismatchedSeriesLengths {
+                candlesticks: candlesticks.len(),
+                histograms: histograms.len(),
+            });
+        }
+        if candlesticks.is_empty() && self.is_empty() {
             return Ok(());
         }
-        self.data_points.extend_from_slice(data_points);
-        self.rebuild_time_scale();
+        use std::collections::BTreeMap;
+
+        if self.candlestick_points().len() != self.histogram_points().len() {
+            return Err(ChartError::MismatchedSeriesLengths {
+                candlesticks: self.candlestick_points().len(),
+                histograms: self.histogram_points().len(),
+            });
+        }
+        let mut merged = BTreeMap::new();
+        for (candlestick, histogram) in self
+            .candlestick_points()
+            .iter()
+            .copied()
+            .zip(self.histogram_points().iter().copied())
+        {
+            merged.insert(candlestick.timestamp_ms(), (candlestick, histogram));
+        }
+        for (candlestick, histogram) in candlesticks.into_iter().zip(histograms) {
+            merged.insert(candlestick.timestamp_ms(), (candlestick, histogram));
+        }
+        let (candlesticks, histograms): (Vec<_>, Vec<_>) = merged.into_values().unzip();
+        self.replace_paired_points(candlesticks, histograms)
+    }
+
+    pub fn upsert_paired_points(
+        &mut self,
+        candlestick: CandlestickPoint,
+        histogram: HistogramPoint,
+    ) -> Result<(), ChartError> {
+        self.series.upsert_paired_points(
+            CANDLESTICK_SERIES_ID,
+            candlestick,
+            HISTOGRAM_SERIES_ID,
+            histogram,
+        )?;
+        self.data_revision = self.data_revision.wrapping_add(1);
+        Ok(())
+    }
+
+    pub fn update_last_paired_points(
+        &mut self,
+        candlestick: CandlestickPoint,
+        histogram: HistogramPoint,
+    ) -> Result<(), ChartError> {
+        self.series.update_last_paired_points(
+            CANDLESTICK_SERIES_ID,
+            candlestick,
+            HISTOGRAM_SERIES_ID,
+            histogram,
+        )?;
         self.data_revision = self.data_revision.wrapping_add(1);
         Ok(())
     }
 
     pub fn clear(&mut self) {
-        if !self.data_points.is_empty() {
-            self.data_points.clear();
-            self.time_scale = TimeScale::new();
-            self.data_revision = self.data_revision.wrapping_add(1);
+        if self.is_empty() {
+            return;
         }
+        self.series.clear();
+        self.register_series()
+            .expect("las identidades estables de series deben permanecer únicas");
+        self.data_revision = self.data_revision.wrapping_add(1);
     }
 
-    pub fn data_points(&self) -> &[ChartDataPoint] {
-        tracing::trace!(
-            "Prestando {} puntos de datos al llamante",
-            self.data_points.len()
-        );
-        &self.data_points
+    pub fn series_collection(&self) -> &SeriesCollection {
+        &self.series
     }
-
     pub fn time_scale(&self) -> &TimeScale {
-        &self.time_scale
+        self.series.time_scale()
     }
 
     pub fn center_on_time(&mut self, timestamp_ms: i64) -> bool {
-        let Some(logical_index) = self.time_scale.time_to_logical(timestamp_ms) else {
+        let Some(logical_index) = self.time_scale().time_to_logical(timestamp_ms) else {
             return false;
         };
-
         self.viewport.center_on_logical(logical_index)
     }
 
@@ -105,12 +180,11 @@ impl ChartState {
         screen_width: f64,
     ) -> bool {
         let Some((first, last)) = self
-            .time_scale
+            .time_scale()
             .time_range_to_logical_range(start_time_ms, end_time_ms)
         else {
             return false;
         };
-
         self.viewport.fit_logical_range(first, last, screen_width)
     }
 
@@ -118,64 +192,30 @@ impl ChartState {
         if !screen_width.is_finite() || screen_width <= 0.0 {
             return None;
         }
-
         let visible = self
             .viewport
-            .visible_range(self.time_scale.len(), screen_width);
+            .visible_range(self.time_scale().len(), screen_width);
         if visible.is_empty() {
             return None;
         }
-
-        self.time_scale
+        self.time_scale()
             .logical_range_to_time_range(visible.first as f64, visible.last as f64)
     }
 
-    fn rebuild_time_scale(&mut self) {
-        self.data_points
-            .sort_by_key(|point| point.time_point.open_time_ms());
-
-        let mut unique_points: Vec<ChartDataPoint> = Vec::with_capacity(self.data_points.len());
-        for point in self.data_points.drain(..) {
-            if let Some(previous) = unique_points.last_mut()
-                && previous.time_point.open_time_ms() == point.time_point.open_time_ms()
-            {
-                *previous = point;
-                continue;
-            }
-            unique_points.push(point);
-        }
-        self.data_points = unique_points;
-
-        self.time_scale.rebuild(
-            self.data_points
-                .iter()
-                .map(|point| point.time_point.open_time_ms()),
-        );
-        for (index, point) in self.data_points.iter_mut().enumerate() {
-            point.logical_index = Some(index);
-        }
-    }
-
     pub fn viewport(&self) -> &Viewport {
-        tracing::trace!("Prestando viewport al renderer");
         &self.viewport
     }
-
     pub fn viewport_mut(&mut self) -> &mut Viewport {
-        tracing::trace!("Prestando viewport mutable para input de usuario");
         &mut self.viewport
     }
-
     pub fn data_revision(&self) -> u64 {
         self.data_revision
     }
-
     pub fn len(&self) -> usize {
-        self.data_points.len()
+        self.candlestick_points().len()
     }
-
     pub fn is_empty(&self) -> bool {
-        self.data_points.is_empty()
+        self.candlestick_points().is_empty()
     }
 }
 
@@ -188,244 +228,110 @@ impl Default for ChartState {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::candle::Candle;
-    use crate::domain::chart::time_point::TimePoint;
+    use apex_chart::histogram::HistogramPoint;
+    use apex_chart::series::CandlestickPoint;
+    use apex_chart::time_point::TimePoint;
 
-    #[test]
-    fn data_revision_changes_when_points_are_added_and_cleared() {
-        let mut state = ChartState::new();
-        let initial_revision = state.data_revision();
-
-        let candle = Candle::new(100.0, 105.0, 99.0, 103.0, 1_000.0).unwrap();
-        let time = TimePoint::new(0, 60_000, 60_000).unwrap();
-        state
-            .add_data_point(ChartDataPoint::new(candle, time))
-            .unwrap();
-
-        let after_insert = state.data_revision();
-        assert_ne!(after_insert, initial_revision);
-
-        state.clear();
-        assert_ne!(state.data_revision(), after_insert);
-        assert!(state.is_empty());
+    fn pair(timestamp_ms: i64, close: f64, volume: f64) -> (CandlestickPoint, HistogramPoint) {
+        let time = TimePoint::new(timestamp_ms, timestamp_ms + 60_000, 60_000).unwrap();
+        (
+            CandlestickPoint::new(time, close, close + 2.0, close - 2.0, close + 1.0).unwrap(),
+            HistogramPoint::new(time, volume).unwrap(),
+        )
     }
 
     #[test]
-    fn clearing_an_already_empty_chart_does_not_change_revision() {
-        let mut state = ChartState::new();
-        let initial_revision = state.data_revision();
-
-        state.clear();
-
-        assert_eq!(state.data_revision(), initial_revision);
+    fn chart_state_owns_two_stable_typed_series() {
+        let mut chart = ChartState::new();
+        let candle_id = chart.candlestick_series_id();
+        let histogram_id = chart.histogram_series_id();
+        let (candle, volume) = pair(0, 100.0, 25.0);
+        chart.upsert_paired_points(candle, volume).unwrap();
+        chart.clear();
+        assert_eq!(chart.candlestick_series_id(), candle_id);
+        assert_eq!(chart.histogram_series_id(), histogram_id);
+        assert!(chart.is_empty());
+        assert!(chart.time_scale().is_empty());
     }
 
     #[test]
-    fn updating_the_latest_candle_does_not_rebuild_the_time_scale() {
-        let mut state = ChartState::new();
-        let first_time = TimePoint::new(0, 60_000, 60_000).unwrap();
-        let second_time = TimePoint::new(60_000, 120_000, 60_000).unwrap();
-        let initial = Candle::new(100.0, 105.0, 99.0, 103.0, 1_000.0).unwrap();
-        let update = Candle::new(100.0, 106.0, 98.0, 104.0, 1_500.0).unwrap();
-
-        state
-            .add_data_point(ChartDataPoint::new(initial, first_time))
-            .unwrap();
-        state
-            .add_data_point(ChartDataPoint::new(initial, second_time))
-            .unwrap();
-
-        let timestamps_ptr = state.time_scale().timestamps().as_ptr();
-        let revision = state.data_revision();
-        state
-            .add_data_point(ChartDataPoint::new(update, second_time))
-            .unwrap();
-
-        assert_eq!(state.len(), 2);
-        assert_eq!(state.data_points()[1].close(), 104.0);
-        assert_eq!(state.data_points()[1].volume(), 1_500.0);
-        assert_eq!(state.data_points()[1].logical_index, Some(1));
-        assert_eq!(state.time_scale().timestamps().as_ptr(), timestamps_ptr);
-        assert_eq!(state.time_scale().timestamps(), &[0, 60_000]);
-        assert_eq!(state.data_revision(), revision + 1);
-    }
-
-    #[test]
-    fn appending_realtime_candles_extends_the_time_scale_incrementally() {
-        let mut state = ChartState::new();
-        let candle = Candle::new(100.0, 105.0, 99.0, 103.0, 1_000.0).unwrap();
-        for index in 0..3 {
-            let open_time = index * 60_000;
-            let time = TimePoint::new(open_time, open_time + 60_000, 60_000).unwrap();
-            state
-                .add_data_point(ChartDataPoint::new(candle, time))
-                .unwrap();
-        }
-
-        assert_eq!(state.len(), 3);
-        assert_eq!(state.time_scale().timestamps(), &[0, 60_000, 120_000]);
+    fn paired_realtime_updates_keep_series_and_shared_time_scale_aligned() {
+        let mut chart = ChartState::new();
+        let first = pair(0, 100.0, 25.0);
+        let second = pair(60_000, 101.0, 30.0);
+        chart.upsert_paired_points(first.0, first.1).unwrap();
+        chart.update_last_paired_points(second.0, second.1).unwrap();
+        assert_eq!(chart.candlestick_points().len(), 2);
+        assert_eq!(chart.histogram_points().len(), 2);
+        assert_eq!(chart.time_scale().timestamps(), &[0, 60_000]);
         assert_eq!(
-            state
-                .data_points()
-                .iter()
-                .map(|point| point.logical_index)
-                .collect::<Vec<_>>(),
-            vec![Some(0), Some(1), Some(2)]
+            chart.candlestick_points()[1].timestamp_ms(),
+            chart.histogram_points()[1].timestamp_ms()
         );
     }
 
     #[test]
-    fn add_data_points_stores_all() {
-        let mut state = ChartState::new();
-        let candle1 = Candle::new(100.0, 105.0, 99.0, 103.0, 1000.0).unwrap();
-        let candle2 = Candle::new(103.0, 108.0, 102.0, 106.0, 1200.0).unwrap();
-        let tp1 = TimePoint::new(0, 60_000, 60_000).expect("intervalo válido");
-        let tp2 = TimePoint::new(60_000, 120_000, 60_000).expect("intervalo válido");
-        let points = [
-            ChartDataPoint::new(candle1, tp1),
-            ChartDataPoint::new(candle2, tp2),
-        ];
-
-        assert!(state.add_data_points(&points).is_ok());
-        assert_eq!(state.len(), 2);
-        assert!(!state.is_empty());
-        assert_eq!(state.data_points()[0].open(), 100.0);
-        assert_eq!(state.data_points()[1].close(), 106.0);
-        assert_eq!(state.data_points()[0].time_point.open_time_ms(), 0);
-        assert_eq!(state.data_points()[1].time_point.open_time_ms(), 60_000);
-    }
-    #[test]
-    fn duplicate_timestamps_replace_the_existing_candle_without_duplicate_indices() {
-        let mut state = ChartState::new();
-        let time = TimePoint::new(60_000, 120_000, 60_000).unwrap();
-        let initial = Candle::new(100.0, 105.0, 99.0, 103.0, 1_000.0).unwrap();
-        let updated = Candle::new(103.0, 108.0, 102.0, 107.0, 1_500.0).unwrap();
-
-        state
-            .add_data_point(ChartDataPoint::new(initial, time))
+    fn historical_merge_sorts_and_replaces_both_series_at_matching_timestamps() {
+        let mut chart = ChartState::new();
+        let first = pair(0, 100.0, 25.0);
+        let latest = pair(120_000, 102.0, 40.0);
+        let replacement = pair(120_000, 103.0, 45.0);
+        chart.upsert_paired_points(first.0, first.1).unwrap();
+        chart.upsert_paired_points(latest.0, latest.1).unwrap();
+        let middle = pair(60_000, 101.0, 30.0);
+        chart
+            .merge_paired_points(vec![middle.0, replacement.0], vec![middle.1, replacement.1])
             .unwrap();
-        state
-            .add_data_point(ChartDataPoint::new(updated, time))
-            .unwrap();
-
-        assert_eq!(state.len(), 1);
-        assert_eq!(state.time_scale().len(), 1);
-        assert_eq!(state.data_points()[0].close(), 107.0);
-        assert_eq!(state.data_points()[0].logical_index, Some(0));
+        assert_eq!(chart.time_scale().timestamps(), &[0, 60_000, 120_000]);
+        assert_eq!(chart.candlestick_points()[2].close(), 104.0);
+        assert_eq!(chart.histogram_points()[2].value(), 45.0);
     }
 
     #[test]
-    fn batch_ingestion_sorts_and_keeps_the_last_duplicate_timestamp() {
-        let mut state = ChartState::new();
-        let first = TimePoint::new(0, 60_000, 60_000).unwrap();
-        let middle = TimePoint::new(60_000, 120_000, 60_000).unwrap();
-        let last = TimePoint::new(120_000, 180_000, 60_000).unwrap();
-        let candle_a = Candle::new(100.0, 105.0, 99.0, 103.0, 1_000.0).unwrap();
-        let candle_b = Candle::new(103.0, 108.0, 102.0, 107.0, 1_500.0).unwrap();
-        let candle_c = Candle::new(107.0, 110.0, 106.0, 109.0, 1_800.0).unwrap();
+    fn mismatched_historical_batches_are_rejected_without_mutating_chart() {
+        let mut chart = ChartState::new();
+        let first = pair(0, 100.0, 25.0);
+        chart.upsert_paired_points(first.0, first.1).unwrap();
+        let revision = chart.data_revision();
+        let second = pair(60_000, 101.0, 30.0);
+        assert!(matches!(
+            chart.merge_paired_points(vec![second.0], Vec::new()),
+            Err(ChartError::MismatchedSeriesLengths { .. })
+        ));
+        assert_eq!(chart.data_revision(), revision);
+        assert_eq!(chart.len(), 1);
+    }
 
-        state
-            .add_data_points(&[
-                ChartDataPoint::new(candle_a, last),
-                ChartDataPoint::new(candle_b, first),
-                ChartDataPoint::new(candle_c, last),
-                ChartDataPoint::new(candle_a, middle),
-            ])
+    #[test]
+    fn shared_time_scale_preserves_time_navigation_and_visible_ranges() {
+        let mut chart = ChartState::new();
+        let first = pair(0, 100.0, 25.0);
+        let middle = pair(60_000, 101.0, 30.0);
+        let last = pair(3_600_000, 102.0, 40.0);
+        chart
+            .replace_paired_points(
+                vec![first.0, middle.0, last.0],
+                vec![first.1, middle.1, last.1],
+            )
             .unwrap();
 
-        assert_eq!(state.len(), 3);
-        assert_eq!(state.time_scale().timestamps(), &[0, 60_000, 120_000]);
-        assert_eq!(
-            state
-                .data_points()
-                .iter()
-                .map(|point| point.logical_index)
-                .collect::<Vec<_>>(),
-            vec![Some(0), Some(1), Some(2)]
-        );
-        assert_eq!(state.data_points()[2].close(), 109.0);
+        assert!(chart.center_on_time(1_830_000));
+        assert!((chart.viewport().screen_to_logical(250.0, 500.0) - 1.5).abs() < 1e-10);
+        assert!(chart.fit_time_range(0, 3_600_000, 500.0));
+        assert_eq!(chart.visible_time_range(500.0), Some((0, 3_600_000)));
+        assert_eq!(chart.visible_time_range(f64::NAN), None);
+        assert!(!chart.center_on_time(-1));
+        assert!(!chart.fit_time_range(3_600_001, 4_000_000, 500.0));
     }
 
     #[test]
-    fn chart_state_assigns_stable_logical_indices_in_time_order() {
-        let mut state = ChartState::new();
-        let later = TimePoint::new(120_000, 180_000, 60_000).unwrap();
-        let earlier = TimePoint::new(0, 60_000, 60_000).unwrap();
-        let middle = TimePoint::new(60_000, 120_000, 60_000).unwrap();
-        let candle = Candle::new(100.0, 105.0, 99.0, 103.0, 1_000.0).unwrap();
-
-        state
-            .add_data_points(&[
-                ChartDataPoint::new(candle, later),
-                ChartDataPoint::new(candle, earlier),
-                ChartDataPoint::new(candle, middle),
-            ])
-            .unwrap();
-
-        let points = state.data_points();
-        assert_eq!(points[0].time_point.open_time_ms(), 0);
-        assert_eq!(points[1].time_point.open_time_ms(), 60_000);
-        assert_eq!(points[2].time_point.open_time_ms(), 120_000);
-        assert_eq!(
-            points
-                .iter()
-                .map(|point| point.logical_index)
-                .collect::<Vec<_>>(),
-            vec![Some(0), Some(1), Some(2)]
-        );
-        assert_eq!(state.time_scale().len(), 3);
-    }
-
-    fn chart_with_irregular_times() -> ChartState {
-        let mut state = ChartState::new();
-        let candle = Candle::new(100.0, 105.0, 99.0, 103.0, 1_000.0).unwrap();
-        let points = [
-            ChartDataPoint::new(candle, TimePoint::new(0, 60_000, 60_000).unwrap()),
-            ChartDataPoint::new(candle, TimePoint::new(60_000, 120_000, 60_000).unwrap()),
-            ChartDataPoint::new(
-                candle,
-                TimePoint::new(3_600_000, 3_660_000, 60_000).unwrap(),
-            ),
-            ChartDataPoint::new(
-                candle,
-                TimePoint::new(3_660_000, 3_720_000, 60_000).unwrap(),
-            ),
-        ];
-        state.add_data_points(&points).unwrap();
-        state
-    }
-
-    #[test]
-    fn chart_state_navigates_to_interpolated_historical_time() {
-        let mut state = chart_with_irregular_times();
-
-        assert!(state.center_on_time(1_830_000));
-        assert!((state.viewport().screen_to_logical(250.0, 500.0) - 1.5).abs() < 1e-10);
-        assert!(!state.center_on_time(-1));
-        assert!(!state.center_on_time(3_720_001));
-    }
-
-    #[test]
-    fn chart_state_fits_and_reports_visible_time_range() {
-        let mut state = chart_with_irregular_times();
-
-        assert!(state.fit_time_range(0, 3_660_000, 500.0));
-        let visible = state.visible_time_range(500.0);
-        assert_eq!(visible, Some((0, 3_660_000)));
-        assert_eq!(state.visible_time_range(f64::NAN), None);
-        assert!(!state.fit_time_range(3_720_001, 4_000_000, 500.0));
-        assert!(!state.fit_time_range(3_660_000, 0, 500.0));
-    }
-
-    #[test]
-    fn clearing_chart_also_clears_time_scale() {
-        let mut state = ChartState::new();
-        let candle = Candle::new(100.0, 105.0, 99.0, 103.0, 1_000.0).unwrap();
-        let time = TimePoint::new(0, 60_000, 60_000).unwrap();
-        state
-            .add_data_point(ChartDataPoint::new(candle, time))
-            .unwrap();
-        state.clear();
-        assert!(state.time_scale().is_empty());
+    fn mismatched_point_timestamps_do_not_partially_update_series() {
+        let mut chart = ChartState::new();
+        let first = pair(0, 100.0, 25.0);
+        let second = pair(60_000, 101.0, 30.0);
+        let revision = chart.data_revision();
+        assert!(chart.upsert_paired_points(first.0, second.1).is_err());
+        assert_eq!(chart.data_revision(), revision);
+        assert!(chart.is_empty());
     }
 }

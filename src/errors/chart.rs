@@ -1,4 +1,5 @@
 use crate::domain::candle::Candle;
+use apex_chart::series_collection::SeriesCollectionError;
 
 #[derive(Debug, thiserror::Error)]
 pub enum ChartError {
@@ -13,4 +14,19 @@ pub enum ChartError {
 
     #[error("Índice de vela fuera de rango: {index} >= {len}")]
     CandleIndexOutOfRange { index: usize, len: usize },
+
+    #[error("Las series OHLC y volumen tienen longitudes distintas: {candlesticks} y {histograms}")]
+    MismatchedSeriesLengths {
+        candlesticks: usize,
+        histograms: usize,
+    },
+
+    #[error("Error de colección de series: {0:?}")]
+    SeriesCollection(SeriesCollectionError),
+}
+
+impl From<SeriesCollectionError> for ChartError {
+    fn from(error: SeriesCollectionError) -> Self {
+        Self::SeriesCollection(error)
+    }
 }
