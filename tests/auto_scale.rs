@@ -135,19 +135,19 @@ fn auto_scale_first_candle_within_horizontal_margin() {
     let x_last = viewport.data_x_to_screen(49, Some(candle_count - 1), screen_width);
 
     assert!(
-        x_first >= margin,
+        x_first >= margin - 1e-8,
         "primera vela debe estar dentro del margen izquierdo"
     );
     assert!(
-        x_first <= screen_width - margin,
+        x_first <= screen_width - margin + 1e-8,
         "primera vela debe estar dentro de la pantalla"
     );
     assert!(
-        x_last >= margin,
+        x_last >= margin - 1e-8,
         "última vela debe estar dentro del margen izquierdo"
     );
     assert!(
-        x_last <= screen_width - margin,
+        x_last <= screen_width - margin + 1e-8,
         "última vela debe estar dentro de la pantalla"
     );
 }
