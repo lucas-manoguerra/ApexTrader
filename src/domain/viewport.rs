@@ -468,20 +468,8 @@ impl Viewport {
     }
 
     pub fn clamp_pan_to_candles(&mut self, candle_count: usize, screen_width: f64) {
-        if candle_count == 0 || !screen_width.is_finite() || screen_width <= 0.0 {
-            return;
-        }
-
-        let spacing = self.horizontal.bar_spacing();
-        let last = candle_count.saturating_sub(1) as f64;
-        let min_offset = HORIZONTAL_PAN_MARGIN_RATIO * screen_width / spacing - 0.5 - last;
-        let max_offset = (1.0 - HORIZONTAL_PAN_MARGIN_RATIO) * screen_width / spacing - 0.5;
-        let offset = if min_offset <= max_offset {
-            self.horizontal.right_offset().clamp(min_offset, max_offset)
-        } else {
-            (min_offset + max_offset) / 2.0
-        };
-        self.horizontal.set_right_offset(offset);
+        self.horizontal
+            .clamp_pan_to_data(candle_count, screen_width, HORIZONTAL_PAN_MARGIN_RATIO);
     }
 
     pub fn clamp_zoom_to_candles(&mut self, candle_count: usize, screen_width: f64) {
