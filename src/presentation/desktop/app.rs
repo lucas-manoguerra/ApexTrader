@@ -363,13 +363,13 @@ impl eframe::App for ApexTraderApp {
                         (
                             last_x >= chart_layout.plot_width() * 0.8
                                 && last_x <= chart_layout.plot_width() * 1.05,
-                            viewport.offset_x(),
+                            viewport.right_offset(),
                         )
                     };
                     if was_at_right_edge {
                         self.chart
                             .viewport_mut()
-                            .set_offset_x(current_offset - 1.0);
+                            .set_right_offset(current_offset - 1.0);
                     }
                 }
             }
@@ -492,7 +492,7 @@ impl eframe::App for ApexTraderApp {
                     "Zoom X: {:.2}x | Zoom Y: {:.2}x | Offset: ({:.2}, {:.2})",
                     viewport.zoom_x(),
                     viewport.zoom_y(),
-                    viewport.offset_x(),
+                    viewport.right_offset(),
                     viewport.offset_y()
                 ));
                 ui.separator();
