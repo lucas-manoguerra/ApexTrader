@@ -843,7 +843,7 @@ mod tests {
         let event = InteractionEvent::Scroll(ScrollEvent {
             axis: Some(ScaleAxis::Time),
             delta_x: 0.0,
-            delta_y: 100.0,
+            delta_y: 20.0,
             x: 720.0,
             y: 0.0,
             modifiers: Modifiers::default(),
@@ -855,8 +855,8 @@ mod tests {
         let gentle_factor = gentle_viewport.zoom_x() / 2.0;
         let strong_factor = strong_viewport.zoom_x() / 2.0;
         assert!(strong_factor > gentle_factor);
-        assert!((gentle_factor - 1.02_f64.powf(100.0 / 40.0)).abs() < 1e-12);
-        assert!((strong_factor - 1.16_f64.powf(100.0 / 40.0)).abs() < 1e-12);
+        assert!((gentle_factor - 1.02_f64.powf(20.0 / 40.0)).abs() < 1e-12);
+        assert!((strong_factor - 1.16_f64.powf(20.0 / 40.0)).abs() < 1e-12);
     }
 
     #[test]
