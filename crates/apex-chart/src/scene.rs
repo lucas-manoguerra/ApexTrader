@@ -1,9 +1,11 @@
 use crate::coordinates::{ScreenPoint, VisibleRange};
 use crate::histogram::HistogramPoint;
 use crate::horizontal_viewport::HorizontalViewport;
+use crate::layout::ChartLayout;
 use crate::price_scale::PriceScaleType;
 use crate::rendering::{CandleRender, VolumeBarRender};
 use crate::series::CandlestickPoint;
+use crate::series_rendering::{SeriesRenderContext, build_series_render_data};
 use crate::vertical_viewport::VerticalViewport;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -236,5 +238,59 @@ impl<'a> ChartScene<'a> {
 impl<'a> Default for ChartScene<'a> {
     fn default() -> Self {
         Self::empty()
+    }
+}
+
+impl ChartScene<'_> {
+    pub fn build_series_layer(&self, layout: &ChartLayout) -> RenderLayer {
+        if self.candlestick_points.is_empty()
+            || self.histogram_points.len() != self.candlestick_points.len()
+            || !self.price_range.is_finite()
+            || self.price_range <= 0.0
+            || !self.center_price.is_finite()
+        {
+            return RenderLayer::default();
+        }
+
+        let plot_width = layout.plot_width();
+        let visible = self
+            .viewport
+            .visible_range(self.candle_count.checked_sub(1), plot_width);
+        if visible.is_empty() {
+            return RenderLayer::default();
+        }
+
+        let first_center_x = self.viewport.logical_to_screen(
+            visible.first as f64,
+            self.candle_count.checked_sub(1),
+            plot_width,
+        ) + layout.plot.left;
+        let (candles, volume_bars) = build_series_render_data(
+            self.candlestick_points,
+            self.histogram_points,
+            SeriesRenderContext {
+                visible_range: visible,
+                first_center_x,
+                bar_spacing: self.viewport.candle_spacing(),
+                plot_top: layout.plot.top,
+                plot_height: layout.plot_height(),
+                volume_panel_height: layout.volume_panel.height(),
+                volume_panel_bottom: layout.volume_panel.bottom,
+                price_range: self.price_range,
+                center_scale_value: self.center_price,
+                zoom_y: self.viewport.zoom_y(),
+                offset_y: self.viewport.offset_y(),
+                price_scale_type: self.viewport.price_scale_type(),
+                percentage_base: self.viewport.price_scale_percentage_base(),
+                inverted: self.viewport.price_scale_inverted(),
+                max_volume: self.max_volume,
+            },
+        );
+
+        RenderLayer {
+            candles,
+            volume_bars,
+            ..RenderLayer::default()
+        }
     }
 }
