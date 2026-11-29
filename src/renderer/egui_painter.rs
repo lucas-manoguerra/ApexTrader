@@ -1167,9 +1167,7 @@ mod tests {
         let mut points = minute_points(9 * 3_600_000, 60_000, 20);
         let gap_start = 10 * 3_600_000;
         let gap_points = minute_points(gap_start, 60_000, 20);
-        for (offset, mut point) in gap_points.into_iter().enumerate() {
-            points.push(point);
-        }
+        points.extend(gap_points);
 
         let mut viewport = Viewport::new();
         viewport.set_offset_x(-19.5);
