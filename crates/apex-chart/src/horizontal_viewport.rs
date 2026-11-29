@@ -433,6 +433,38 @@ mod tests {
     }
 
     #[test]
+    fn resize_policy_is_disabled_by_default_and_does_not_change_viewport() {
+        let mut viewport = HorizontalViewport::new();
+        viewport.set_bar_spacing(10.0);
+        viewport.set_right_offset(2.5);
+        let before = viewport;
+
+        assert!(!viewport.lock_visible_time_range_on_resize());
+        assert!(!viewport.resize_on_container_change(800.0, 1_200.0, Some(99)));
+        assert_eq!(viewport, before);
+    }
+
+    #[test]
+    fn enabled_resize_policy_preserves_visible_range_and_survives_reset() {
+        let mut viewport = HorizontalViewport::new();
+        viewport.set_bar_spacing(10.0);
+        viewport.set_right_offset(2.5);
+        viewport.set_lock_visible_time_range_on_resize(true);
+        let before = viewport.visible_range(Some(99), 800.0).unwrap();
+
+        assert!(viewport.resize_on_container_change(800.0, 1_200.0, Some(99)));
+
+        let after = viewport.visible_range(Some(99), 1_200.0).unwrap();
+        assert!((before.from() - after.from()).abs() < 1e-10);
+        assert!((before.to() - after.to()).abs() < 1e-10);
+        assert!(viewport.lock_visible_time_range_on_resize());
+
+        viewport.reset();
+
+        assert!(viewport.lock_visible_time_range_on_resize());
+    }
+
+    #[test]
     fn resize_preserving_visible_range_scales_spacing_without_moving_logical_edges() {
         let mut viewport = HorizontalViewport::new();
         viewport.set_bar_spacing(10.0);
