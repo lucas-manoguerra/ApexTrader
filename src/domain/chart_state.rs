@@ -3,6 +3,7 @@ use crate::errors::ChartError;
 use apex_chart::chart_model::ChartModel;
 use apex_chart::histogram::HistogramPoint;
 use apex_chart::series::{CandlestickPoint, CandlestickSeries, SeriesId};
+use apex_chart::series_collection::SeriesCollection;
 use apex_chart::time_scale::TimeScale;
 
 const CANDLESTICK_SERIES_ID: SeriesId = SeriesId::new(1);
@@ -49,7 +50,7 @@ impl ChartState {
     }
 
     pub fn histogram_points(&self) -> &[HistogramPoint] {
-        match self.series.series(HISTOGRAM_SERIES_ID) {
+        match self.model.series().series(HISTOGRAM_SERIES_ID) {
             Some(apex_chart::series_collection::ChartSeriesRef::Histogram(series)) => {
                 series.points()
             }
