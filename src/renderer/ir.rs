@@ -247,8 +247,11 @@ fn build_series_layer(scene: &ChartScene<'_>, layout: &ChartLayout) -> RenderLay
         let Some(volume_point) = scene.histogram_points.get(index) else {
             continue;
         };
-        let center_x =
-            (scene.viewport.logical_to_screen(index as f64, scene.candle_count.checked_sub(1), plot_width) + layout.plot.left) as f32;
+        let center_x = (scene.viewport.logical_to_screen(
+            index as f64,
+            scene.candle_count.checked_sub(1),
+            plot_width,
+        ) + layout.plot.left) as f32;
         let color = if point.close() >= point.open() {
             RenderColor::GREEN
         } else {
