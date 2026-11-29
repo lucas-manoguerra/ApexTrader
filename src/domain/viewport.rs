@@ -1,11 +1,11 @@
 use crate::domain::price::Price;
 use crate::domain::price_range::PriceRange;
 use crate::domain::transforms;
-use apex_chart::time_scale::TimeScale;
 use apex_chart::horizontal_viewport::{
-    DEFAULT_BAR_SPACING, MAX_BAR_SPACING, MIN_BAR_SPACING, HorizontalViewport,
+    DEFAULT_BAR_SPACING, HorizontalViewport, MAX_BAR_SPACING, MIN_BAR_SPACING,
 };
 use apex_chart::logical_range::LogicalRange;
+use apex_chart::time_scale::TimeScale;
 use rust_decimal::Decimal;
 use rust_decimal::prelude::{FromPrimitive, ToPrimitive};
 
@@ -106,10 +106,7 @@ pub struct Viewport {
 impl Viewport {
     pub fn new() -> Self {
         let mut horizontal = HorizontalViewport::new();
-        horizontal.set_bar_spacing_limits(
-            DEFAULT_BAR_SPACING * 0.1,
-            DEFAULT_BAR_SPACING * 2.5,
-        );
+        horizontal.set_bar_spacing_limits(DEFAULT_BAR_SPACING * 0.1, DEFAULT_BAR_SPACING * 2.5);
         Self {
             horizontal,
             zoom_y: 1.0,
@@ -498,40 +495,130 @@ impl Viewport {
         }
     }
 
-    pub fn zoom_at(&mut self, delta_x: f64, delta_y: f64, center_x: f64, center_y: f64, screen_width: f64, screen_height: f64, last_logical_index: Option<usize>) {
-        if !delta_x.is_finite() || !delta_y.is_finite() || (delta_x == 0.0 && delta_y == 0.0)
-            || !screen_width.is_finite() || !screen_height.is_finite() || screen_width <= 0.0
-            || screen_height <= 0.0 || !center_x.is_finite() || !center_y.is_finite() { return; }
-        let factor_x = if delta_x > 0.0 { 1.0 + self.zoom_step } else if delta_x < 0.0 { 1.0 - self.zoom_step } else { 1.0 };
-        let factor_y = if delta_y > 0.0 { 1.0 + self.zoom_step } else if delta_y < 0.0 { 1.0 - self.zoom_step } else { 1.0 };
-        self.zoom_to_at(self.zoom_x() * factor_x, self.zoom_y * factor_y, center_x, center_y, screen_width, screen_height, last_logical_index);
+    pub fn zoom_at(
+        &mut self,
+        delta_x: f64,
+        delta_y: f64,
+        center_x: f64,
+        center_y: f64,
+        screen_width: f64,
+        screen_height: f64,
+        last_logical_index: Option<usize>,
+    ) {
+        if !delta_x.is_finite()
+            || !delta_y.is_finite()
+            || (delta_x == 0.0 && delta_y == 0.0)
+            || !screen_width.is_finite()
+            || !screen_height.is_finite()
+            || screen_width <= 0.0
+            || screen_height <= 0.0
+            || !center_x.is_finite()
+            || !center_y.is_finite()
+        {
+            return;
+        }
+
+        let factor_x = if delta_x > 0.0 {
+            1.0 + self.zoom_step
+        } else if delta_x < 0.0 {
+            1.0 - self.zoom_step
+        } else {
+            1.0
+        };
+        let factor_y = if delta_y > 0.0 {
+            1.0 + self.zoom_step
+        } else if delta_y < 0.0 {
+            1.0 - self.zoom_step
+        } else {
+            1.0
+        };
+
+        self.zoom_to_at(
+            self.zoom_x() * factor_x,
+            self.zoom_y * factor_y,
+            center_x,
+            center_y,
+            screen_width,
+            screen_height,
+            last_logical_index,
+        );
     }
 
-    pub fn zoom_to_at(&mut self, zoom_x: f64, zoom_y: f64, center_x: f64, center_y: f64, screen_width: f64, screen_height: f64, last_logical_index: Option<usize>) -> bool {
-        if !zoom_x.is_finite() || !zoom_y.is_finite() || zoom_x <= 0.0 || zoom_y <= 0.0
-            || !center_x.is_finite() || !center_y.is_finite() || !screen_width.is_finite()
-            || !screen_height.is_finite() || screen_width <= 0.0 || screen_height <= 0.0 { return false; }
-        let min_horizontal_zoom = self.min_zoom.min(2.5).max(MIN_BAR_SPACING / DEFAULT_BAR_SPACING);
+    pub fn zoom_to_at(
+        &mut self,
+        zoom_x: f64,
+        zoom_y: f64,
+        center_x: f64,
+        center_y: f64,
+        screen_width: f64,
+        screen_height: f64,
+        last_logical_index: Option<usize>,
+    ) -> bool {
+        if !zoom_x.is_finite()
+            || !zoom_y.is_finite()
+            || zoom_x <= 0.0
+            || zoom_y <= 0.0
+            || !center_x.is_finite()
+            || !center_y.is_finite()
+            || !screen_width.is_finite()
+            || !screen_height.is_finite()
+            || screen_width <= 0.0
+            || screen_height <= 0.0
+        {
+            return false;
+        }
+
+        let min_horizontal_zoom = self
+            .min_zoom
+            .min(2.5)
+            .max(MIN_BAR_SPACING / DEFAULT_BAR_SPACING);
         let max_horizontal_zoom = self.max_zoom.min(2.5).max(min_horizontal_zoom);
         let new_zoom_x = zoom_x.clamp(min_horizontal_zoom, max_horizontal_zoom);
         let new_zoom_y = zoom_y.clamp(self.min_zoom, self.max_zoom);
         let previous_zoom_y = self.zoom_y;
-        if new_zoom_x == self.zoom_x() && new_zoom_y == previous_zoom_y { return false; }
-        let changed_x = self.horizontal.zoom_to_at(DEFAULT_BAR_SPACING * new_zoom_x, center_x.clamp(0.0, 1.0) * screen_width, last_logical_index, screen_width);
+        if new_zoom_x == self.zoom_x() && new_zoom_y == previous_zoom_y {
+            return false;
+        }
+
+        let changed_x = self.horizontal.zoom_to_at(
+            DEFAULT_BAR_SPACING * new_zoom_x,
+            center_x.clamp(0.0, 1.0) * screen_width,
+            last_logical_index,
+            screen_width,
+        );
         let center_y_px = center_y.clamp(0.0, 1.0) * screen_height;
         let cursor_from_center_y = center_y_px - screen_height / 2.0;
-        self.offset_y += (if self.price_scale_inverted { -1.0 } else { 1.0 }) * (cursor_from_center_y / screen_height) * (1.0 / new_zoom_y - 1.0 / self.zoom_y);
+        self.offset_y += (if self.price_scale_inverted { -1.0 } else { 1.0 })
+            * (cursor_from_center_y / screen_height)
+            * (1.0 / new_zoom_y - 1.0 / self.zoom_y);
         self.zoom_y = new_zoom_y;
-        tracing::debug!("Zoom: x={:.2}, y={:.2}, offset=({:.2}, {:.2})", self.zoom_x(), self.zoom_y, self.horizontal.right_offset(), self.offset_y);
+
+        tracing::debug!(
+            "Zoom: x={:.2}, y={:.2}, offset=({:.2}, {:.2})",
+            self.zoom_x(),
+            self.zoom_y,
+            self.horizontal.right_offset(),
+            self.offset_y
+        );
         changed_x || new_zoom_y != previous_zoom_y
     }
 
     pub fn pan(&mut self, dx: f64, dy: f64, screen_height: f64) {
-        if !dx.is_finite() || !dy.is_finite() || !screen_height.is_finite() || screen_height <= 0.0 { return; }
+        if !dx.is_finite() || !dy.is_finite() || !screen_height.is_finite() || screen_height <= 0.0
+        {
+            return;
+        }
         self.horizontal.pan_by_pixels(dx);
         let vertical_direction = if self.price_scale_inverted { 1.0 } else { -1.0 };
         self.offset_y += vertical_direction * dy / (screen_height * self.zoom_y);
-        tracing::trace!("Pan: offset=({:.2}, {:.2}), zoom=({:.2}, {:.2})", self.horizontal.right_offset(), self.offset_y, self.zoom_x(), self.zoom_y);
+
+        tracing::trace!(
+            "Pan: offset=({:.2}, {:.2}), zoom=({:.2}, {:.2})",
+            self.horizontal.right_offset(),
+            self.offset_y,
+            self.zoom_x(),
+            self.zoom_y
+        );
     }
 
     pub fn auto_scale(
@@ -616,34 +703,72 @@ impl Viewport {
         tracing::debug!("Viewport restablecido a valores por defecto");
     }
 
-    pub fn data_x_to_screen(&self, index: usize, last_logical_index: Option<usize>, screen_width: f64) -> f64 {
+    pub fn data_x_to_screen(
+        &self,
+        index: usize,
+        last_logical_index: Option<usize>,
+        screen_width: f64,
+    ) -> f64 {
         self.logical_to_screen(index as f64, last_logical_index, screen_width)
     }
 
-    pub fn logical_to_screen(&self, logical_index: f64, last_logical_index: Option<usize>, screen_width: f64) -> f64 {
-        self.horizontal.logical_to_coordinate(logical_index, last_logical_index, screen_width).unwrap_or(screen_width / 2.0)
+    pub fn logical_to_screen(
+        &self,
+        logical_index: f64,
+        last_logical_index: Option<usize>,
+        screen_width: f64,
+    ) -> f64 {
+        self.horizontal
+            .logical_to_coordinate(logical_index, last_logical_index, screen_width)
+            .unwrap_or(screen_width / 2.0)
     }
 
-    pub fn screen_to_logical(&self, screen_x: f64, last_logical_index: Option<usize>, screen_width: f64) -> f64 {
-        self.horizontal.coordinate_to_logical(screen_x, last_logical_index, screen_width).unwrap_or_default()
+    pub fn screen_to_logical(
+        &self,
+        screen_x: f64,
+        last_logical_index: Option<usize>,
+        screen_width: f64,
+    ) -> f64 {
+        self.horizontal
+            .coordinate_to_logical(screen_x, last_logical_index, screen_width)
+            .unwrap_or_default()
     }
 
     pub fn fit_content(&mut self, logical_count: usize, screen_width: f64) -> bool {
         self.horizontal.fit_content(logical_count, screen_width)
     }
 
-    pub fn center_on_logical(&mut self, logical_index: f64, last_logical_index: Option<usize>, screen_width: f64) -> bool {
-        self.horizontal.center_on_logical(logical_index, last_logical_index, screen_width)
+    pub fn center_on_logical(
+        &mut self,
+        logical_index: f64,
+        last_logical_index: Option<usize>,
+        screen_width: f64,
+    ) -> bool {
+        self.horizontal
+            .center_on_logical(logical_index, last_logical_index, screen_width)
     }
 
-    pub fn fit_logical_range(&mut self, first_logical: f64, last_logical: f64, last_logical_index: Option<usize>, screen_width: f64) -> bool {
-        let Some(range) = LogicalRange::new(first_logical, last_logical) else { return false; };
-        self.horizontal.fit_logical_range(range, last_logical_index, screen_width)
+    pub fn fit_logical_range(
+        &mut self,
+        first_logical: f64,
+        last_logical: f64,
+        last_logical_index: Option<usize>,
+        screen_width: f64,
+    ) -> bool {
+        let Some(range) = LogicalRange::new(first_logical, last_logical) else {
+            return false;
+        };
+        self.horizontal
+            .fit_logical_range(range, last_logical_index, screen_width)
     }
 
     pub fn screen_x_to_data(&self, screen_x: f64, screen_width: f64, candle_count: usize) -> usize {
-        if candle_count == 0 { return 0; }
-        self.screen_to_logical(screen_x, Some(candle_count - 1), screen_width).round().clamp(0.0, candle_count.saturating_sub(1) as f64) as usize
+        if candle_count == 0 {
+            return 0;
+        }
+        self.screen_to_logical(screen_x, Some(candle_count - 1), screen_width)
+            .round()
+            .clamp(0.0, candle_count.saturating_sub(1) as f64) as usize
     }
 
     pub fn price_to_screen(
@@ -745,17 +870,37 @@ impl Viewport {
         }
     }
 
-    pub fn visible_time_range(&self, last_logical_index: Option<usize>, screen_width: f64, time_scale: &TimeScale) -> Option<(i64, i64)> {
-        self.horizontal.visible_range(last_logical_index, screen_width)?.to_strict_time_range(time_scale)
+    pub fn visible_time_range(
+        &self,
+        last_logical_index: Option<usize>,
+        screen_width: f64,
+        time_scale: &TimeScale,
+    ) -> Option<(i64, i64)> {
+        self.horizontal
+            .visible_range(last_logical_index, screen_width)?
+            .to_strict_time_range(time_scale)
     }
 
-    pub fn visible_range(&self, candle_count: usize, screen_width: f64) -> transforms::VisibleRange {
-        let Some(last) = candle_count.checked_sub(1) else { return transforms::VisibleRange::empty(); };
-        let Some(range) = self.horizontal.visible_range(Some(last), screen_width) else { return transforms::VisibleRange::empty(); };
+    pub fn visible_range(
+        &self,
+        candle_count: usize,
+        screen_width: f64,
+    ) -> transforms::VisibleRange {
+        let Some(last) = candle_count.checked_sub(1) else {
+            return transforms::VisibleRange::empty();
+        };
+        let Some(range) = self.horizontal.visible_range(Some(last), screen_width) else {
+            return transforms::VisibleRange::empty();
+        };
         let first = range.from().ceil().max(0.0) as usize;
         let last = range.to().floor().min(last as f64) as usize;
-        if first > last { return transforms::VisibleRange::empty(); }
-        transforms::VisibleRange { first: first.min(candle_count.saturating_sub(1)), last }
+        if first > last {
+            return transforms::VisibleRange::empty();
+        }
+        transforms::VisibleRange {
+            first: first.min(candle_count.saturating_sub(1)),
+            last,
+        }
     }
 }
 
