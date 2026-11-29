@@ -35,8 +35,7 @@ impl LogicalRange {
             return None;
         }
         let last = data_len.saturating_sub(1) as f64;
-        Self::new(self.from.max(0.0), self.to.min(last))
-            .filter(|range| range.from <= range.to)
+        Self::new(self.from.max(0.0), self.to.min(last)).filter(|range| range.from <= range.to)
     }
 
     pub fn visible_indices(&self, data_len: usize) -> Option<std::ops::RangeInclusive<usize>> {
@@ -56,8 +55,7 @@ impl LogicalRange {
         start_time_ms: i64,
         end_time_ms: i64,
     ) -> Option<Self> {
-        let (from, to) =
-            time_scale.time_range_to_logical_range(start_time_ms, end_time_ms)?;
+        let (from, to) = time_scale.time_range_to_logical_range(start_time_ms, end_time_ms)?;
         Self::new(from, to)
     }
 }
