@@ -293,10 +293,7 @@ impl VerticalViewport {
         if !top.is_finite() || !bottom.is_finite() || !height.is_finite() || height <= 0.0 {
             return None;
         }
-        let usable_top = top + height * self.top_margin;
-        let usable_bottom = bottom - height * self.bottom_margin;
-        (usable_top.is_finite() && usable_bottom.is_finite() && usable_bottom > usable_top)
-            .then_some((usable_top, usable_bottom))
+        (top.is_finite() && bottom.is_finite() && bottom > top).then_some((top, bottom))
     }
 }
 
