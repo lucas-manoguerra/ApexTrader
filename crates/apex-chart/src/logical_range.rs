@@ -45,6 +45,21 @@ impl LogicalRange {
         (first <= last).then_some(first..=last)
     }
 
+    pub fn strict_indices(&self, data_len: usize) -> Option<std::ops::RangeInclusive<usize>> {
+        let intersection = self.intersection_with_data(data_len)?;
+        let first = intersection.from.floor() as usize;
+        let last = intersection.to.ceil() as usize;
+        (first <= last).then_some(first..=last)
+    }
+
+    pub fn to_strict_time_range(&self, time_scale: &TimeScale) -> Option<(i64, i64)> {
+        let indices = self.strict_indices(time_scale.len())?;
+        Some((
+            time_scale.logical_to_time_point(*indices.start() as f64)?,
+            time_scale.logical_to_time_point(*indices.end() as f64)?,
+        ))
+    }
+
     pub fn to_time_range(&self, time_scale: &TimeScale) -> Option<(i64, i64)> {
         let intersection = self.intersection_with_data(time_scale.len())?;
         time_scale.logical_range_to_time_range(intersection.from, intersection.to)
@@ -100,6 +115,7 @@ mod tests {
             Some(LogicalRange::new(0.0, 2.5).unwrap())
         );
         assert_eq!(range.to_time_range(&time_scale()), Some((0, 3_630_000)));
+        assert_eq!(range.to_strict_time_range(&time_scale()), Some((0, 3_600_000)));
         assert_eq!(
             LogicalRange::new(4.0, 8.0)
                 .unwrap()
@@ -109,7 +125,7 @@ mod tests {
     }
 
     #[test]
-    fn visible_indices_include_only_integer_data_positions() {
+    fn visible_and_strict_indices_follow_distinct_rounding_contracts() {
         assert_eq!(
             LogicalRange::new(-1.5, 2.8).unwrap().visible_indices(4),
             Some(0..=2)
@@ -122,14 +138,21 @@ mod tests {
             LogicalRange::new(0.0, 1.0).unwrap().visible_indices(0),
             None
         );
+        assert_eq!(
+            LogicalRange::new(-1.5, 2.8).unwrap().strict_indices(4),
+            Some(0..=3)
+        );
+        assert_eq!(
+            LogicalRange::new(1.2, 1.8).unwrap().strict_indices(4),
+            Some(1..=2)
+        );
     }
 
     #[test]
-    fn time_ranges_convert_to_fractional_logical_ranges() {
+    fn time_ranges_snap_to_nearest_existing_logical_points() {
         let scale = time_scale();
         let range = LogicalRange::from_time_range(&scale, 30_000, 1_830_000).unwrap();
-        assert!((range.from() - 0.5).abs() < 1e-12);
-        assert!((range.to() - 1.5).abs() < 1e-12);
+        assert_eq!((range.from(), range.to()), (1.0, 2.0));
     }
 
     #[test]
