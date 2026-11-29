@@ -809,8 +809,7 @@ impl Viewport {
         else {
             return center_price;
         };
-        Decimal::from_f64(scale_value)
-            .and_then(|value| self.scale_value_to_price(value.to_f64().unwrap_or_default()))
+        self.scale_value_to_price(scale_value)
             .and_then(Decimal::from_f64)
             .and_then(|value| Price::new(value).ok())
             .unwrap_or(center_price)
