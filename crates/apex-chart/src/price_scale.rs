@@ -509,8 +509,12 @@ mod tests {
                 Some(price)
             );
 
-            let value = PriceScaleType::Logarithmic.to_scale_value(price, None).unwrap();
-            let restored = PriceScaleType::Logarithmic.from_scale_value(value, None).unwrap();
+            let value = PriceScaleType::Logarithmic
+                .to_scale_value(price, None)
+                .unwrap();
+            let restored = PriceScaleType::Logarithmic
+                .from_scale_value(value, None)
+                .unwrap();
             assert!((restored - price).abs() <= price.abs() * 1e-12);
 
             let value = PriceScaleType::Percentage
@@ -529,12 +533,21 @@ mod tests {
         assert_eq!(PriceScaleType::Logarithmic.to_scale_value(0.0, None), None);
         assert_eq!(PriceScaleType::Logarithmic.to_scale_value(-1.0, None), None);
         assert_eq!(PriceScaleType::Percentage.to_scale_value(100.0, None), None);
-        assert_eq!(PriceScaleType::Percentage.to_scale_value(100.0, Some(0.0)), None);
+        assert_eq!(
+            PriceScaleType::Percentage.to_scale_value(100.0, Some(0.0)),
+            None
+        );
         assert_eq!(
             PriceScaleType::Percentage.to_scale_value(100.0, Some(f64::INFINITY)),
             None
         );
-        assert_eq!(PriceScaleType::Logarithmic.from_scale_value(f64::MAX, None), None);
-        assert_eq!(PriceScaleType::Linear.from_scale_value(f64::INFINITY, None), None);
+        assert_eq!(
+            PriceScaleType::Logarithmic.from_scale_value(f64::MAX, None),
+            None
+        );
+        assert_eq!(
+            PriceScaleType::Linear.from_scale_value(f64::INFINITY, None),
+            None
+        );
     }
 }
