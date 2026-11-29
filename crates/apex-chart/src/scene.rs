@@ -601,9 +601,6 @@ pub struct RenderLayer {
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ChartSceneConfig {
-    pub viewport: ChartViewportSnapshot,
-    pub price_range: f64,
-    pub center_price: f64,
     pub price_tick_size: f64,
     pub screen_width: f64,
     pub screen_height: f64,
@@ -615,12 +612,6 @@ pub struct ChartSceneConfig {
 impl Default for ChartSceneConfig {
     fn default() -> Self {
         Self {
-            viewport: ChartViewportSnapshot::new(
-                HorizontalViewport::new(),
-                VerticalViewport::new(),
-            ),
-            price_range: 0.0,
-            center_price: 0.0,
             price_tick_size: 0.01,
             screen_width: 0.0,
             screen_height: 0.0,
@@ -692,9 +683,12 @@ impl<'a> ChartScene<'a> {
         Ok(Self {
             candlestick_points,
             histogram_points,
-            viewport: config.viewport,
-            price_range: config.price_range,
-            center_price: config.center_price,
+            viewport: ChartViewportSnapshot::new(
+                *model.horizontal_viewport(),
+                *model.vertical_viewport(),
+            ),
+            price_range: model.vertical_viewport().range(),
+            center_price: model.vertical_viewport().center(),
             price_tick_size: config.price_tick_size,
             max_volume,
             candle_count: model.series().time_scale().len(),
@@ -1145,6 +1139,8 @@ mod model_scene_tests {
         let mut volume_series = HistogramSeries::new(volume_id);
         volume_series.replace_all([volume]).unwrap();
         let mut model = ChartModel::new();
+        assert!(model.vertical_viewport_mut().set_reference(5.0, 10.5));
+        assert!(model.horizontal_viewport_mut().set_bar_spacing(14.0));
         model.add_series(candle_series).unwrap();
         model.add_histogram_series(volume_series).unwrap();
 
@@ -1153,8 +1149,6 @@ mod model_scene_tests {
             candle_id,
             volume_id,
             ChartSceneConfig {
-                price_range: 5.0,
-                center_price: 10.5,
                 screen_width: 640.0,
                 screen_height: 480.0,
                 ..ChartSceneConfig::default()
@@ -1168,6 +1162,8 @@ mod model_scene_tests {
         assert_eq!(scene.max_volume, 450.0);
         assert_eq!(scene.screen_width, 640.0);
         assert_eq!(scene.center_price, 10.5);
+        assert_eq!(scene.price_range, 5.0);
+        assert_eq!(scene.viewport.candle_spacing(), 14.0);
     }
 
     #[test]

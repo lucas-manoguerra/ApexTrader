@@ -1,8 +1,10 @@
 use crate::histogram::{HistogramPoint, HistogramSeries};
+use crate::horizontal_viewport::HorizontalViewport;
 use crate::price_scale::{PriceScale, PriceScaleId};
 use crate::price_scale_collection::{PriceScaleCollection, PriceScaleCollectionError};
 use crate::series::{CandlestickPoint, CandlestickSeries, SeriesId};
 use crate::series_collection::{ChartSeries, SeriesCollection, SeriesCollectionError};
+use crate::vertical_viewport::VerticalViewport;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ChartModelError {
@@ -27,6 +29,8 @@ impl From<PriceScaleCollectionError> for ChartModelError {
 pub struct ChartModel {
     series: SeriesCollection,
     price_scales: PriceScaleCollection,
+    horizontal_viewport: HorizontalViewport,
+    vertical_viewport: VerticalViewport,
 }
 
 impl ChartModel {
@@ -141,6 +145,26 @@ impl ChartModel {
     pub fn price_scales(&self) -> &PriceScaleCollection {
         &self.price_scales
     }
+
+    /// Returns the chart-owned horizontal time viewport.
+    pub fn horizontal_viewport(&self) -> &HorizontalViewport {
+        &self.horizontal_viewport
+    }
+
+    /// Mutably accesses the chart-owned horizontal time viewport.
+    pub fn horizontal_viewport_mut(&mut self) -> &mut HorizontalViewport {
+        &mut self.horizontal_viewport
+    }
+
+    /// Returns the chart-owned vertical price viewport.
+    pub fn vertical_viewport(&self) -> &VerticalViewport {
+        &self.vertical_viewport
+    }
+
+    /// Mutably accesses the chart-owned vertical price viewport.
+    pub fn vertical_viewport_mut(&mut self) -> &mut VerticalViewport {
+        &mut self.vertical_viewport
+    }
 }
 
 #[cfg(test)]
@@ -148,6 +172,19 @@ mod tests {
     use super::*;
     use crate::price_scale::PriceScale;
     use crate::series::CandlestickSeries;
+
+    #[test]
+    fn chart_model_owns_independent_time_and_price_viewports() {
+        let mut model = ChartModel::new();
+        assert_eq!(model.horizontal_viewport().bar_spacing(), 20.0);
+        assert!(model.vertical_viewport().is_auto_scaled());
+
+        assert!(model.horizontal_viewport_mut().set_bar_spacing(12.0));
+        assert!(model.vertical_viewport_mut().set_reference(25.0, 150.0));
+
+        assert_eq!(model.horizontal_viewport().bar_spacing(), 12.0);
+        assert_eq!(model.vertical_viewport().reference(), (25.0, 150.0));
+    }
 
     #[test]
     fn removing_a_series_also_removes_its_scale_assignment() {

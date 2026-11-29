@@ -73,4 +73,8 @@ let scene = ChartScene::from_model(
 
 The constructor validates series identity and kind, derives the shared logical
 candle count from the model time scale, and derives the visible volume maximum
-from the selected histogram series.
+from the selected histogram series. Horizontal and vertical navigation state
+also belongs to `ChartModel`; update it through `horizontal_viewport_mut()` and
+`vertical_viewport_mut()` before building a scene. `ChartSceneConfig` therefore
+contains only frame-specific presentation inputs, not a second copy of model
+state.
