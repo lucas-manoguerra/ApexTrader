@@ -30,7 +30,7 @@ fn pan_limited_to_candle_range_right() {
     let screen_width = 1920.0;
 
     viewport.set_offset_x(1000.0);
-    viewport.clamp_pan_to_candles(candle_count, screen_width);
+    viewport.clamp_pan_to_candles(Some(candle_count - 1), screen_width);
 
     let x_last = viewport.data_x_to_screen(candle_count - 1, Some(candle_count - 1), screen_width);
     let margin = screen_width * 0.05;
@@ -119,7 +119,7 @@ fn pan_single_candle_keeps_visible() {
     let screen_width = 1920.0;
 
     viewport.set_offset_x(500.0);
-    viewport.clamp_pan_to_candles(candle_count, screen_width);
+    viewport.clamp_pan_to_candles(Some(candle_count - 1), screen_width);
 
     let x_first = viewport.data_x_to_screen(0, Some(candle_count - 1), screen_width);
     let margin = screen_width * 0.05;
