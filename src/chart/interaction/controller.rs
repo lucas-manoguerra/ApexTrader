@@ -354,7 +354,8 @@ impl InteractionController {
                     },
                     self.screen_width,
                     self.screen_height,
-                candle_count.checked_sub(1),);
+                    candle_count.checked_sub(1),
+                );
 
                 next.clamp_zoom_to_candles(candle_count, self.screen_width);
                 next.clamp_pan_to_candles(candle_count, self.screen_width);
@@ -913,7 +914,7 @@ mod tests {
         assert!(viewport.zoom_x() > zoom_x_before);
         assert!(viewport.zoom_y() > zoom_y_before);
         assert!(
-            (viewport.screen_to_logical(anchor_x, 1920.0) - logical_under_cursor).abs() < 1e-9,
+            (viewport.screen_to_logical(anchor_x, Some(99), 1920.0) - logical_under_cursor).abs() < 1e-9,
             "el zoom temporal debe conservar la coordenada lógica bajo el cursor"
         );
         let (next_price_range, next_price_center) = viewport.price_scale_reference();
@@ -1141,7 +1142,7 @@ mod tests {
         assert_eq!(viewport.zoom_y(), zoom_y_before);
         assert_eq!(viewport.offset_y(), offset_y_before);
         assert!(
-            (viewport.screen_to_logical(anchor_x, 1_000.0) - logical_before).abs() < 1e-9,
+            (viewport.screen_to_logical(anchor_x, Some(99), 1_000.0) - logical_before).abs() < 1e-9,
             "el arrastre temporal debe conservar la coordenada lógica anclada"
         );
     }
