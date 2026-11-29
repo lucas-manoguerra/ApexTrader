@@ -344,9 +344,7 @@ mod tests {
         assert!(viewport.set_zoom(1.7));
         assert!(viewport.set_offset(0.2));
         let price = 132.5;
-        let expected = crate::coordinates::price_to_screen(
-            price, 640.0, 42.0, 1.7, 0.2, 125.0,
-        );
+        let expected = crate::coordinates::price_to_screen(price, 640.0, 42.0, 1.7, 0.2, 125.0);
         let actual = viewport.value_to_coordinate(price, 0.0, 640.0).unwrap();
         assert!((actual - expected).abs() < 1e-10);
         let restored = viewport.coordinate_to_value(expected, 0.0, 640.0).unwrap();
