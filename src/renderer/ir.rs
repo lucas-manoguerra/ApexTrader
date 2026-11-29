@@ -210,7 +210,9 @@ fn build_series_layer(scene: &ChartScene<'_>, layout: &ChartLayout) -> RenderLay
     }
 
     let plot_width = layout.plot_width();
-    let visible = scene.viewport.visible_range(scene.candle_count.checked_sub(1), plot_width);
+    let visible = scene
+        .viewport
+        .visible_range(scene.candle_count.checked_sub(1), plot_width);
     if visible.is_empty() {
         return RenderLayer::default();
     }
