@@ -60,7 +60,7 @@ proptest! {
         viewport.zoom_at(0.0, 1.0, center_x, center_y, screen_width, screen_height, Some(candle_count - 1));
         viewport.zoom_at(0.0, -1.0, center_x, center_y, screen_width, screen_height, Some(candle_count - 1));
 
-        let after = viewport.screen_x_to_data(cursor_px, screen_width, candle_count);
+        let after = viewport.screen_x_to_data(cursor_px, screen_width, Some(candle_count - 1));
         assert_eq!(
             after, before,
             "el cursor se movió de la vela {} a {} tras zoom in/out (center_x={}, zoom={})",
