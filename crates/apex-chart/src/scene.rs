@@ -648,7 +648,6 @@ pub struct ChartScene<'a> {
 }
 
 impl<'a> ChartScene<'a> {
-    /// Creates a render scene directly from the framework-independent chart model.
     pub fn from_model(
         model: &'a ChartModel,
         candlestick_id: SeriesId,
@@ -700,14 +699,12 @@ impl<'a> ChartScene<'a> {
         })
     }
 
-    /// Sets the visual configuration used when building the scene's series layer.
     #[must_use]
     pub fn with_series_style(mut self, style: SeriesRenderStyle) -> Self {
         self.series_style = style;
         self
     }
 
-    /// Replaces the visual configuration used by subsequent series-layer builds.
     pub fn set_series_style(&mut self, style: SeriesRenderStyle) {
         self.series_style = style;
     }

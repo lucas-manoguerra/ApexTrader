@@ -146,22 +146,18 @@ impl ChartModel {
         &self.price_scales
     }
 
-    /// Returns the chart-owned horizontal time viewport.
     pub fn horizontal_viewport(&self) -> &HorizontalViewport {
         &self.horizontal_viewport
     }
 
-    /// Mutably accesses the chart-owned horizontal time viewport.
     pub fn horizontal_viewport_mut(&mut self) -> &mut HorizontalViewport {
         &mut self.horizontal_viewport
     }
 
-    /// Returns the chart-owned vertical price viewport.
     pub fn vertical_viewport(&self) -> &VerticalViewport {
         &self.vertical_viewport
     }
 
-    /// Mutably accesses the chart-owned vertical price viewport.
     pub fn vertical_viewport_mut(&mut self) -> &mut VerticalViewport {
         &mut self.vertical_viewport
     }
