@@ -1,3 +1,4 @@
+use apex_trader::application::chart_adapter::adapt_market_candle;
 use apex_trader::application::commands::load_candles::LoadCandles;
 use apex_trader::domain::chart_state::ChartState;
 use apex_trader::domain::price::Price;
@@ -97,33 +98,35 @@ proptest! {
         candles in prop::collection::vec((valid_market_candle(), 0i64..20), 0..50),
     ) {
         let mut expected = BTreeMap::new();
-        let mut points = Vec::with_capacity(candles.len());
+        let mut candlesticks = Vec::with_capacity(candles.len());
+        let mut histograms = Vec::with_capacity(candles.len());
 
         for (mut candle, timestamp) in candles {
             candle.open_time_ms = timestamp;
             candle.close_time_ms = timestamp + 60_000;
             expected.insert(timestamp, candle.close);
-            points.push(
-                candle
-                    .to_chart_data_point()
-                    .expect("MarketCandle válida debe convertirse a ChartDataPoint"),
-            );
+            let points = adapt_market_candle(&candle).expect("MarketCandle válida debe adaptarse a las series");
+            candlesticks.push(points.candlestick);
+            histograms.push(points.histogram);
         }
 
         let mut chart = ChartState::new();
         chart
-            .add_data_points(&points)
-            .expect("ChartState debe aceptar puntos válidos");
+            .merge_paired_points(candlesticks, histograms)
+            .expect("ChartState debe aceptar pares válidos");
 
         let expected_timestamps: Vec<i64> = expected.keys().copied().collect();
         prop_assert_eq!(chart.len(), expected.len());
         prop_assert_eq!(chart.time_scale().timestamps(), expected_timestamps.as_slice());
 
         for (point, (timestamp, expected_close)) in
-            chart.data_points().iter().zip(expected.iter())
+            chart.candlestick_points().iter().zip(expected.iter())
         {
-            prop_assert_eq!(point.time_point.open_time_ms(), *timestamp);
+            prop_assert_eq!(point.timestamp_ms(), *timestamp);
             prop_assert_eq!(point.close(), *expected_close);
+        }
+        for (point, (timestamp, _)) in chart.histogram_points().iter().zip(expected.iter()) {
+            prop_assert_eq!(point.timestamp_ms(), *timestamp);
         }
     }
 }
@@ -136,7 +139,7 @@ fn test_carga_end_to_end_btc_usdt() {
     let result =
         LoadCandles::execute(&provider, symbol, 0, 300_000).expect("velas BTC/USDT cargadas");
 
-    assert!(!result.data_points.is_empty());
+    assert!(!result.candlesticks.is_empty());
     assert_eq!(result.symbol.as_string(), "BTC/USDT");
 
     let mut chart = ChartState::new();
@@ -145,7 +148,7 @@ fn test_carga_end_to_end_btc_usdt() {
         .expect("puntos de datos agregados al chart");
     assert!(!chart.is_empty(), "el chart debe tener puntos de datos");
 
-    let points = chart.data_points();
+    let points = chart.candlestick_points();
     let mut min_price = f64::INFINITY;
     let mut max_price = f64::NEG_INFINITY;
     for p in points {
