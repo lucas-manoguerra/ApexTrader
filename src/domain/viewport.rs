@@ -467,9 +467,16 @@ impl Viewport {
         }
     }
 
-    pub fn clamp_pan_to_candles(&mut self, candle_count: usize, screen_width: f64) {
-        self.horizontal
-            .clamp_pan_to_data(candle_count, screen_width, HORIZONTAL_PAN_MARGIN_RATIO);
+    pub fn clamp_pan_to_candles(
+        &mut self,
+        last_logical_index: Option<usize>,
+        screen_width: f64,
+    ) {
+        self.horizontal.clamp_pan_to_data(
+            last_logical_index,
+            screen_width,
+            HORIZONTAL_PAN_MARGIN_RATIO,
+        );
     }
 
     pub fn clamp_zoom_to_candles(&mut self, candle_count: usize, screen_width: f64) {
