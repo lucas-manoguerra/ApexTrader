@@ -183,7 +183,7 @@ fn test_cambiar_simbolo_no_acumula_velas() {
 
     let mut chart = ChartState::new();
     chart
-        .add_data_points(&result1.data_points)
+        .replace_paired_points(result1.candlesticks.clone(), result1.histograms.clone())
         .expect("BTC agregados");
     assert_eq!(chart.len(), count1);
 
@@ -193,10 +193,10 @@ fn test_cambiar_simbolo_no_acumula_velas() {
         .replace_paired_points(result2.candlesticks.clone(), result2.histograms.clone())
         .expect("ETH agregados");
 
-    assert_eq!(chart.len(), result2.data_points.len());
+    assert_eq!(chart.len(), result2.candlesticks.len());
     assert_ne!(
         chart.len(),
-        count1 + result2.data_points.len(),
+        count1 + result2.candlesticks.len(),
         "los puntos de datos del símbolo anterior no deben acumularse"
     );
 }
