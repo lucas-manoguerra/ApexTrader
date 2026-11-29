@@ -257,7 +257,11 @@ mod tests {
         assert_eq!(chart.candlestick_points().len(), 2);
         assert_eq!(chart.histogram_points().len(), 2);
         assert_eq!(
-            chart.candlestick_points().iter().map(|point| point.timestamp_ms()).collect::<Vec<_>>(),
+            chart
+                .candlestick_points()
+                .iter()
+                .map(|point| point.timestamp_ms())
+                .collect::<Vec<_>>(),
             vec![0, 60_000]
         );
         assert_eq!(
@@ -279,7 +283,11 @@ mod tests {
             .merge_paired_points(vec![middle.0, replacement.0], vec![middle.1, replacement.1])
             .unwrap();
         assert_eq!(
-            chart.candlestick_points().iter().map(|point| point.timestamp_ms()).collect::<Vec<_>>(),
+            chart
+                .candlestick_points()
+                .iter()
+                .map(|point| point.timestamp_ms())
+                .collect::<Vec<_>>(),
             vec![0, 60_000, 120_000]
         );
         assert_eq!(chart.candlestick_points()[2].close(), 104.0);
