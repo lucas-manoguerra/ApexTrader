@@ -64,6 +64,15 @@ impl VerticalViewport {
     pub const fn reference(&self) -> (f64, f64) {
         (self.range, self.center)
     }
+
+    pub fn set_reference(&mut self, range: f64, center: f64) -> bool {
+        if !range.is_finite() || range <= 0.0 || !center.is_finite() {
+            return false;
+        }
+        self.range = range;
+        self.center = center;
+        true
+    }
     pub const fn is_auto_scaled(&self) -> bool {
         self.auto_scale
     }
@@ -326,6 +335,22 @@ mod tests {
         assert!((viewport.value_to_coordinate(90.0, 0.0, 100.0).unwrap() - 95.0).abs() < 1e-10);
         let y = viewport.value_to_coordinate(103.25, 0.0, 100.0).unwrap();
         assert!((viewport.coordinate_to_value(y, 0.0, 100.0).unwrap() - 103.25).abs() < 1e-10);
+    }
+
+    #[test]
+    fn coordinate_transform_matches_legacy_price_transform() {
+        let mut viewport = VerticalViewport::new();
+        assert!(viewport.set_reference(42.0, 125.0));
+        assert!(viewport.set_zoom(1.7));
+        assert!(viewport.set_offset(0.2));
+        let price = 132.5;
+        let expected = crate::coordinates::price_to_screen(
+            price, 640.0, 42.0, 1.7, 0.2, 125.0,
+        );
+        let actual = viewport.value_to_coordinate(price, 0.0, 640.0).unwrap();
+        assert!((actual - expected).abs() < 1e-10);
+        let restored = viewport.coordinate_to_value(expected, 0.0, 640.0).unwrap();
+        assert!((restored - price).abs() < 1e-10);
     }
 
     #[test]
