@@ -411,8 +411,10 @@ impl Viewport {
             self.min_zoom = self.max_zoom;
         }
 
-        self.time_viewport
-            .set_zoom_limits(self.min_zoom, self.max_zoom);
+        self.horizontal.set_bar_spacing_limits(
+            DEFAULT_BAR_SPACING * self.min_zoom.min(2.5),
+            DEFAULT_BAR_SPACING * self.max_zoom.min(2.5).max(self.min_zoom.min(2.5)),
+        );
         self.zoom_y = self.zoom_y.clamp(self.min_zoom, self.max_zoom);
     }
 
@@ -493,7 +495,9 @@ impl Viewport {
         if !zoom_x.is_finite() || !zoom_y.is_finite() || zoom_x <= 0.0 || zoom_y <= 0.0
             || !center_x.is_finite() || !center_y.is_finite() || !screen_width.is_finite()
             || !screen_height.is_finite() || screen_width <= 0.0 || screen_height <= 0.0 { return false; }
-        let new_zoom_x = zoom_x.clamp(self.min_zoom, self.max_zoom.min(2.5));
+        let min_horizontal_zoom = self.min_zoom.min(2.5);
+        let max_horizontal_zoom = self.max_zoom.min(2.5).max(min_horizontal_zoom);
+        let new_zoom_x = zoom_x.clamp(min_horizontal_zoom, max_horizontal_zoom);
         let new_zoom_y = zoom_y.clamp(self.min_zoom, self.max_zoom);
         let previous_zoom_y = self.zoom_y;
         if new_zoom_x == self.zoom_x() && new_zoom_y == previous_zoom_y { return false; }
