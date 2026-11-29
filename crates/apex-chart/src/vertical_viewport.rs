@@ -1,0 +1,318 @@
+use crate::price_scale::PriceScaleType;
+
+/// Owns the numeric state and coordinate transforms for the vertical chart axis.
+///
+/// This type is deliberately independent from application prices, layouts, UI
+/// frameworks, and rendering backends. Callers provide already-normalized
+/// floating-point values and pixel geometry.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct VerticalViewport {
+    zoom: f64,
+    offset: f64,
+    min_zoom: f64,
+    max_zoom: f64,
+    range: f64,
+    center: f64,
+    auto_scale: bool,
+    top_margin: f64,
+    bottom_margin: f64,
+    inverted: bool,
+    locked: bool,
+    scale_type: PriceScaleType,
+    percentage_base: Option<f64>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum VerticalViewportError {
+    InvalidZoom,
+    InvalidMargins,
+    InvalidPercentageBase,
+    MissingPercentageBase,
+    InvalidGeometry,
+    InvalidRange,
+}
+
+impl VerticalViewport {
+    pub const DEFAULT_ZOOM: f64 = 1.0;
+    pub const DEFAULT_MIN_ZOOM: f64 = 0.1;
+    pub const DEFAULT_MAX_ZOOM: f64 = 10.0;
+    pub const DEFAULT_MARGIN: f64 = 0.05;
+    pub const MAX_MARGIN: f64 = 0.45;
+
+    pub fn new() -> Self {
+        Self {
+            zoom: Self::DEFAULT_ZOOM,
+            offset: 0.0,
+            min_zoom: Self::DEFAULT_MIN_ZOOM,
+            max_zoom: Self::DEFAULT_MAX_ZOOM,
+            range: 1.0,
+            center: 0.0,
+            auto_scale: true,
+            top_margin: Self::DEFAULT_MARGIN,
+            bottom_margin: Self::DEFAULT_MARGIN,
+            inverted: false,
+            locked: false,
+            scale_type: PriceScaleType::Linear,
+            percentage_base: None,
+        }
+    }
+
+    pub const fn zoom(&self) -> f64 { self.zoom }
+    pub const fn offset(&self) -> f64 { self.offset }
+    pub const fn zoom_limits(&self) -> (f64, f64) { (self.min_zoom, self.max_zoom) }
+    pub const fn reference(&self) -> (f64, f64) { (self.range, self.center) }
+    pub const fn is_auto_scaled(&self) -> bool { self.auto_scale }
+    pub const fn is_locked(&self) -> bool { self.locked }
+    pub const fn is_inverted(&self) -> bool { self.inverted }
+    pub const fn margins(&self) -> (f64, f64) { (self.top_margin, self.bottom_margin) }
+    pub const fn scale_type(&self) -> PriceScaleType { self.scale_type }
+    pub const fn percentage_base(&self) -> Option<f64> { self.percentage_base }
+
+    pub fn set_zoom_limits(&mut self, min: f64, max: f64) -> Result<(), VerticalViewportError> {
+        if !min.is_finite() || !max.is_finite() || min <= 0.0 || max < min {
+            return Err(VerticalViewportError::InvalidZoom);
+        }
+        self.min_zoom = min;
+        self.max_zoom = max;
+        self.zoom = self.zoom.clamp(min, max);
+        Ok(())
+    }
+
+    pub fn set_zoom(&mut self, zoom: f64) -> bool {
+        if !zoom.is_finite() || zoom <= 0.0 { return false; }
+        self.zoom = zoom.clamp(self.min_zoom, self.max_zoom);
+        self.auto_scale = false;
+        true
+    }
+
+    pub fn set_offset(&mut self, offset: f64) -> bool {
+        if !offset.is_finite() { return false; }
+        self.offset = offset;
+        self.auto_scale = false;
+        true
+    }
+
+    pub fn set_auto_scale(&mut self, enabled: bool) {
+        self.auto_scale = enabled;
+        if enabled { self.offset = 0.0; }
+    }
+
+    pub fn set_locked(&mut self, locked: bool) { self.locked = locked; }
+    pub fn set_inverted(&mut self, inverted: bool) { self.inverted = inverted; }
+
+    pub fn set_margins(&mut self, top: f64, bottom: f64) -> Result<(), VerticalViewportError> {
+        if !top.is_finite() || !bottom.is_finite()
+            || !(0.0..=Self::MAX_MARGIN).contains(&top)
+            || !(0.0..=Self::MAX_MARGIN).contains(&bottom)
+            || top + bottom >= 1.0
+        {
+            return Err(VerticalViewportError::InvalidMargins);
+        }
+        self.top_margin = top;
+        self.bottom_margin = bottom;
+        Ok(())
+    }
+
+    pub fn set_percentage_base(&mut self, base: f64) -> Result<(), VerticalViewportError> {
+        if !base.is_finite() || base <= 0.0 {
+            return Err(VerticalViewportError::InvalidPercentageBase);
+        }
+        self.percentage_base = Some(base);
+        Ok(())
+    }
+
+    pub fn set_scale_type(&mut self, scale_type: PriceScaleType) -> Result<(), VerticalViewportError> {
+        if scale_type == PriceScaleType::Percentage && self.percentage_base.is_none() {
+            return Err(VerticalViewportError::MissingPercentageBase);
+        }
+        self.scale_type = scale_type;
+        self.auto_scale = true;
+        self.offset = 0.0;
+        Ok(())
+    }
+
+    pub fn to_scale_value(&self, value: f64) -> Option<f64> {
+        self.scale_type.to_scale_value(value, self.percentage_base)
+    }
+
+    pub fn from_scale_value(&self, value: f64) -> Option<f64> {
+        self.scale_type.from_scale_value(value, self.percentage_base)
+    }
+
+    /// Recomputes the automatic range from finite data-space bounds.
+    pub fn update_auto_range(&mut self, min: f64, max: f64) -> bool {
+        if !self.auto_scale || !min.is_finite() || !max.is_finite() || max < min {
+            return false;
+        }
+        let (Some(min), Some(max)) = (self.to_scale_value(min), self.to_scale_value(max)) else {
+            return false;
+        };
+        let span = max - min;
+        let midpoint = min + span / 2.0;
+        if !span.is_finite() || !midpoint.is_finite() { return false; }
+        let range = if span > f64::EPSILON { span } else { (midpoint.abs() * 0.002).max(1e-6) };
+        let zoom = self.auto_zoom();
+        let center = self.auto_center(midpoint, range, zoom);
+        let changed = self.range != range || self.center != center || self.zoom != zoom || self.offset != 0.0;
+        if changed {
+            self.range = range;
+            self.center = center;
+            self.zoom = zoom;
+            self.offset = 0.0;
+        }
+        changed
+    }
+
+    /// Maps a data-space value to a y coordinate within the supplied plot bounds.
+    pub fn value_to_coordinate(&self, value: f64, top: f64, bottom: f64) -> Option<f64> {
+        let value = self.to_scale_value(value)?;
+        let (min, max) = self.coordinate_range()?;
+        let (usable_top, usable_bottom) = self.usable_bounds(top, bottom)?;
+        let fraction = if self.inverted { (value - min) / (max - min) } else { (max - value) / (max - min) };
+        let y = usable_top + fraction * (usable_bottom - usable_top);
+        y.is_finite().then_some(y)
+    }
+
+    pub fn coordinate_to_value(&self, y: f64, top: f64, bottom: f64) -> Option<f64> {
+        if !y.is_finite() { return None; }
+        let (min, max) = self.coordinate_range()?;
+        let (usable_top, usable_bottom) = self.usable_bounds(top, bottom)?;
+        let fraction = (y - usable_top) / (usable_bottom - usable_top);
+        let scaled = if self.inverted { min + fraction * (max - min) } else { max - fraction * (max - min) };
+        self.from_scale_value(scaled)
+    }
+
+    /// Zooms around a normalized vertical anchor (0 = top, 1 = bottom).
+    pub fn zoom_to_at(&mut self, zoom: f64, anchor: f64) -> bool {
+        if self.locked || !zoom.is_finite() || zoom <= 0.0 || !anchor.is_finite() || !(0.0..=1.0).contains(&anchor) {
+            return false;
+        }
+        let next = zoom.clamp(self.min_zoom, self.max_zoom);
+        if next == self.zoom { return false; }
+        let direction = if self.inverted { -1.0 } else { 1.0 };
+        self.offset += direction * (anchor - 0.5) * (1.0 / next - 1.0 / self.zoom);
+        self.zoom = next;
+        self.auto_scale = false;
+        true
+    }
+
+    /// Applies a pixel pan, preserving the current scale.
+    pub fn pan_by_pixels(&mut self, delta_y: f64, height: f64) -> bool {
+        if self.locked || !delta_y.is_finite() || !height.is_finite() || height <= 0.0 {
+            return false;
+        }
+        let direction = if self.inverted { 1.0 } else { -1.0 };
+        let next = self.offset + direction * delta_y / (height * self.zoom);
+        if !next.is_finite() || next == self.offset { return false; }
+        self.offset = next;
+        self.auto_scale = false;
+        true
+    }
+
+    pub fn reset(&mut self) { *self = Self::new(); }
+
+    fn auto_zoom(&self) -> f64 {
+        (1.0 - self.top_margin - self.bottom_margin).clamp(self.min_zoom, self.max_zoom)
+    }
+
+    fn auto_center(&self, midpoint: f64, range: f64, zoom: f64) -> f64 {
+        let (top, bottom) = if self.inverted { (self.bottom_margin, self.top_margin) } else { (self.top_margin, self.bottom_margin) };
+        midpoint + (top - bottom) * range / (2.0 * zoom)
+    }
+
+    fn coordinate_range(&self) -> Option<(f64, f64)> {
+        if !self.range.is_finite() || self.range <= 0.0 || !self.center.is_finite() { return None; }
+        let half = self.range / (2.0 * self.zoom);
+        let min = self.center + self.offset * self.range - half;
+        let max = self.center + self.offset * self.range + half;
+        (min.is_finite() && max.is_finite() && max > min).then_some((min, max))
+    }
+
+    fn usable_bounds(&self, top: f64, bottom: f64) -> Option<(f64, f64)> {
+        let height = bottom - top;
+        if !top.is_finite() || !bottom.is_finite() || !height.is_finite() || height <= 0.0 { return None; }
+        let usable_top = top + height * self.top_margin;
+        let usable_bottom = bottom - height * self.bottom_margin;
+        (usable_top.is_finite() && usable_bottom.is_finite() && usable_bottom > usable_top).then_some((usable_top, usable_bottom))
+    }
+}
+
+impl Default for VerticalViewport {
+    fn default() -> Self { Self::new() }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn defaults_match_legacy_viewport_contract() {
+        let viewport = VerticalViewport::new();
+        assert_eq!(viewport.zoom(), 1.0);
+        assert_eq!(viewport.offset(), 0.0);
+        assert_eq!(viewport.zoom_limits(), (0.1, 10.0));
+        assert!(viewport.is_auto_scaled());
+        assert!(!viewport.is_locked());
+        assert_eq!(viewport.margins(), (0.05, 0.05));
+    }
+
+    #[test]
+    fn automatic_range_includes_margins_and_round_trips() {
+        let mut viewport = VerticalViewport::new();
+        assert!(viewport.update_auto_range(90.0, 110.0));
+        assert_eq!(viewport.value_to_coordinate(110.0, 0.0, 100.0), Some(5.0));
+        assert_eq!(viewport.value_to_coordinate(90.0, 0.0, 100.0), Some(95.0));
+        let y = viewport.value_to_coordinate(103.25, 0.0, 100.0).unwrap();
+        assert!((viewport.coordinate_to_value(y, 0.0, 100.0).unwrap() - 103.25).abs() < 1e-10);
+    }
+
+    #[test]
+    fn inverted_axis_reverses_coordinate_direction() {
+        let mut viewport = VerticalViewport::new();
+        viewport.update_auto_range(90.0, 110.0);
+        viewport.set_inverted(true);
+        assert!(viewport.value_to_coordinate(90.0, 0.0, 100.0).unwrap()
+            < viewport.value_to_coordinate(110.0, 0.0, 100.0).unwrap());
+    }
+
+    #[test]
+    fn cursor_anchored_zoom_and_pan_are_rejected_when_locked() {
+        let mut viewport = VerticalViewport::new();
+        viewport.set_locked(true);
+        assert!(!viewport.zoom_to_at(2.0, 0.25));
+        assert!(!viewport.pan_by_pixels(20.0, 100.0));
+        assert_eq!(viewport.zoom(), 1.0);
+        assert_eq!(viewport.offset(), 0.0);
+    }
+
+    #[test]
+    fn percentage_scale_requires_a_valid_base() {
+        let mut viewport = VerticalViewport::new();
+        assert_eq!(viewport.set_scale_type(PriceScaleType::Percentage), Err(VerticalViewportError::MissingPercentageBase));
+        viewport.set_percentage_base(100.0).unwrap();
+        viewport.set_scale_type(PriceScaleType::Percentage).unwrap();
+        assert_eq!(viewport.to_scale_value(110.0), Some(10.0));
+        assert_eq!(viewport.from_scale_value(10.0), Some(110.0));
+    }
+
+    #[test]
+    fn invalid_inputs_do_not_mutate_state() {
+        let mut viewport = VerticalViewport::new();
+        let before = viewport;
+        assert!(!viewport.update_auto_range(f64::NAN, 10.0));
+        assert_eq!(viewport.set_margins(0.8, 0.1), Err(VerticalViewportError::InvalidMargins));
+        assert!(!viewport.set_zoom(f64::INFINITY));
+        assert_eq!(viewport, before);
+    }
+
+    #[test]
+    fn reset_restores_all_vertical_state() {
+        let mut viewport = VerticalViewport::new();
+        viewport.set_zoom(2.0);
+        viewport.set_offset(3.0);
+        viewport.set_locked(true);
+        viewport.set_inverted(true);
+        viewport.reset();
+        assert_eq!(viewport, VerticalViewport::new());
+    }
+}
