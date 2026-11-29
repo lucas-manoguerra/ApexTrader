@@ -519,10 +519,8 @@ impl Viewport {
             screen_width,
         );
         let center_y_anchor = center_y.clamp(0.0, 1.0);
-        let mut vertical = self.vertical_transform_for_reference(
-            self.price_scale_range,
-            self.price_scale_center,
-        );
+        let mut vertical =
+            self.vertical_transform_for_reference(self.price_scale_range, self.price_scale_center);
         let changed_y = vertical
             .as_mut()
             .is_some_and(|viewport| viewport.zoom_to_at(new_zoom_y, center_y_anchor));
