@@ -306,8 +306,8 @@ mod tests {
             )
             .unwrap();
 
-        assert!(chart.center_on_time(1_830_000));
-        assert!((chart.viewport().screen_to_logical(250.0, 500.0) - 1.5).abs() < 1e-10);
+        assert!(chart.center_on_time(3_600_000));
+        assert!((chart.viewport().screen_to_logical(250.0, 500.0) - 2.0).abs() < 1e-10);
         assert!(chart.fit_time_range(0, 3_600_000, 500.0));
         assert_eq!(chart.visible_time_range(500.0), Some((0, 3_600_000)));
         assert_eq!(chart.visible_time_range(f64::NAN), None);
@@ -316,7 +316,7 @@ mod tests {
     }
 
     #[test]
-    fn visible_time_range_preserves_fractional_viewport_boundaries() {
+    fn visible_time_range_uses_strict_bar_bounds_for_fractional_viewport_edges() {
         let mut chart = ChartState::new();
         let first = pair(0, 100.0, 25.0);
         let middle = pair(60_000, 101.0, 30.0);
@@ -331,7 +331,7 @@ mod tests {
         chart.viewport_mut().set_zoom_x(10.0);
         chart.viewport_mut().set_offset_x(-0.25);
 
-        assert_eq!(chart.visible_time_range(500.0), Some((0, 1_830_000)));
+        assert_eq!(chart.visible_time_range(500.0), Some((0, 3_600_000)));
         assert_eq!(chart.visible_time_range(f64::NAN), None);
     }
 
