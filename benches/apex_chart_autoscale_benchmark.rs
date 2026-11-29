@@ -66,11 +66,9 @@ fn benchmark_autoscale(point_count: usize, visible_fraction: f64) {
         .clamp(1, point_count);
     let first_visible_index = (point_count - visible_point_count) / 2;
     let last_visible_index = first_visible_index + visible_point_count - 1;
-    let visible_range = LogicalRange::new(
-        first_visible_index as f64,
-        last_visible_index as f64,
-    )
-    .expect("rango lógico válido");
+    let visible_range =
+        LogicalRange::new(first_visible_index as f64, last_visible_index as f64)
+            .expect("rango lógico válido");
     let start = Instant::now();
 
     for _ in 0..ITERATIONS {
@@ -87,8 +85,7 @@ fn benchmark_autoscale(point_count: usize, visible_fraction: f64) {
 
     let elapsed = start.elapsed();
     let total_visible_points = visible_point_count.saturating_mul(2 * ITERATIONS);
-    let nanos_per_visible_point =
-        elapsed.as_nanos() / total_visible_points.max(1) as u128;
+    let nanos_per_visible_point = elapsed.as_nanos() / total_visible_points.max(1) as u128;
     let visible_percent = visible_fraction * 100.0;
 
     println!(
