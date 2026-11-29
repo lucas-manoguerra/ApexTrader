@@ -1,10 +1,10 @@
+use crate::application::chart_adapter::adapt_market_candle;
 use crate::application::commands::load_candles::{LoadCandles, LoadCandlesResult};
 #[cfg(test)]
 use crate::application::commands::load_historical_data::LoadHistoricalData;
 use crate::application::session_cancellation::SessionCancellationFactory;
 use crate::application::workers::{LatestRequestWorker, RealtimeConnectionState, RealtimeWorker};
 use crate::chart::layout::ChartLayout;
-use crate::application::chart_adapter::adapt_market_candle;
 use crate::domain::chart_state::ChartState;
 #[cfg(test)]
 use crate::domain::price::Price;
@@ -658,7 +658,10 @@ impl ApexTraderApp {
                 match adapt_market_candle(&update.candle) {
                     Ok(points) => {
                         let previous_count = self.chart.len();
-                        if let Err(error) = self.chart.update_last_paired_points(points.candlestick, points.histogram) {
+                        if let Err(error) = self
+                            .chart
+                            .update_last_paired_points(points.candlestick, points.histogram)
+                        {
                             tracing::error!(
                                 "No se pudo aplicar la actualización realtime: {error}"
                             );
@@ -842,7 +845,9 @@ fn create_realtime_worker(
 ) -> Option<RealtimeWorker> {
     let last_point = chart.candlestick_points().last()?;
     let last_volume = chart.histogram_points().last()?.value();
-    let close_time_ms = last_point.timestamp_ms().checked_add(last_point.time().interval_ms())?;
+    let close_time_ms = last_point
+        .timestamp_ms()
+        .checked_add(last_point.time().interval_ms())?;
     let last_candle = MarketCandle {
         symbol,
         open_time_ms: last_point.timestamp_ms(),
@@ -938,7 +943,10 @@ fn refresh_price_scale_type_for_data(chart: &mut ChartState) {
     }
 }
 
-fn visible_price_range(points: &[apex_chart::series::CandlestickPoint], mode: PriceScaleMode) -> Option<(f64, f64)> {
+fn visible_price_range(
+    points: &[apex_chart::series::CandlestickPoint],
+    mode: PriceScaleMode,
+) -> Option<(f64, f64)> {
     let mut range: Option<(f64, f64)> = None;
 
     for point in points {
@@ -1084,7 +1092,9 @@ mod load_failure_tests {
             volume: 1_000.0,
         };
         let points = adapt_market_candle(&candle).unwrap();
-        chart.upsert_paired_points(points.candlestick, points.histogram).unwrap();
+        chart
+            .upsert_paired_points(points.candlestick, points.histogram)
+            .unwrap();
 
         let error = Symbol::from_str("BTCUSDT").expect_err("símbolo inválido");
         let state = reject_invalid_symbol(&mut chart, error);
