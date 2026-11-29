@@ -767,10 +767,7 @@ impl Viewport {
         };
         let price_value = price.value().to_f64().expect("precio convertible");
         let center_value = center_price.value().to_f64().expect("precio central convertible");
-        let (Some(scale_value), Some(center_scale_value)) = (
-            self.price_to_scale_value(price_value),
-            self.price_to_scale_value(center_value),
-        ) else {
+        let Some(center_scale_value) = self.price_to_scale_value(center_value) else {
             return screen_height / 2.0;
         };
         self.vertical_transform_for_reference(range, center_scale_value)
