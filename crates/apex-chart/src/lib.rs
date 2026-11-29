@@ -19,3 +19,7 @@ pub mod series_rendering;
 pub mod time_point;
 pub mod time_scale;
 pub mod vertical_viewport;
+
+// Common scene and styling types are available directly from the crate root.
+pub use scene::{ChartScene, ChartViewportSnapshot, RenderLayer};
+pub use series_rendering::SeriesRenderStyle;

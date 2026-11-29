@@ -270,6 +270,16 @@ mod tests {
     }
 
     #[test]
+    fn scene_builder_accepts_a_custom_series_style() {
+        let style = SeriesRenderStyle {
+            candle_width_ratio: 0.75,
+            ..SeriesRenderStyle::default()
+        };
+        let scene = ChartScene::empty().with_series_style(style);
+        assert_eq!(scene.series_style, style);
+    }
+
+    #[test]
     fn scene_series_style_flows_into_candle_and_volume_render_data() {
         let time_a = TimePoint::new(0, 60_000, 60_000).unwrap();
         let time_b = TimePoint::new(60_000, 120_000, 60_000).unwrap();
@@ -604,6 +614,18 @@ pub struct ChartScene<'a> {
 }
 
 impl<'a> ChartScene<'a> {
+    /// Sets the visual configuration used when building the scene's series layer.
+    #[must_use]
+    pub fn with_series_style(mut self, style: SeriesRenderStyle) -> Self {
+        self.series_style = style;
+        self
+    }
+
+    /// Replaces the visual configuration used by subsequent series-layer builds.
+    pub fn set_series_style(&mut self, style: SeriesRenderStyle) {
+        self.series_style = style;
+    }
+
     pub fn empty() -> Self {
         Self {
             candlestick_points: &[],

@@ -12,6 +12,26 @@ The crate owns numeric chart navigation primitives:
 
 Application code is responsible for adapting domain values (for example, `rust_decimal::Decimal` prices), layout rectangles, and UI input into the crate's numeric API. The crate must not depend on the desktop application, `egui`, `eframe`, or GPU APIs.
 
+## Scene series styling
+
+`ChartScene` owns the style used to build its semantic series layer. Start with the
+crate defaults and override only the properties your application needs:
+
+```rust
+use apex_chart::{ChartScene, SeriesRenderStyle};
+use apex_chart::rendering::RenderColor;
+
+let style = SeriesRenderStyle {
+    bullish_color: RenderColor::rgba(8, 153, 129, 255),
+    bearish_color: RenderColor::rgba(242, 54, 69, 255),
+    ..SeriesRenderStyle::default()
+};
+let scene = ChartScene::empty().with_series_style(style);
+```
+
+The style is consumed by the core's series-data builder; renderer adapters only
+translate the resulting semantic geometry into their graphics API.
+
 ## Vertical viewport
 
 `VerticalViewport` accepts finite `f64` values in the configured scale domain. Call `update_auto_range(min, max)` to establish its automatic range, then use `value_to_coordinate` and `coordinate_to_value` with plot bounds. Percentage mode requires a positive percentage base. Invalid geometry and invalid values return `None` or a typed error without partially mutating state.
