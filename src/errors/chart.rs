@@ -15,6 +15,9 @@ pub enum ChartError {
     #[error("Índice de vela fuera de rango: {index} >= {len}")]
     CandleIndexOutOfRange { index: usize, len: usize },
 
+    #[error("Las series OHLC y volumen tienen longitudes distintas: {candlesticks} y {histograms}")]
+    MismatchedSeriesLengths { candlesticks: usize, histograms: usize },
+
     #[error(transparent)]
     SeriesCollection(#[from] SeriesCollectionError),
 }
