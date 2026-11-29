@@ -11,7 +11,7 @@ fn pan_limited_to_candle_range_left() {
     viewport.set_offset_x(-1000.0);
     viewport.clamp_pan_to_candles(candle_count, screen_width);
 
-    let x_first = viewport.data_x_to_screen(0, screen_width);
+    let x_first = viewport.data_x_to_screen(0, Some(candle_count - 1), screen_width);
     let margin = screen_width * 0.05;
     assert!(
         x_first >= margin,
@@ -32,7 +32,7 @@ fn pan_limited_to_candle_range_right() {
     viewport.set_offset_x(1000.0);
     viewport.clamp_pan_to_candles(candle_count, screen_width);
 
-    let x_last = viewport.data_x_to_screen(candle_count - 1, screen_width);
+    let x_last = viewport.data_x_to_screen(candle_count - 1, Some(candle_count - 1), screen_width);
     let margin = screen_width * 0.05;
     assert!(
         x_last <= screen_width - margin,
