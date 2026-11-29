@@ -1006,8 +1006,8 @@ mod tests {
         assert!((viewport.zoom_x() - 2.0).abs() < f64::EPSILON);
         assert!((viewport.zoom_y() - 5.0).abs() < f64::EPSILON);
 
-        viewport.set_zoom_x(3.0);
-        assert!((viewport.zoom_x() - 3.0).abs() < f64::EPSILON);
+        viewport.set_zoom_x(2.4);
+        assert!((viewport.zoom_x() - 2.4).abs() < f64::EPSILON);
         assert!((viewport.zoom_y() - 5.0).abs() < f64::EPSILON);
     }
 
