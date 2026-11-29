@@ -271,7 +271,7 @@ mod tests {
     fn visible_range_keeps_fractional_and_out_of_data_logical_bounds() {
         let mut viewport = TimeViewport::new();
         viewport.set_zoom(2.0);
-        viewport.set_offset(4.25);
+        viewport.set_offset(24.25);
         let range = viewport.visible_range(800.0).unwrap();
         assert!(range.from() < 0.0);
         assert!(range.to() < 0.0);
