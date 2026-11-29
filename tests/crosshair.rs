@@ -45,7 +45,12 @@ fn crosshair_index_at_cursor() {
 
     let x_center = screen_width / 2.0;
     let idx = viewport.screen_x_to_data(x_center, screen_width, Some(999));
-    assert_eq!(idx, viewport.screen_to_logical(x_center, Some(999), screen_width).round() as usize);
+    assert_eq!(
+        idx,
+        viewport
+            .screen_to_logical(x_center, Some(999), screen_width)
+            .round() as usize
+    );
 
     let spacing = 20.0 / viewport.zoom_x();
     let x_one = x_center + spacing;
@@ -67,5 +72,10 @@ fn crosshair_none_handled_gracefully() {
     assert_eq!(price.value(), Decimal::new(50000, 2));
 
     let idx = viewport.screen_x_to_data(screen_width / 2.0, screen_width, Some(999));
-    assert_eq!(idx, viewport.screen_to_logical(screen_width / 2.0, Some(999), screen_width).round() as usize);
+    assert_eq!(
+        idx,
+        viewport
+            .screen_to_logical(screen_width / 2.0, Some(999), screen_width)
+            .round() as usize
+    );
 }
