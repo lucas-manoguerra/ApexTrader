@@ -380,7 +380,7 @@ impl eframe::App for ApexTraderApp {
                 let pre_input_visible = self
                     .chart
                     .viewport()
-                    .visible_range(pre_input_count, chart_layout.plot_width());
+                    .visible_range(pre_input_count.checked_sub(1), chart_layout.plot_width());
                 if pre_input_visible.is_empty() {
                     None
                 } else {
@@ -418,7 +418,7 @@ impl eframe::App for ApexTraderApp {
             let visible_before_scale_update = self
                 .chart
                 .viewport()
-                .visible_range(logical_count, drawing_width);
+                .visible_range(logical_count.checked_sub(1), drawing_width);
 
             let auto_scale_range = if self.chart.viewport().price_scale_auto()
                 && !visible_before_scale_update.is_empty()
