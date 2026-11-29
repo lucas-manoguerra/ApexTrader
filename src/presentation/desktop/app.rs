@@ -423,7 +423,7 @@ impl eframe::App for ApexTraderApp {
             let auto_scale_range = if self.chart.viewport().price_scale_auto()
                 && !visible_before_scale_update.is_empty()
             {
-                let points = self.chart.data_points();
+                let points = self.chart.candlestick_points();
                 let visible_points = &points[visible_before_scale_update.first
                     ..=visible_before_scale_update.last];
                 visible_price_range(
@@ -440,7 +440,7 @@ impl eframe::App for ApexTraderApp {
             }
 
             let viewport = self.chart.viewport();
-            let points = self.chart.data_points();
+            let points = self.chart.candlestick_points();
             let visible = viewport.visible_range(logical_count, drawing_width);
 
             let mask =
@@ -564,7 +564,7 @@ impl ApexTraderApp {
                         self.chart.clear();
                         self.chart.merge_paired_points(result.candlesticks.clone(), result.histograms.clone())
                     } else {
-                        self.chart.add_data_points(&result.data_points)
+                        self.chart.merge_paired_points(result.candlesticks.clone(), result.histograms.clone())
                     };
                     self.pending_gap = None;
                     match add_result {
@@ -633,7 +633,7 @@ impl ApexTraderApp {
                     continue;
                 }
                 if self.pending_gap.is_none()
-                    && let Some(last_point) = self.chart.data_points().last()
+                    && let Some(last_point) = self.chart.candlestick_points().last()
                     && let Some(gap) = detect_gap(
                         last_point.timestamp_ms(),
                         update.candle.open_time_ms,
@@ -840,14 +840,15 @@ fn create_realtime_worker(
     factory: &RealtimeProviderFactory,
     cancellation_factory: &SessionCancellationFactory,
 ) -> Option<RealtimeWorker> {
-    let last_point = chart.data_points().last()?;
+    let last_point = chart.candlestick_points().last()?;
+    let last_volume = chart.histogram_points().last()?.value();
     let close_time_ms = last_point
         .time_point
         .open_time_ms()
         .checked_add(last_point.time().interval_ms())?;
     let last_candle = MarketCandle {
         symbol,
-        open_time_ms: last_point.time_point.open_time_ms(),
+        open_time_ms: last_point.timestamp_ms(),
         open: last_point.open(),
         high: last_point.high(),
         low: last_point.low(),
@@ -920,7 +921,7 @@ fn reject_invalid_symbol(chart: &mut ChartState, error: MarketError) -> LoadStat
 }
 
 fn refresh_price_scale_type_for_data(chart: &mut ChartState) {
-    let points = chart.data_points();
+    let points = chart.candlestick_points();
     let first_close = points.first().map(|point| point.close());
     let logarithmic_supported = points.iter().all(|point| point.low() > 0.0);
     let scale_type = chart.viewport().price_scale_type();
@@ -963,7 +964,7 @@ fn visible_price_range(points: &[apex_chart::series::CandlestickPoint], mode: Pr
 
 #[cfg(test)]
 fn price_range_from_data_points(chart: &ChartState) -> Option<PriceRange> {
-    let points = chart.data_points();
+    let points = chart.candlestick_points();
     if points.is_empty() {
         return None;
     }
