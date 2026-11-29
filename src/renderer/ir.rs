@@ -5,7 +5,7 @@ use apex_chart::histogram::HistogramPoint;
 use apex_chart::rendering::{CandleRender, VolumeBarRender};
 use apex_chart::scene::{CrosshairRender, InvalidationMask, PriceAxisLabel, TimeAxisLabel};
 use apex_chart::series::CandlestickPoint;
-use apex_chart::series_rendering::{build_series_render_data, SeriesRenderContext};
+use apex_chart::series_rendering::{SeriesRenderContext, build_series_render_data};
 
 #[derive(Debug, Clone, Default)]
 pub struct RenderLayer {
