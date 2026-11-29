@@ -2,7 +2,8 @@ use crate::chart::layout::{ChartLayout, Rect};
 use crate::domain::transforms::ScreenPoint;
 use crate::domain::viewport::Viewport;
 use apex_chart::histogram::HistogramPoint;
-use apex_chart::rendering::{CandleRender, RenderColor, VolumeBarRender};
+use apex_chart::rendering::{CandleRender, VolumeBarRender};
+use apex_chart::scene::{CrosshairRender, InvalidationMask, PriceAxisLabel, TimeAxisLabel};
 use apex_chart::series::CandlestickPoint;
 
 #[derive(Debug, Clone, Default)]
@@ -12,27 +13,6 @@ pub struct RenderLayer {
     pub price_axis_labels: Vec<PriceAxisLabel>,
     pub time_axis_labels: Vec<TimeAxisLabel>,
     pub crosshair: Option<CrosshairRender>,
-}
-
-#[derive(Debug, Clone)]
-pub struct PriceAxisLabel {
-    pub text: String,
-    pub y: f32,
-}
-
-#[derive(Debug, Clone)]
-pub struct TimeAxisLabel {
-    pub text: String,
-    pub x: f32,
-}
-
-#[derive(Debug, Clone, Copy)]
-pub struct CrosshairRender {
-    pub x: f32,
-    pub y: f32,
-    pub price: f64,
-    pub index: usize,
-    pub color: RenderColor,
 }
 
 #[derive(Debug, Clone)]
@@ -82,41 +62,6 @@ pub struct ChartScene<'a> {
     pub screen_height: f64,
     pub crosshair_pos: Option<ScreenPoint>,
     pub invalidation_mask: InvalidationMask,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum InvalidationReason {
-    #[default]
-    None,
-    CursorOnly,
-    Overlay,
-    SeriesData,
-    ScaleLayout,
-    Full,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub struct InvalidationMask {
-    pub level: InvalidationReason,
-}
-
-impl InvalidationMask {
-    pub fn none() -> Self {
-        Self {
-            level: InvalidationReason::None,
-        }
-    }
-    pub fn is_none(&self) -> bool {
-        self.level == InvalidationReason::None
-    }
-    pub fn merge(self, other: Self) -> Self {
-        let level = if self.level as u8 > other.level as u8 {
-            self.level
-        } else {
-            other.level
-        };
-        Self { level }
-    }
 }
 
 impl<'a> ChartScene<'a> {
