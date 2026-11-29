@@ -166,11 +166,13 @@ impl ChartState {
         self.series.time_scale()
     }
 
-    pub fn center_on_time(&mut self, timestamp_ms: i64) -> bool {
+    pub fn center_on_time(&mut self, timestamp_ms: i64, screen_width: f64) -> bool {
         let Some(logical_index) = self.time_scale().time_to_logical(timestamp_ms) else {
             return false;
         };
-        self.viewport.center_on_logical(logical_index)
+        let last_logical_index = self.last_logical_index();
+        self.viewport
+            .center_on_logical(logical_index, last_logical_index, screen_width)
     }
 
     pub fn fit_time_range(
@@ -185,12 +187,14 @@ impl ChartState {
         else {
             return false;
         };
-        self.viewport.fit_logical_range(first, last, screen_width)
+        let last_logical_index = self.last_logical_index();
+        self.viewport
+            .fit_logical_range(first, last, last_logical_index, screen_width)
     }
 
     pub fn visible_time_range(&self, screen_width: f64) -> Option<(i64, i64)> {
         self.viewport
-            .visible_time_range(screen_width, self.time_scale())
+            .visible_time_range(self.last_logical_index(), screen_width, self.time_scale())
     }
 
     pub fn viewport(&self) -> &Viewport {
@@ -201,6 +205,9 @@ impl ChartState {
     }
     pub fn data_revision(&self) -> u64 {
         self.data_revision
+    }
+    pub fn last_logical_index(&self) -> Option<usize> {
+        self.len().checked_sub(1)
     }
     pub fn len(&self) -> usize {
         self.candlestick_points().len()
@@ -306,12 +313,19 @@ mod tests {
             )
             .unwrap();
 
-        assert!(chart.center_on_time(3_600_000));
-        assert!((chart.viewport().screen_to_logical(250.0, 500.0) - 2.0).abs() < 1e-10);
+        assert!(chart.center_on_time(3_600_000, 500.0));
+        assert!(
+            (chart
+                .viewport()
+                .screen_to_logical(250.0, chart.last_logical_index(), 500.0)
+                - 2.0)
+                .abs()
+                < 1e-10
+        );
         assert!(chart.fit_time_range(0, 3_600_000, 500.0));
         assert_eq!(chart.visible_time_range(500.0), Some((0, 3_600_000)));
         assert_eq!(chart.visible_time_range(f64::NAN), None);
-        assert!(!chart.center_on_time(-1));
+        assert!(!chart.center_on_time(-1, 500.0));
         assert!(!chart.fit_time_range(3_600_001, 4_000_000, 500.0));
     }
 

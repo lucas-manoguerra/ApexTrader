@@ -341,7 +341,9 @@ fn time_axis_ticks(left: f64, right: f64, params: &TimeAxisParams<'_>) -> Vec<Ti
         return Vec::new();
     }
 
-    let visible = params.viewport.visible_range(params.logical_count, width);
+    let visible = params
+        .viewport
+        .visible_range(params.logical_count.checked_sub(1), width);
     if visible.is_empty() {
         return Vec::new();
     }
@@ -383,7 +385,11 @@ fn time_axis_ticks(left: f64, right: f64, params: &TimeAxisParams<'_>) -> Vec<Ti
         }
         previous_bucket = Some(bucket);
 
-        let screen_x = params.viewport.logical_to_screen(index as f64, width) + left;
+        let screen_x = params.viewport.logical_to_screen(
+            index as f64,
+            params.logical_count.checked_sub(1),
+            width,
+        ) + left;
         if screen_x < left + 4.0 || screen_x > right - 4.0 {
             continue;
         }
@@ -803,7 +809,7 @@ impl ChartRenderer for EguiPainterChartRenderer {
 
         let visible = scene
             .viewport
-            .visible_range(scene.candle_count, drawing_width);
+            .visible_range(scene.candle_count.checked_sub(1), drawing_width);
         if visible.is_empty() {
             tracing::trace!("No hay puntos visibles en el viewport");
             return Ok(());
@@ -943,9 +949,11 @@ impl ChartRenderer for EguiPainterChartRenderer {
                     .viewport
                     .scale_value_to_price(price_scale_value)
                     .unwrap_or_default();
-                let logical_at_cursor = scene
-                    .viewport
-                    .screen_to_logical(chart_point.x, layout.plot_width());
+                let logical_at_cursor = scene.viewport.screen_to_logical(
+                    chart_point.x,
+                    scene.candle_count.checked_sub(1),
+                    layout.plot_width(),
+                );
                 let time_label = time_label_at_logical(scene.candlestick_points, logical_at_cursor);
 
                 let price_axis_left = (layout.price_axis_right.left + ox) as f32;
@@ -1128,7 +1136,7 @@ mod tests {
     fn time_axis_ticks_align_to_clock_intervals_instead_of_visible_index_origin() {
         let points = minute_points(9 * 3_600_000, 60_000, 60);
         let mut viewport = Viewport::new();
-        viewport.set_offset_x(-29.5);
+        viewport.set_right_offset(-2.5);
         let params = TimeAxisParams {
             viewport: &viewport,
             candlestick_points: &points,

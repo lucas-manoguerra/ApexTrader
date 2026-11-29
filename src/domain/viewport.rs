@@ -1,8 +1,11 @@
 use crate::domain::price::Price;
 use crate::domain::price_range::PriceRange;
 use crate::domain::transforms;
+use apex_chart::horizontal_viewport::{
+    DEFAULT_BAR_SPACING, HorizontalViewport, MAX_BAR_SPACING, MIN_BAR_SPACING,
+};
+use apex_chart::logical_range::LogicalRange;
 use apex_chart::time_scale::TimeScale;
-use apex_chart::time_viewport::TimeViewport;
 use rust_decimal::Decimal;
 use rust_decimal::prelude::{FromPrimitive, ToPrimitive};
 
@@ -84,7 +87,7 @@ impl PriceScaleType {
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Viewport {
-    time_viewport: TimeViewport,
+    horizontal: HorizontalViewport,
     zoom_y: f64,
     offset_y: f64,
     zoom_step: f64,
@@ -100,12 +103,15 @@ pub struct Viewport {
     price_scale_bottom_margin: f64,
     price_scale_locked: bool,
     price_scale_inverted: bool,
+    lock_visible_time_range_on_resize: bool,
 }
 
 impl Viewport {
     pub fn new() -> Self {
+        let mut horizontal = HorizontalViewport::new();
+        horizontal.set_bar_spacing_limits(DEFAULT_BAR_SPACING * 0.1, DEFAULT_BAR_SPACING * 2.5);
         Self {
-            time_viewport: TimeViewport::new(),
+            horizontal,
             zoom_y: 1.0,
             offset_y: 0.0,
             zoom_step: 0.08,
@@ -121,11 +127,12 @@ impl Viewport {
             price_scale_bottom_margin: DEFAULT_PRICE_SCALE_MARGIN,
             price_scale_locked: false,
             price_scale_inverted: false,
+            lock_visible_time_range_on_resize: false,
         }
     }
 
     pub fn zoom_x(&self) -> f64 {
-        self.time_viewport.zoom()
+        self.horizontal.bar_spacing() / DEFAULT_BAR_SPACING
     }
 
     pub fn zoom_y(&self) -> f64 {
@@ -355,8 +362,34 @@ impl Viewport {
         changed
     }
 
+    pub fn lock_visible_time_range_on_resize(&self) -> bool {
+        self.lock_visible_time_range_on_resize
+    }
+
+    pub fn set_lock_visible_time_range_on_resize(&mut self, enabled: bool) {
+        self.lock_visible_time_range_on_resize = enabled;
+    }
+
+    pub fn resize_horizontal(
+        &mut self,
+        previous_width: f64,
+        next_width: f64,
+        last_logical_index: Option<usize>,
+    ) -> bool {
+        self.lock_visible_time_range_on_resize
+            && self.horizontal.resize_preserving_visible_range(
+                previous_width,
+                next_width,
+                last_logical_index,
+            )
+    }
+
+    pub fn right_offset(&self) -> f64 {
+        self.horizontal.right_offset()
+    }
+
     pub fn offset_x(&self) -> f64 {
-        self.time_viewport.offset()
+        self.right_offset()
     }
 
     pub fn offset_y(&self) -> f64 {
@@ -384,7 +417,7 @@ impl Viewport {
     }
 
     pub fn candle_spacing(&self) -> f64 {
-        self.time_viewport.spacing()
+        self.horizontal.bar_spacing()
     }
 
     pub fn set_min_zoom(&mut self, value: f64) {
@@ -396,8 +429,13 @@ impl Viewport {
             self.max_zoom = self.min_zoom;
         }
 
-        self.time_viewport
-            .set_zoom_limits(self.min_zoom, self.max_zoom);
+        let min_spacing =
+            (DEFAULT_BAR_SPACING * self.min_zoom.min(2.5)).clamp(MIN_BAR_SPACING, MAX_BAR_SPACING);
+        let max_spacing = (DEFAULT_BAR_SPACING * self.max_zoom.min(2.5))
+            .max(min_spacing)
+            .min(MAX_BAR_SPACING);
+        self.horizontal
+            .set_bar_spacing_limits(min_spacing, max_spacing);
         self.zoom_y = self.zoom_y.clamp(self.min_zoom, self.max_zoom);
     }
 
@@ -410,8 +448,13 @@ impl Viewport {
             self.min_zoom = self.max_zoom;
         }
 
-        self.time_viewport
-            .set_zoom_limits(self.min_zoom, self.max_zoom);
+        let min_spacing =
+            (DEFAULT_BAR_SPACING * self.min_zoom.min(2.5)).clamp(MIN_BAR_SPACING, MAX_BAR_SPACING);
+        let max_spacing = (DEFAULT_BAR_SPACING * self.max_zoom.min(2.5))
+            .max(min_spacing)
+            .min(MAX_BAR_SPACING);
+        self.horizontal
+            .set_bar_spacing_limits(min_spacing, max_spacing);
         self.zoom_y = self.zoom_y.clamp(self.min_zoom, self.max_zoom);
     }
 
@@ -424,7 +467,7 @@ impl Viewport {
         if !value.is_finite() || value <= 0.0 {
             return;
         }
-        self.time_viewport.set_zoom(value);
+        self.horizontal.set_bar_spacing(DEFAULT_BAR_SPACING * value);
     }
 
     pub fn set_zoom_y(&mut self, value: f64) {
@@ -434,10 +477,12 @@ impl Viewport {
         self.zoom_y = value.clamp(self.min_zoom, self.max_zoom);
     }
 
+    pub fn set_right_offset(&mut self, value: f64) {
+        self.horizontal.set_right_offset(value);
+    }
+
     pub fn set_offset_x(&mut self, value: f64) {
-        if value.is_finite() {
-            self.time_viewport.set_offset(value);
-        }
+        self.set_right_offset(value);
     }
 
     pub fn set_offset_y(&mut self, value: f64) {
@@ -446,13 +491,9 @@ impl Viewport {
         }
     }
 
-    pub fn clamp_pan_to_candles(&mut self, candle_count: usize, screen_width: f64) {
-        if candle_count == 0 || !screen_width.is_finite() || screen_width <= 0.0 {
-            return;
-        }
-
-        self.time_viewport.clamp_pan_to_data(
-            candle_count,
+    pub fn clamp_pan_to_candles(&mut self, last_logical_index: Option<usize>, screen_width: f64) {
+        self.horizontal.clamp_pan_to_data(
+            last_logical_index,
             screen_width,
             HORIZONTAL_PAN_MARGIN_RATIO,
         );
@@ -463,16 +504,12 @@ impl Viewport {
             return;
         }
 
-        let max_zoom_by_candle = 5.0;
-
-        let min_allowed = self.min_zoom;
-        let max_allowed = self.max_zoom.min(max_zoom_by_candle);
-
-        if min_allowed <= max_allowed {
-            self.time_viewport.clamp_zoom_to_data(candle_count);
-        }
+        let max_spacing = DEFAULT_BAR_SPACING * self.max_zoom.min(2.5);
+        self.horizontal
+            .set_bar_spacing(self.horizontal.bar_spacing().min(max_spacing));
     }
 
+    #[expect(clippy::too_many_arguments)]
     pub fn zoom_at(
         &mut self,
         delta_x: f64,
@@ -481,6 +518,7 @@ impl Viewport {
         center_y: f64,
         screen_width: f64,
         screen_height: f64,
+        last_logical_index: Option<usize>,
     ) {
         if !delta_x.is_finite()
             || !delta_y.is_finite()
@@ -511,15 +549,17 @@ impl Viewport {
         };
 
         self.zoom_to_at(
-            self.time_viewport.zoom() * factor_x,
+            self.zoom_x() * factor_x,
             self.zoom_y * factor_y,
             center_x,
             center_y,
             screen_width,
             screen_height,
+            last_logical_index,
         );
     }
 
+    #[expect(clippy::too_many_arguments)]
     pub fn zoom_to_at(
         &mut self,
         zoom_x: f64,
@@ -528,6 +568,7 @@ impl Viewport {
         center_y: f64,
         screen_width: f64,
         screen_height: f64,
+        last_logical_index: Option<usize>,
     ) -> bool {
         if !zoom_x.is_finite()
             || !zoom_y.is_finite()
@@ -543,32 +584,38 @@ impl Viewport {
             return false;
         }
 
-        let new_zoom_x = zoom_x.clamp(self.time_viewport.min_zoom(), self.time_viewport.max_zoom());
+        let min_horizontal_zoom = self
+            .min_zoom
+            .clamp(MIN_BAR_SPACING / DEFAULT_BAR_SPACING, 2.5);
+        let max_horizontal_zoom = self.max_zoom.min(2.5).max(min_horizontal_zoom);
+        let new_zoom_x = zoom_x.clamp(min_horizontal_zoom, max_horizontal_zoom);
         let new_zoom_y = zoom_y.clamp(self.min_zoom, self.max_zoom);
-        if new_zoom_x == self.time_viewport.zoom() && new_zoom_y == self.zoom_y {
+        let previous_zoom_y = self.zoom_y;
+        if new_zoom_x == self.zoom_x() && new_zoom_y == previous_zoom_y {
             return false;
         }
 
+        let changed_x = self.horizontal.zoom_to_at(
+            DEFAULT_BAR_SPACING * new_zoom_x,
+            center_x.clamp(0.0, 1.0) * screen_width,
+            last_logical_index,
+            screen_width,
+        );
         let center_y_px = center_y.clamp(0.0, 1.0) * screen_height;
-
         let cursor_from_center_y = center_y_px - screen_height / 2.0;
-
-        self.time_viewport
-            .zoom_to_at(new_zoom_x, center_x, screen_width);
-        let vertical_direction = if self.price_scale_inverted { -1.0 } else { 1.0 };
-        self.offset_y += vertical_direction
+        self.offset_y += (if self.price_scale_inverted { -1.0 } else { 1.0 })
             * (cursor_from_center_y / screen_height)
             * (1.0 / new_zoom_y - 1.0 / self.zoom_y);
         self.zoom_y = new_zoom_y;
 
         tracing::debug!(
             "Zoom: x={:.2}, y={:.2}, offset=({:.2}, {:.2})",
-            self.time_viewport.zoom(),
+            self.zoom_x(),
             self.zoom_y,
-            self.time_viewport.offset(),
+            self.horizontal.right_offset(),
             self.offset_y
         );
-        true
+        changed_x || new_zoom_y != previous_zoom_y
     }
 
     pub fn pan(&mut self, dx: f64, dy: f64, screen_height: f64) {
@@ -576,16 +623,15 @@ impl Viewport {
         {
             return;
         }
-
-        self.time_viewport.pan(dx);
+        self.horizontal.pan_by_pixels(dx);
         let vertical_direction = if self.price_scale_inverted { 1.0 } else { -1.0 };
         self.offset_y += vertical_direction * dy / (screen_height * self.zoom_y);
 
         tracing::trace!(
             "Pan: offset=({:.2}, {:.2}), zoom=({:.2}, {:.2})",
-            self.time_viewport.offset(),
+            self.horizontal.right_offset(),
             self.offset_y,
-            self.time_viewport.zoom(),
+            self.zoom_x(),
             self.zoom_y
         );
     }
@@ -655,11 +701,11 @@ impl Viewport {
     }
 
     pub fn reset(&mut self) {
-        self.time_viewport.reset();
+        self.horizontal.reset();
         self.price_scale_top_margin = DEFAULT_PRICE_SCALE_MARGIN;
         self.price_scale_bottom_margin = DEFAULT_PRICE_SCALE_MARGIN;
         self.zoom_y = self.auto_price_scale_zoom();
-        self.time_viewport.set_offset(0.0);
+        self.horizontal.set_right_offset(0.0);
         self.offset_y = 0.0;
         self.price_scale_range = 1.0;
         self.price_scale_center = 0.0;
@@ -672,68 +718,77 @@ impl Viewport {
         tracing::debug!("Viewport restablecido a valores por defecto");
     }
 
-    pub fn data_x_to_screen(&self, index: usize, screen_width: f64) -> f64 {
-        self.logical_to_screen(index as f64, screen_width)
+    pub fn data_x_to_screen(
+        &self,
+        index: usize,
+        last_logical_index: Option<usize>,
+        screen_width: f64,
+    ) -> f64 {
+        self.logical_to_screen(index as f64, last_logical_index, screen_width)
     }
 
-    pub fn logical_to_screen(&self, logical_index: f64, screen_width: f64) -> f64 {
-        if !logical_index.is_finite() || !screen_width.is_finite() || screen_width <= 0.0 {
-            return screen_width / 2.0;
-        }
-        self.time_viewport
-            .logical_to_screen(logical_index, screen_width)
+    pub fn logical_to_screen(
+        &self,
+        logical_index: f64,
+        last_logical_index: Option<usize>,
+        screen_width: f64,
+    ) -> f64 {
+        self.horizontal
+            .logical_to_coordinate(logical_index, last_logical_index, screen_width)
+            .unwrap_or(screen_width / 2.0)
     }
 
-    pub fn screen_to_logical(&self, screen_x: f64, screen_width: f64) -> f64 {
-        if !screen_x.is_finite() || !screen_width.is_finite() || screen_width <= 0.0 {
-            return 0.0;
-        }
-        self.time_viewport.screen_to_logical(screen_x, screen_width)
+    pub fn screen_to_logical(
+        &self,
+        screen_x: f64,
+        last_logical_index: Option<usize>,
+        screen_width: f64,
+    ) -> f64 {
+        self.horizontal
+            .coordinate_to_logical(screen_x, last_logical_index, screen_width)
+            .unwrap_or_default()
     }
 
     pub fn fit_content(&mut self, logical_count: usize, screen_width: f64) -> bool {
-        if logical_count == 0 {
-            return false;
-        }
-
-        self.fit_logical_range(0.0, (logical_count - 1) as f64, screen_width)
+        self.horizontal.fit_content(logical_count, screen_width)
     }
 
-    pub fn center_on_logical(&mut self, logical_index: f64) -> bool {
-        if !logical_index.is_finite() {
-            return false;
-        }
-
-        self.time_viewport.center_on_logical(logical_index)
+    pub fn center_on_logical(
+        &mut self,
+        logical_index: f64,
+        last_logical_index: Option<usize>,
+        screen_width: f64,
+    ) -> bool {
+        self.horizontal
+            .center_on_logical(logical_index, last_logical_index, screen_width)
     }
 
     pub fn fit_logical_range(
         &mut self,
         first_logical: f64,
         last_logical: f64,
+        last_logical_index: Option<usize>,
         screen_width: f64,
     ) -> bool {
-        if !first_logical.is_finite()
-            || !last_logical.is_finite()
-            || first_logical < 0.0
-            || last_logical < first_logical
-            || !screen_width.is_finite()
-            || screen_width <= 0.0
-        {
+        let Some(range) = LogicalRange::new(first_logical, last_logical) else {
             return false;
-        }
-
-        self.time_viewport
-            .fit_logical_range(first_logical, last_logical, screen_width)
+        };
+        self.horizontal
+            .fit_logical_range(range, last_logical_index, screen_width)
     }
 
-    pub fn screen_x_to_data(&self, screen_x: f64, screen_width: f64, candle_count: usize) -> usize {
-        if candle_count == 0 {
+    pub fn screen_x_to_data(
+        &self,
+        screen_x: f64,
+        screen_width: f64,
+        last_logical_index: Option<usize>,
+    ) -> usize {
+        let Some(last) = last_logical_index else {
             return 0;
-        }
-        self.screen_to_logical(screen_x, screen_width)
+        };
+        self.screen_to_logical(screen_x, Some(last), screen_width)
             .round()
-            .clamp(0.0, candle_count.saturating_sub(1) as f64) as usize
+            .clamp(0.0, last as f64) as usize
     }
 
     pub fn price_to_screen(
@@ -837,40 +892,32 @@ impl Viewport {
 
     pub fn visible_time_range(
         &self,
+        last_logical_index: Option<usize>,
         screen_width: f64,
         time_scale: &TimeScale,
     ) -> Option<(i64, i64)> {
-        self.time_viewport
-            .visible_time_range(screen_width, time_scale)
+        self.horizontal
+            .visible_range(last_logical_index, screen_width)?
+            .to_strict_time_range(time_scale)
     }
 
     pub fn visible_range(
         &self,
-        candle_count: usize,
+        last_logical_index: Option<usize>,
         screen_width: f64,
     ) -> transforms::VisibleRange {
-        if candle_count == 0 {
+        let Some(last) = last_logical_index else {
             return transforms::VisibleRange::empty();
-        }
-
-        let first = self
-            .time_viewport
-            .screen_to_logical(0.0, screen_width)
-            .ceil()
-            .max(0.0) as usize;
-        let last = self
-            .time_viewport
-            .screen_to_logical(screen_width, screen_width)
-            .floor()
-            .min(candle_count as f64 - 1.0) as usize;
-
-        if first > last {
+        };
+        let Some(range) = self.horizontal.visible_range(Some(last), screen_width) else {
             return transforms::VisibleRange::empty();
-        }
-
+        };
+        let Some(indices) = range.visible_indices(last.saturating_add(1)) else {
+            return transforms::VisibleRange::empty();
+        };
         transforms::VisibleRange {
-            first: first.min(candle_count.saturating_sub(1)),
-            last,
+            first: *indices.start(),
+            last: *indices.end(),
         }
     }
 }
@@ -884,6 +931,25 @@ impl Default for Viewport {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn resize_preserves_right_edge_by_default_and_can_lock_visible_logical_range() {
+        let mut viewport = Viewport::new();
+        viewport.set_zoom_x(0.5);
+        viewport.set_right_offset(2.5);
+        let before = viewport.visible_range(Some(99), 800.0);
+
+        assert!(!viewport.resize_horizontal(800.0, 1_200.0, Some(99)));
+        assert_eq!(viewport.candle_spacing(), 10.0);
+        assert_eq!(viewport.right_offset(), 2.5);
+
+        viewport.set_lock_visible_time_range_on_resize(true);
+        assert!(viewport.resize_horizontal(800.0, 1_200.0, Some(99)));
+        let after = viewport.visible_range(Some(99), 1_200.0);
+        assert_eq!(before, after);
+        assert_eq!(viewport.candle_spacing(), 15.0);
+        assert_eq!(viewport.right_offset(), 2.5);
+    }
 
     #[test]
     fn zoom_step_defaults_to_eight_percent_and_accepts_user_configuration() {
@@ -1126,8 +1192,8 @@ mod tests {
         assert!((viewport.zoom_x() - 2.0).abs() < f64::EPSILON);
         assert!((viewport.zoom_y() - 5.0).abs() < f64::EPSILON);
 
-        viewport.set_zoom_x(3.0);
-        assert!((viewport.zoom_x() - 3.0).abs() < f64::EPSILON);
+        viewport.set_zoom_x(2.4);
+        assert!((viewport.zoom_x() - 2.4).abs() < f64::EPSILON);
         assert!((viewport.zoom_y() - 5.0).abs() < f64::EPSILON);
     }
 
@@ -1135,7 +1201,7 @@ mod tests {
     fn zoom_clamps_to_limits() {
         let mut viewport = Viewport::new();
         viewport.set_zoom(100.0, 100.0);
-        assert!((viewport.zoom_x() - 10.0).abs() < f64::EPSILON);
+        assert!((viewport.zoom_x() - 2.5).abs() < f64::EPSILON);
         assert!((viewport.zoom_y() - 10.0).abs() < f64::EPSILON);
         viewport.set_zoom(0.01, 0.01);
         assert!((viewport.zoom_x() - 0.1).abs() < f64::EPSILON);
@@ -1152,7 +1218,7 @@ mod tests {
         let height = 700.0;
         let x_px = width * 0.37;
         let y_px = height * 0.63;
-        let data_x_before = (x_px - width / 2.0) / viewport.candle_spacing() - viewport.offset_x();
+        let data_x_before = viewport.screen_to_logical(x_px, Some(100), width);
         let price_before = transforms::screen_y_to_price(
             y_px,
             height,
@@ -1162,9 +1228,9 @@ mod tests {
             50000.0,
         );
 
-        assert!(viewport.zoom_to_at(2.2, 1.8, 0.37, 0.63, width, height));
+        assert!(viewport.zoom_to_at(2.2, 1.8, 0.37, 0.63, width, height, Some(100)));
 
-        let data_x_after = (x_px - width / 2.0) / viewport.candle_spacing() - viewport.offset_x();
+        let data_x_after = viewport.screen_to_logical(x_px, Some(100), width);
         let price_after = transforms::screen_y_to_price(
             y_px,
             height,
@@ -1182,8 +1248,8 @@ mod tests {
     fn zoom_to_at_rejects_invalid_dimensions_and_zoom() {
         let mut viewport = Viewport::new();
         let before = viewport;
-        assert!(!viewport.zoom_to_at(2.0, 2.0, 0.5, 0.5, 0.0, 100.0));
-        assert!(!viewport.zoom_to_at(f64::NAN, 2.0, 0.5, 0.5, 100.0, 100.0));
+        assert!(!viewport.zoom_to_at(2.0, 2.0, 0.5, 0.5, 0.0, 100.0, Some(0)));
+        assert!(!viewport.zoom_to_at(f64::NAN, 2.0, 0.5, 0.5, 100.0, 100.0, Some(0)));
         assert_eq!(viewport, before);
     }
     #[test]
@@ -1193,8 +1259,8 @@ mod tests {
         viewport.set_offset_x(-3.25);
         let width = 1_280.0;
         for logical in [0.0, 0.5, 4.0, 19.75, 100.0] {
-            let screen = viewport.logical_to_screen(logical, width);
-            let restored = viewport.screen_to_logical(screen, width);
+            let screen = viewport.logical_to_screen(logical, Some(100), width);
+            let restored = viewport.screen_to_logical(screen, Some(100), width);
             assert!((restored - logical).abs() < 1e-10);
         }
     }
@@ -1203,8 +1269,8 @@ mod tests {
     fn fit_content_centers_the_full_logical_range() {
         let mut viewport = Viewport::new();
         assert!(viewport.fit_content(100, 1_000.0));
-        let first = viewport.logical_to_screen(0.0, 1_000.0);
-        let last = viewport.logical_to_screen(99.0, 1_000.0);
+        let first = viewport.logical_to_screen(0.0, Some(99), 1_000.0);
+        let last = viewport.logical_to_screen(99.0, Some(99), 1_000.0);
         assert!((first - 50.0).abs() < 1e-8);
         assert!((last - 950.0).abs() < 1e-8);
     }
@@ -1212,12 +1278,12 @@ mod tests {
     #[test]
     fn fit_logical_range_places_both_endpoints_inside_plot_margins() {
         let mut viewport = Viewport::new();
-        assert!(viewport.fit_logical_range(10.5, 20.5, 1_000.0));
+        assert!(viewport.fit_logical_range(10.5, 20.5, Some(30), 500.0));
 
-        let first = viewport.logical_to_screen(10.5, 1_000.0);
-        let last = viewport.logical_to_screen(20.5, 1_000.0);
-        assert!((first - 50.0).abs() < 1e-8);
-        assert!((last - 950.0).abs() < 1e-8);
+        let first = viewport.logical_to_screen(10.5, Some(30), 500.0);
+        let last = viewport.logical_to_screen(20.5, Some(30), 500.0);
+        assert!((first - 25.0).abs() < 1e-8);
+        assert!((last - 475.0).abs() < 1e-8);
     }
 
     #[test]
@@ -1226,7 +1292,7 @@ mod tests {
         viewport.set_zoom_y(3.25);
         viewport.set_offset_y(-0.75);
 
-        assert!(viewport.fit_logical_range(5.0, 15.0, 1_000.0));
+        assert!(viewport.fit_logical_range(5.0, 15.0, Some(20), 1_000.0));
 
         assert_eq!(viewport.zoom_y(), 3.25);
         assert_eq!(viewport.offset_y(), -0.75);
@@ -1236,12 +1302,12 @@ mod tests {
     fn center_on_logical_places_target_at_plot_center() {
         let mut viewport = Viewport::new();
         viewport.set_zoom_x(2.0);
-        assert!(viewport.center_on_logical(42.5));
-        assert!((viewport.logical_to_screen(42.5, 800.0) - 400.0).abs() < 1e-8);
-        assert!(!viewport.center_on_logical(42.5));
+        assert!(viewport.center_on_logical(42.5, Some(50), 800.0));
+        assert!((viewport.logical_to_screen(42.5, Some(50), 800.0) - 400.0).abs() < 1e-8);
+        assert!(!viewport.center_on_logical(42.5, Some(50), 800.0));
 
         let before = viewport;
-        assert!(!viewport.center_on_logical(f64::INFINITY));
+        assert!(!viewport.center_on_logical(f64::INFINITY, Some(50), 800.0));
         assert_eq!(viewport, before);
     }
 
@@ -1249,11 +1315,22 @@ mod tests {
     fn fit_logical_range_rejects_invalid_ranges_without_mutating_viewport() {
         let mut viewport = Viewport::new();
         let before = viewport;
-        assert!(!viewport.fit_logical_range(2.0, 1.0, 1_000.0));
-        assert!(!viewport.fit_logical_range(-1.0, 1.0, 1_000.0));
-        assert!(!viewport.fit_logical_range(0.0, f64::NAN, 1_000.0));
-        assert!(!viewport.fit_logical_range(0.0, 1.0, 0.0));
+        assert!(!viewport.fit_logical_range(2.0, 1.0, Some(10), 1_000.0));
+        assert!(!viewport.fit_logical_range(-1.0, 1.0, Some(10), 1_000.0));
+        assert!(!viewport.fit_logical_range(0.0, f64::NAN, Some(10), 1_000.0));
+        assert!(!viewport.fit_logical_range(0.0, 1.0, Some(10), 0.0));
         assert_eq!(viewport, before);
+    }
+
+    #[test]
+    fn visible_range_is_empty_when_the_view_does_not_intersect_data() {
+        let mut viewport = Viewport::new();
+        viewport.set_right_offset(1_000.0);
+        assert!(viewport.visible_range(Some(99), 1_000.0).is_empty());
+
+        viewport.set_right_offset(-1_000.0);
+        assert!(viewport.visible_range(Some(99), 1_000.0).is_empty());
+        assert!(viewport.visible_range(None, 1_000.0).is_empty());
     }
 
     #[test]

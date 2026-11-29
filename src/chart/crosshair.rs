@@ -80,14 +80,10 @@ impl Crosshair {
         self.x = cursor_x;
         self.y = cursor_y;
 
-        let center_x = plot_width / 2.0;
-        let spacing = viewport.candle_spacing();
-        if spacing > 0.0 {
-            let index = ((rel_x - center_x) / spacing + viewport.offset_x()).round();
-            self.index = index.clamp(0.0, candle_count as f64 - 1.0) as usize;
-        } else {
-            self.index = 0;
-        }
+        let index = viewport
+            .screen_to_logical(rel_x, Some(candle_count - 1), plot_width)
+            .round();
+        self.index = index.clamp(0.0, candle_count as f64 - 1.0) as usize;
 
         self.price = viewport
             .screen_y_to_price_value(rel_y, plot_height, price_range, center_price)
@@ -213,7 +209,10 @@ mod tests {
         };
         ch.update(cx, cy, params, &viewport);
 
-        assert_eq!(ch.index, 0);
+        let expected = viewport
+            .screen_to_logical(layout.plot.width() / 2.0, Some(99), layout.plot.width())
+            .round() as usize;
+        assert_eq!(ch.index, expected);
     }
 
     #[test]

@@ -8,8 +8,8 @@ fn data_x_to_screen_returns_pixel_x() {
     let viewport = Viewport::new();
     let screen_width = 1920.0;
 
-    let x = viewport.data_x_to_screen(0, screen_width);
-    assert!((x - screen_width / 2.0).abs() < f64::EPSILON);
+    let x = viewport.data_x_to_screen(0, Some(0), screen_width);
+    assert!((x - (screen_width - 10.0)).abs() < f64::EPSILON);
 }
 
 #[test]
@@ -19,8 +19,8 @@ fn data_x_to_screen_respects_zoom_and_offset() {
     viewport.set_offset_x(5.0);
 
     let screen_width = 1920.0;
-    let x0 = viewport.data_x_to_screen(0, screen_width);
-    let x1 = viewport.data_x_to_screen(1, screen_width);
+    let x0 = viewport.data_x_to_screen(0, Some(1), screen_width);
+    let x1 = viewport.data_x_to_screen(1, Some(1), screen_width);
 
     let expected_spacing = 20.0 * 2.0;
     assert!((x1 - x0 - expected_spacing).abs() < f64::EPSILON);
@@ -32,8 +32,8 @@ fn screen_x_to_data_is_inverse_of_data_x_to_screen() {
     let screen_width = 1920.0;
 
     for i in 0..100 {
-        let screen_x = viewport.data_x_to_screen(i, screen_width);
-        let recovered = viewport.screen_x_to_data(screen_x, screen_width, 100);
+        let screen_x = viewport.data_x_to_screen(i, Some(99), screen_width);
+        let recovered = viewport.screen_x_to_data(screen_x, screen_width, Some(99));
         assert_eq!(
             recovered, i,
             "screen_x_to_data(data_x_to_screen({})) should be {}",
@@ -136,9 +136,25 @@ fn zoom_at_y_preserves_cursor_price() {
 
     let before = viewport.screen_y_to_price(cursor_y, screen_height, range, center_price);
 
-    viewport.zoom_at(0.0, 1.0, 0.5, center_y_frac, screen_width, screen_height);
+    viewport.zoom_at(
+        0.0,
+        1.0,
+        0.5,
+        center_y_frac,
+        screen_width,
+        screen_height,
+        Some(99),
+    );
 
-    viewport.zoom_at(0.0, -1.0, 0.5, center_y_frac, screen_width, screen_height);
+    viewport.zoom_at(
+        0.0,
+        -1.0,
+        0.5,
+        center_y_frac,
+        screen_width,
+        screen_height,
+        Some(99),
+    );
 
     let after = viewport.screen_y_to_price(cursor_y, screen_height, range, center_price);
 

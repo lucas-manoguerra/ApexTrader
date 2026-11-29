@@ -100,6 +100,21 @@ impl eframe::App for ApexTraderApp {
             ui.horizontal_wrapped(|ui| {
                 ui.label(format!("Renderer: {}", self.renderer.name()));
                 ui.checkbox(&mut self.follow_latest, "Seguir última vela");
+                let mut lock_visible_range = self
+                    .chart
+                    .viewport()
+                    .lock_visible_time_range_on_resize();
+                if ui
+                    .checkbox(
+                        &mut lock_visible_range,
+                        "Mantener rango temporal al redimensionar",
+                    )
+                    .changed()
+                {
+                    self.chart
+                        .viewport_mut()
+                        .set_lock_visible_time_range_on_resize(lock_visible_range);
+                }
             });
 
             egui::CollapsingHeader::new("Escala de precios")
@@ -344,6 +359,19 @@ impl eframe::App for ApexTraderApp {
             let chart_layout =
                 ChartLayout::compute(chart_rect.width() as f64, chart_rect.height() as f64);
 
+            if !self.fit_content_pending && let Some(previous_rect) = self.prev_rect {
+                    let previous_layout = ChartLayout::compute(
+                        previous_rect.width() as f64,
+                        previous_rect.height() as f64,
+                    );
+                    let last_logical_index = self.chart.last_logical_index();
+                    self.chart.viewport_mut().resize_horizontal(
+                        previous_layout.plot_width(),
+                        chart_layout.plot_width(),
+                        last_logical_index,
+                    );
+            }
+
             if self.fit_content_pending {
                 let logical_count = self.chart.time_scale().len();
                 if logical_count > 0 {
@@ -359,17 +387,17 @@ impl eframe::App for ApexTraderApp {
                         let viewport = self.chart.viewport();
                         let previous_last = (point_count - 2) as f64;
                         let last_x = viewport
-                            .logical_to_screen(previous_last, chart_layout.plot_width());
+                            .logical_to_screen(previous_last, point_count.checked_sub(1), chart_layout.plot_width());
                         (
                             last_x >= chart_layout.plot_width() * 0.8
                                 && last_x <= chart_layout.plot_width() * 1.05,
-                            viewport.offset_x(),
+                            viewport.right_offset(),
                         )
                     };
                     if was_at_right_edge {
                         self.chart
                             .viewport_mut()
-                            .set_offset_x(current_offset - 1.0);
+                            .set_right_offset(current_offset + 1.0);
                     }
                 }
             }
@@ -380,7 +408,7 @@ impl eframe::App for ApexTraderApp {
                 let pre_input_visible = self
                     .chart
                     .viewport()
-                    .visible_range(pre_input_count, chart_layout.plot_width());
+                    .visible_range(pre_input_count.checked_sub(1), chart_layout.plot_width());
                 if pre_input_visible.is_empty() {
                     None
                 } else {
@@ -418,7 +446,7 @@ impl eframe::App for ApexTraderApp {
             let visible_before_scale_update = self
                 .chart
                 .viewport()
-                .visible_range(logical_count, drawing_width);
+                .visible_range(logical_count.checked_sub(1), drawing_width);
 
             let auto_scale_range = if self.chart.viewport().price_scale_auto()
                 && !visible_before_scale_update.is_empty()
@@ -442,7 +470,7 @@ impl eframe::App for ApexTraderApp {
             let viewport = self.chart.viewport();
             let points = self.chart.candlestick_points();
             let histogram_points = self.chart.histogram_points();
-            let visible = viewport.visible_range(logical_count, drawing_width);
+            let visible = viewport.visible_range(logical_count.checked_sub(1), drawing_width);
 
             let mask =
                 self.calculate_invalidation_mask(viewport, crosshair_pos, data_revision, chart_rect);
@@ -492,7 +520,7 @@ impl eframe::App for ApexTraderApp {
                     "Zoom X: {:.2}x | Zoom Y: {:.2}x | Offset: ({:.2}, {:.2})",
                     viewport.zoom_x(),
                     viewport.zoom_y(),
-                    viewport.offset_x(),
+                    viewport.right_offset(),
                     viewport.offset_y()
                 ));
                 ui.separator();

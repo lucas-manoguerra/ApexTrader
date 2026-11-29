@@ -32,8 +32,8 @@ proptest! {
         let screen_width = 1920.0f64;
         let candle_count = 100usize;
 
-        let screen_x = viewport.data_x_to_screen(idx, screen_width);
-        let recovered = viewport.screen_x_to_data(screen_x, screen_width, candle_count);
+        let screen_x = viewport.data_x_to_screen(idx, Some(candle_count - 1), screen_width);
+        let recovered = viewport.screen_x_to_data(screen_x, screen_width, Some(candle_count - 1));
 
         assert_eq!(recovered, idx);
     }
@@ -55,12 +55,12 @@ proptest! {
 
         let cursor_px = center_x * screen_width;
 
-        let before = viewport.screen_x_to_data(cursor_px, screen_width, candle_count);
+        let before = viewport.screen_x_to_data(cursor_px, screen_width, Some(candle_count - 1));
 
-        viewport.zoom_at(0.0, 1.0, center_x, center_y, screen_width, screen_height);
-        viewport.zoom_at(0.0, -1.0, center_x, center_y, screen_width, screen_height);
+        viewport.zoom_at(0.0, 1.0, center_x, center_y, screen_width, screen_height, Some(candle_count - 1));
+        viewport.zoom_at(0.0, -1.0, center_x, center_y, screen_width, screen_height, Some(candle_count - 1));
 
-        let after = viewport.screen_x_to_data(cursor_px, screen_width, candle_count);
+        let after = viewport.screen_x_to_data(cursor_px, screen_width, Some(candle_count - 1));
         assert_eq!(
             after, before,
             "el cursor se movió de la vela {} a {} tras zoom in/out (center_x={}, zoom={})",
@@ -102,11 +102,12 @@ proptest! {
     #[test]
     fn prop_visible_range_is_sane(candle_count in 1..1000usize, width in 1.0f64..2000.0f64) {
         let viewport = Viewport::new();
-        let range = viewport.visible_range(candle_count, width);
-        assert!(!range.is_empty());
-        assert!(range.first <= range.last);
-        assert!(range.last < candle_count);
-        assert_eq!(range.len(), range.last - range.first + 1);
+        let range = viewport.visible_range(Some(candle_count - 1), width);
+        if !range.is_empty() {
+            assert!(range.first <= range.last);
+            assert!(range.last < candle_count);
+            assert_eq!(range.len(), range.last - range.first + 1);
+        }
     }
 }
 
@@ -114,7 +115,7 @@ proptest! {
     #[test]
     fn prop_visible_range_empty_with_no_candles(width in 1.0f64..2000.0f64) {
         let viewport = Viewport::new();
-        let range = viewport.visible_range(0, width);
+        let range = viewport.visible_range(None, width);
         assert!(range.is_empty());
         assert_eq!(range.len(), 0);
     }

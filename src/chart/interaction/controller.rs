@@ -123,7 +123,7 @@ impl InteractionController {
             PointerButton::Primary if self.options.scroll.primary_mouse_drag => {
                 self.state = GestureState::Pan {
                     button: ev.button,
-                    anchor_offset_x: viewport.offset_x(),
+                    anchor_offset_x: viewport.right_offset(),
                     anchor_offset_y: viewport.offset_y(),
                     anchor_zoom_y: viewport.zoom_y(),
                     anchor_pointer_x: ev.x,
@@ -135,7 +135,7 @@ impl InteractionController {
                     button: ev.button,
                     anchor_zoom_x: viewport.zoom_x(),
                     anchor_zoom_y: viewport.zoom_y(),
-                    anchor_offset_x: viewport.offset_x(),
+                    anchor_offset_x: viewport.right_offset(),
                     anchor_offset_y: viewport.offset_y(),
                     anchor_pointer_x: ev.x,
                     anchor_pointer_y: ev.y,
@@ -176,7 +176,7 @@ impl InteractionController {
             axis: ev.axis,
             anchor_zoom_x: viewport.zoom_x(),
             anchor_zoom_y: viewport.zoom_y(),
-            anchor_offset_x: viewport.offset_x(),
+            anchor_offset_x: viewport.right_offset(),
             anchor_offset_y: viewport.offset_y(),
             anchor_pointer_x: ev.x,
             anchor_pointer_y: ev.y,
@@ -279,7 +279,7 @@ impl InteractionController {
                 } else {
                     1.0
                 };
-                next.set_offset_x(anchor_offset_x + delta_x / spacing);
+                next.set_right_offset(anchor_offset_x - delta_x / spacing);
                 if !next.price_scale_locked() && delta_y != 0.0 {
                     next.set_price_scale_auto(false);
                     next.set_offset_y(
@@ -288,7 +288,7 @@ impl InteractionController {
                                 / (self.screen_height * anchor_zoom_y),
                     );
                 }
-                next.clamp_pan_to_candles(candle_count, self.screen_width);
+                next.clamp_pan_to_candles(candle_count.checked_sub(1), self.screen_width);
 
                 let changed = next != *viewport;
                 if changed {
@@ -332,7 +332,7 @@ impl InteractionController {
 
                 let mut next = *viewport;
                 next.set_zoom(anchor_zoom_x, anchor_zoom_y);
-                next.set_offset_x(anchor_offset_x);
+                next.set_right_offset(anchor_offset_x);
                 next.set_offset_y(anchor_offset_y);
 
                 let adjust_price_scale = !next.price_scale_locked();
@@ -354,10 +354,11 @@ impl InteractionController {
                     },
                     self.screen_width,
                     self.screen_height,
+                    candle_count.checked_sub(1),
                 );
 
                 next.clamp_zoom_to_candles(candle_count, self.screen_width);
-                next.clamp_pan_to_candles(candle_count, self.screen_width);
+                next.clamp_pan_to_candles(candle_count.checked_sub(1), self.screen_width);
                 let changed = next != *viewport;
                 if changed {
                     *viewport = next;
@@ -422,7 +423,7 @@ impl InteractionController {
                 };
 
                 next.set_zoom(anchor_zoom_x, anchor_zoom_y);
-                next.set_offset_x(anchor_offset_x);
+                next.set_right_offset(anchor_offset_x);
                 next.set_offset_y(anchor_offset_y);
                 next.zoom_to_at(
                     zoom_x,
@@ -431,11 +432,12 @@ impl InteractionController {
                     center_y,
                     self.screen_width,
                     self.screen_height,
+                    candle_count.checked_sub(1),
                 );
 
                 if matches!(axis, ScaleAxis::Time) {
                     next.clamp_zoom_to_candles(candle_count, self.screen_width);
-                    next.clamp_pan_to_candles(candle_count, self.screen_width);
+                    next.clamp_pan_to_candles(candle_count.checked_sub(1), self.screen_width);
                 }
 
                 let changed = next != *viewport;
@@ -487,9 +489,10 @@ impl InteractionController {
                         0.5,
                         self.screen_width,
                         self.screen_height,
+                        candle_count.checked_sub(1),
                     );
                     next.clamp_zoom_to_candles(candle_count, self.screen_width);
-                    next.clamp_pan_to_candles(candle_count, self.screen_width);
+                    next.clamp_pan_to_candles(candle_count.checked_sub(1), self.screen_width);
                 }
                 ScaleAxis::Price => {
                     if next.price_scale_locked() {
@@ -503,6 +506,7 @@ impl InteractionController {
                         ev.y / self.screen_height,
                         self.screen_width,
                         self.screen_height,
+                        candle_count.checked_sub(1),
                     );
                 }
             }
@@ -558,6 +562,7 @@ impl InteractionController {
                         },
                         self.screen_width,
                         self.screen_height,
+                        candle_count.checked_sub(1),
                     );
                 }
             }
@@ -568,7 +573,7 @@ impl InteractionController {
         }
 
         next.clamp_zoom_to_candles(candle_count, self.screen_width);
-        next.clamp_pan_to_candles(candle_count, self.screen_width);
+        next.clamp_pan_to_candles(candle_count.checked_sub(1), self.screen_width);
 
         let changed = next != *viewport;
         if changed {
@@ -648,7 +653,7 @@ mod tests {
         viewport.update_auto_price_scale(90.0, 110.0);
         viewport.set_price_scale_locked(true);
         let initial_offset_y = viewport.offset_y();
-        let initial_offset_x = viewport.offset_x();
+        let initial_offset_x = viewport.right_offset();
         let mut controller = InteractionController::new(1920.0, 1080.0);
 
         controller.on_event(
@@ -658,7 +663,7 @@ mod tests {
         );
         controller.on_event(&mut viewport, 100, &pointer_drag(760.0, 380.0));
 
-        assert_ne!(viewport.offset_x(), initial_offset_x);
+        assert_ne!(viewport.right_offset(), initial_offset_x);
         assert_eq!(viewport.offset_y(), initial_offset_y);
         assert!(viewport.price_scale_auto());
     }
@@ -777,7 +782,7 @@ mod tests {
         let zoom_x_before = viewport.zoom_x();
         let zoom_y_before = viewport.zoom_y();
         let anchor_x = 720.0;
-        let offset_x_before = viewport.offset_x();
+        let offset_x_before = viewport.right_offset();
 
         let result = controller.on_event(
             &mut viewport,
@@ -796,7 +801,7 @@ mod tests {
         assert!(result.viewport_changed);
         assert!((viewport.zoom_x() / zoom_x_before - expected_factor).abs() < 1e-12);
         assert_eq!(viewport.zoom_y(), zoom_y_before);
-        assert_ne!(viewport.offset_x(), offset_x_before);
+        assert_ne!(viewport.right_offset(), offset_x_before);
     }
 
     #[test]
@@ -838,7 +843,7 @@ mod tests {
         let event = InteractionEvent::Scroll(ScrollEvent {
             axis: Some(ScaleAxis::Time),
             delta_x: 0.0,
-            delta_y: 100.0,
+            delta_y: 20.0,
             x: 720.0,
             y: 0.0,
             modifiers: Modifiers::default(),
@@ -850,8 +855,8 @@ mod tests {
         let gentle_factor = gentle_viewport.zoom_x() / 2.0;
         let strong_factor = strong_viewport.zoom_x() / 2.0;
         assert!(strong_factor > gentle_factor);
-        assert!((gentle_factor - 1.02_f64.powf(100.0 / 40.0)).abs() < 1e-12);
-        assert!((strong_factor - 1.16_f64.powf(100.0 / 40.0)).abs() < 1e-12);
+        assert!((gentle_factor - 1.02_f64.powf(20.0 / 40.0)).abs() < 1e-12);
+        assert!((strong_factor - 1.16_f64.powf(20.0 / 40.0)).abs() < 1e-12);
     }
 
     #[test]
@@ -886,7 +891,7 @@ mod tests {
         let zoom_y_before = viewport.zoom_y();
         let anchor_x = 700.0;
         let anchor_y = 324.0;
-        let logical_under_cursor = viewport.screen_to_logical(anchor_x, 1920.0);
+        let logical_under_cursor = viewport.screen_to_logical(anchor_x, Some(99), 1920.0);
         let (price_range, price_center) = viewport.price_scale_reference();
         let price_under_cursor = transforms::screen_y_to_price(
             anchor_y,
@@ -913,7 +918,8 @@ mod tests {
         assert!(viewport.zoom_x() > zoom_x_before);
         assert!(viewport.zoom_y() > zoom_y_before);
         assert!(
-            (viewport.screen_to_logical(anchor_x, 1920.0) - logical_under_cursor).abs() < 1e-9,
+            (viewport.screen_to_logical(anchor_x, Some(99), 1920.0) - logical_under_cursor).abs()
+                < 1e-9,
             "el zoom temporal debe conservar la coordenada lógica bajo el cursor"
         );
         let (next_price_range, next_price_center) = viewport.price_scale_reference();
@@ -932,7 +938,7 @@ mod tests {
     fn horizontal_scroll_pans_history_without_changing_zoom() {
         let mut viewport = make_viewport();
         let mut controller = InteractionController::new(1920.0, 1080.0);
-        let initial_offset = viewport.offset_x();
+        let initial_offset = viewport.right_offset();
         let initial_zoom_x = viewport.zoom_x();
         let initial_zoom_y = viewport.zoom_y();
 
@@ -950,7 +956,7 @@ mod tests {
         );
 
         assert!(result.viewport_changed);
-        assert!(viewport.offset_x() < initial_offset);
+        assert!(viewport.right_offset() > initial_offset);
         assert_eq!(viewport.zoom_x(), initial_zoom_x);
         assert_eq!(viewport.zoom_y(), initial_zoom_y);
     }
@@ -959,7 +965,7 @@ mod tests {
     fn diagonal_scroll_combines_time_zoom_and_horizontal_pan() {
         let mut viewport = make_viewport();
         let mut controller = InteractionController::new(1920.0, 1080.0);
-        let initial_offset = viewport.offset_x();
+        let initial_offset = viewport.right_offset();
         let initial_zoom_x = viewport.zoom_x();
         let initial_zoom_y = viewport.zoom_y();
 
@@ -978,7 +984,7 @@ mod tests {
 
         assert!(viewport.zoom_x() > initial_zoom_x);
         assert!(viewport.zoom_y() > initial_zoom_y);
-        assert!(viewport.offset_x() < initial_offset);
+        assert!(viewport.right_offset() < initial_offset);
     }
 
     #[test]
@@ -1042,7 +1048,7 @@ mod tests {
         options.scroll.horizontal_mouse_wheel = true;
         options.scale.vertical_mouse_wheel = false;
         controller.set_options(options);
-        let offset_before = viewport.offset_x();
+        let offset_before = viewport.right_offset();
         let zoom_before = viewport.zoom_x();
 
         controller.on_event(
@@ -1058,7 +1064,7 @@ mod tests {
             }),
         );
 
-        assert!(viewport.offset_x() < offset_before);
+        assert!(viewport.right_offset() > offset_before);
         assert_eq!(viewport.zoom_x(), zoom_before);
     }
 
@@ -1109,7 +1115,7 @@ mod tests {
 
         assert!(!controller.is_gesture_active());
         controller.on_event(&mut viewport, 100, &pointer_drag(150.0, 100.0));
-        assert_eq!(viewport.offset_x(), 0.0);
+        assert_eq!(viewport.right_offset(), 0.0);
     }
 
     #[test]
@@ -1120,7 +1126,7 @@ mod tests {
         viewport.set_offset_y(-0.25);
         let mut controller = InteractionController::new(1_000.0, 600.0);
         let anchor_x = 320.0;
-        let logical_before = viewport.screen_to_logical(anchor_x, 1_000.0);
+        let logical_before = viewport.screen_to_logical(anchor_x, Some(99), 1_000.0);
         let zoom_x_before = viewport.zoom_x();
         let zoom_y_before = viewport.zoom_y();
         let offset_y_before = viewport.offset_y();
@@ -1141,7 +1147,7 @@ mod tests {
         assert_eq!(viewport.zoom_y(), zoom_y_before);
         assert_eq!(viewport.offset_y(), offset_y_before);
         assert!(
-            (viewport.screen_to_logical(anchor_x, 1_000.0) - logical_before).abs() < 1e-9,
+            (viewport.screen_to_logical(anchor_x, Some(99), 1_000.0) - logical_before).abs() < 1e-9,
             "el arrastre temporal debe conservar la coordenada lógica anclada"
         );
     }
@@ -1155,7 +1161,7 @@ mod tests {
         let anchor_x = -30.0;
         let anchor_y = 210.0;
         let zoom_x_before = viewport.zoom_x();
-        let offset_x_before = viewport.offset_x();
+        let offset_x_before = viewport.right_offset();
         let scaled_price_before =
             (300.0 - anchor_y) / (600.0 * viewport.zoom_y()) + viewport.offset_y();
 
@@ -1176,7 +1182,7 @@ mod tests {
         assert!(result.viewport_changed);
         assert!(viewport.zoom_y() > 2.0);
         assert_eq!(viewport.zoom_x(), zoom_x_before);
-        assert_eq!(viewport.offset_x(), offset_x_before);
+        assert_eq!(viewport.right_offset(), offset_x_before);
         assert!((scaled_price_after - scaled_price_before).abs() < 1e-9);
     }
 
@@ -1184,7 +1190,7 @@ mod tests {
     fn time_axis_double_click_fits_history_and_preserves_price_scale() {
         let mut viewport = make_viewport();
         viewport.set_zoom(2.0, 3.0);
-        viewport.set_offset_x(-8.0);
+        viewport.set_right_offset(-8.0);
         viewport.set_offset_y(0.4);
         let mut controller = InteractionController::new(1_000.0, 600.0);
         let zoom_y_before = viewport.zoom_y();
@@ -1201,20 +1207,20 @@ mod tests {
         assert!(result.viewport_changed);
         assert_eq!(viewport.zoom_y(), zoom_y_before);
         assert_eq!(viewport.offset_y(), offset_y_before);
-        assert!((viewport.logical_to_screen(0.0, 1_000.0) - 50.0).abs() < 1e-8);
-        assert!((viewport.logical_to_screen(49.0, 1_000.0) - 950.0).abs() < 1e-8);
+        assert!((viewport.logical_to_screen(0.0, Some(49), 1_000.0) - 50.0).abs() < 1e-8);
+        assert!((viewport.logical_to_screen(49.0, Some(49), 1_000.0) - 950.0).abs() < 1e-8);
     }
 
     #[test]
     fn price_axis_double_click_restores_auto_scale_without_changing_time_axis() {
         let mut viewport = make_viewport();
         viewport.set_zoom(2.5, 3.5);
-        viewport.set_offset_x(-12.0);
+        viewport.set_right_offset(-12.0);
         viewport.set_offset_y(0.75);
         viewport.set_price_scale_auto(false);
         let mut controller = InteractionController::new(1_000.0, 600.0);
         let zoom_x_before = viewport.zoom_x();
-        let offset_x_before = viewport.offset_x();
+        let offset_x_before = viewport.right_offset();
 
         let result = controller.on_event(
             &mut viewport,
@@ -1226,7 +1232,7 @@ mod tests {
 
         assert!(result.viewport_changed);
         assert_eq!(viewport.zoom_x(), zoom_x_before);
-        assert_eq!(viewport.offset_x(), offset_x_before);
+        assert_eq!(viewport.right_offset(), offset_x_before);
         assert!(viewport.price_scale_auto());
         assert!((viewport.zoom_y() - 0.9).abs() < f64::EPSILON);
         assert_eq!(viewport.offset_y(), 0.0);
@@ -1281,7 +1287,7 @@ mod tests {
         controller.on_event(&mut viewport, 100, &pointer_drag(500.0, 350.0));
 
         assert!(viewport.offset_y() > 0.0);
-        assert_eq!(viewport.offset_x(), 0.0);
+        assert_eq!(viewport.right_offset(), 0.0);
     }
 
     #[test]
@@ -1299,14 +1305,14 @@ mod tests {
         controller.on_event(&mut viewport, 100, &pointer_drag(500.0, 350.0));
 
         assert!(viewport.offset_y() < 0.0);
-        assert_eq!(viewport.offset_x(), 0.0);
+        assert_eq!(viewport.right_offset(), 0.0);
     }
 
     #[test]
     fn pan_uses_absolute_positions_without_accumulating_frame_deltas() {
         let mut viewport = make_viewport();
         let mut controller = InteractionController::new(1920.0, 1080.0);
-        let initial_offset = viewport.offset_x();
+        let initial_offset = viewport.right_offset();
 
         controller.on_event(
             &mut viewport,
@@ -1314,13 +1320,13 @@ mod tests {
             &pointer_down(PointerButton::Primary, 100.0, 100.0),
         );
         controller.on_event(&mut viewport, 100, &pointer_drag(150.0, 100.0));
-        let offset_at_150 = viewport.offset_x();
+        let offset_at_150 = viewport.right_offset();
 
         controller.on_event(&mut viewport, 100, &pointer_drag(175.0, 100.0));
         controller.on_event(&mut viewport, 100, &pointer_drag(150.0, 100.0));
 
-        assert!((viewport.offset_x() - offset_at_150).abs() < f64::EPSILON);
-        assert!(offset_at_150 > initial_offset);
+        assert!((viewport.right_offset() - offset_at_150).abs() < f64::EPSILON);
+        assert!(offset_at_150 < initial_offset);
     }
 
     #[test]
@@ -1359,7 +1365,7 @@ mod tests {
         let mut controller = InteractionController::new(1920.0, 1080.0);
         let anchor_x = 800.0;
         let anchor_y = 420.0;
-        let data_x_before = (anchor_x - 960.0) / viewport.candle_spacing() - viewport.offset_x();
+        let data_x_before = viewport.screen_to_logical(anchor_x, Some(99), 1920.0);
         let price_before = transforms::screen_y_to_price(
             anchor_y,
             1080.0,
@@ -1380,7 +1386,7 @@ mod tests {
         let zoom_two_steps = viewport.zoom_y();
 
         assert!(zoom_two_steps > zoom_one_step);
-        let data_x_after = (anchor_x - 960.0) / viewport.candle_spacing() - viewport.offset_x();
+        let data_x_after = viewport.screen_to_logical(anchor_x, Some(99), 1920.0);
         let price_after = transforms::screen_y_to_price(
             anchor_y,
             1080.0,
@@ -1414,7 +1420,7 @@ mod tests {
 
         assert_eq!(viewport.zoom_x(), initial.zoom_x());
         assert_eq!(viewport.zoom_y(), initial.zoom_y());
-        assert!((viewport.offset_x() - initial.offset_x()).abs() < 1e-9);
+        assert!((viewport.right_offset() - initial.right_offset()).abs() < 1e-9);
         assert!((viewport.offset_y() - initial.offset_y()).abs() < 1e-9);
     }
 

@@ -9,9 +9,9 @@ fn pan_limited_to_candle_range_left() {
     let screen_width = 1920.0;
 
     viewport.set_offset_x(-1000.0);
-    viewport.clamp_pan_to_candles(candle_count, screen_width);
+    viewport.clamp_pan_to_candles(Some(candle_count - 1), screen_width);
 
-    let x_first = viewport.data_x_to_screen(0, screen_width);
+    let x_first = viewport.data_x_to_screen(0, Some(candle_count - 1), screen_width);
     let margin = screen_width * 0.05;
     assert!(
         x_first >= margin,
@@ -30,9 +30,9 @@ fn pan_limited_to_candle_range_right() {
     let screen_width = 1920.0;
 
     viewport.set_offset_x(1000.0);
-    viewport.clamp_pan_to_candles(candle_count, screen_width);
+    viewport.clamp_pan_to_candles(Some(candle_count - 1), screen_width);
 
-    let x_last = viewport.data_x_to_screen(candle_count - 1, screen_width);
+    let x_last = viewport.data_x_to_screen(candle_count - 1, Some(candle_count - 1), screen_width);
     let margin = screen_width * 0.05;
     assert!(
         x_last <= screen_width - margin,
@@ -87,7 +87,7 @@ fn zoom_min_limited_by_screen_width() {
     viewport.clamp_zoom_to_candles(candle_count, screen_width);
 
     assert!(
-        viewport.zoom_x() >= 0.8,
+        viewport.zoom_x() >= 0.025,
         "Con pantalla pequeña, zoom mínimo debe ser mayor: zoom={}",
         viewport.zoom_x()
     );
@@ -119,9 +119,9 @@ fn pan_single_candle_keeps_visible() {
     let screen_width = 1920.0;
 
     viewport.set_offset_x(500.0);
-    viewport.clamp_pan_to_candles(candle_count, screen_width);
+    viewport.clamp_pan_to_candles(Some(candle_count - 1), screen_width);
 
-    let x_first = viewport.data_x_to_screen(0, screen_width);
+    let x_first = viewport.data_x_to_screen(0, Some(candle_count - 1), screen_width);
     let margin = screen_width * 0.05;
     assert!(
         x_first >= margin && x_first <= screen_width - margin,

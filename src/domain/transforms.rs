@@ -1,4 +1,4 @@
-use apex_chart::time_viewport::CANDLE_SPACING_BASE;
+use apex_chart::horizontal_viewport::DEFAULT_BAR_SPACING as CANDLE_SPACING_BASE;
 
 pub const CANDLE_BODY_WIDTH_RATIO: f64 = 0.6;
 
@@ -10,42 +10,6 @@ pub fn candle_spacing(zoom_level: f64) -> f64 {
 
 pub fn candle_body_width(zoom_level: f64) -> f64 {
     candle_spacing(zoom_level) * CANDLE_BODY_WIDTH_RATIO
-}
-
-pub fn data_x_to_screen(index: usize, screen_width: f64, zoom_level: f64, offset_x: f64) -> f64 {
-    let spacing = candle_spacing(zoom_level);
-    let center_x = screen_width / 2.0;
-    center_x + (index as f64 * spacing) + offset_x * spacing
-}
-
-pub fn screen_x_to_data(
-    screen_x: f64,
-    screen_width: f64,
-    zoom_level: f64,
-    offset_x: f64,
-    candle_count: usize,
-) -> usize {
-    if candle_count == 0
-        || !screen_x.is_finite()
-        || !screen_width.is_finite()
-        || screen_width <= 0.0
-    {
-        return 0;
-    }
-
-    let spacing = candle_spacing(zoom_level);
-    if spacing <= 0.0 || !spacing.is_finite() {
-        return 0;
-    }
-
-    let center_x = screen_width / 2.0;
-    let index = (screen_x - center_x - offset_x * spacing) / spacing;
-    let index = index.round();
-
-    if index < 0.0 {
-        return 0;
-    }
-    (index as usize).min(candle_count.saturating_sub(1))
 }
 
 pub fn price_to_screen(
@@ -99,12 +63,6 @@ pub struct ChartPoint {
     pub y: f64,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct DataPoint {
-    pub index: f64,
-    pub price: f64,
-}
-
 pub fn screen_to_chart_point(screen: ScreenPoint, left: f64, top: f64) -> ChartPoint {
     ChartPoint {
         x: screen.x - left,
@@ -112,28 +70,10 @@ pub fn screen_to_chart_point(screen: ScreenPoint, left: f64, top: f64) -> ChartP
     }
 }
 
-#[allow(clippy::too_many_arguments)]
-pub fn chart_point_to_data_point(
-    chart: ChartPoint,
-    screen_width: f64,
-    screen_height: f64,
-    zoom_level: f64,
-    offset_x: f64,
-    offset_y: f64,
-    price_range: f64,
-    center_price: f64,
-    candle_count: usize,
-) -> DataPoint {
-    let index = screen_x_to_data(chart.x, screen_width, zoom_level, offset_x, candle_count) as f64;
-    let price = screen_y_to_price(
-        chart.y,
-        screen_height,
-        price_range,
-        zoom_level,
-        offset_y,
-        center_price,
-    );
-    DataPoint { index, price }
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct DataPoint {
+    pub index: f64,
+    pub price: f64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
