@@ -125,7 +125,7 @@ impl Viewport {
     }
 
     pub fn zoom_x(&self) -> f64 {
-        self.zoom_x
+        self.time_viewport.zoom()
     }
 
     pub fn zoom_y(&self) -> f64 {
@@ -356,7 +356,7 @@ impl Viewport {
     }
 
     pub fn offset_x(&self) -> f64 {
-        self.offset_x
+        self.time_viewport.offset()
     }
 
     pub fn offset_y(&self) -> f64 {
@@ -384,7 +384,7 @@ impl Viewport {
     }
 
     pub fn candle_spacing(&self) -> f64 {
-        transforms::candle_spacing(self.zoom_x)
+        self.time_viewport.spacing()
     }
 
     pub fn set_min_zoom(&mut self, value: f64) {
@@ -409,7 +409,7 @@ impl Viewport {
             self.min_zoom = self.max_zoom;
         }
 
-        self.zoom_x = self.zoom_x.clamp(self.min_zoom, self.max_zoom);
+        self.time_viewport.zoom() = self.time_viewport.zoom().clamp(self.min_zoom, self.max_zoom);
         self.zoom_y = self.zoom_y.clamp(self.min_zoom, self.max_zoom);
     }
 
@@ -422,7 +422,7 @@ impl Viewport {
         if !value.is_finite() || value <= 0.0 {
             return;
         }
-        self.zoom_x = value.clamp(self.min_zoom, self.max_zoom);
+        self.time_viewport.set_zoom(value);
     }
 
     pub fn set_zoom_y(&mut self, value: f64) {
@@ -434,7 +434,7 @@ impl Viewport {
 
     pub fn set_offset_x(&mut self, value: f64) {
         if value.is_finite() {
-            self.offset_x = value;
+            self.time_viewport.set_offset(value);
         }
     }
 
@@ -463,7 +463,7 @@ impl Viewport {
                 / candle_spacing;
 
         if min_offset_x <= max_offset_x {
-            self.offset_x = self.offset_x.clamp(min_offset_x, max_offset_x);
+            self.time_viewport.clamp_pan_to_data(candle_count, screen_width, HORIZONTAL_PAN_MARGIN_RATIO);
         }
     }
 
@@ -478,7 +478,8 @@ impl Viewport {
         let max_allowed = self.max_zoom.min(max_zoom_by_candle);
 
         if min_allowed <= max_allowed {
-            self.zoom_x = self.zoom_x.clamp(min_allowed, max_allowed);
+            self.time_viewport.set_zoom_limits(min_allowed, max_allowed);
+            self.time_viewport.clamp_zoom_to_data(candle_count);
         }
     }
 
@@ -520,7 +521,7 @@ impl Viewport {
         };
 
         self.zoom_to_at(
-            self.zoom_x * factor_x,
+            self.time_viewport.zoom() * factor_x,
             self.zoom_y * factor_y,
             center_x,
             center_y,
@@ -552,9 +553,9 @@ impl Viewport {
             return false;
         }
 
-        let new_zoom_x = zoom_x.clamp(self.min_zoom, self.max_zoom);
+        let new_zoom_x = zoom_x.clamp(self.time_viewport.min_zoom(), self.time_viewport.max_zoom());
         let new_zoom_y = zoom_y.clamp(self.min_zoom, self.max_zoom);
-        if new_zoom_x == self.zoom_x && new_zoom_y == self.zoom_y {
+        if new_zoom_x == self.time_viewport.zoom() && new_zoom_y == self.zoom_y {
             return false;
         }
 
@@ -563,20 +564,18 @@ impl Viewport {
 
         let cursor_from_center_y = center_y_px - screen_height / 2.0;
 
-        self.offset_x += (cursor_from_center_x / transforms::CANDLE_SPACING_BASE)
-            * (1.0 / new_zoom_x - 1.0 / self.zoom_x);
+        self.time_viewport.zoom_to_at(new_zoom_x, center_x, screen_width);
         let vertical_direction = if self.price_scale_inverted { -1.0 } else { 1.0 };
         self.offset_y += vertical_direction
             * (cursor_from_center_y / screen_height)
             * (1.0 / new_zoom_y - 1.0 / self.zoom_y);
-        self.zoom_x = new_zoom_x;
         self.zoom_y = new_zoom_y;
 
         tracing::debug!(
             "Zoom: x={:.2}, y={:.2}, offset=({:.2}, {:.2})",
-            self.zoom_x,
+            self.time_viewport.zoom(),
             self.zoom_y,
-            self.offset_x,
+            self.time_viewport.offset(),
             self.offset_y
         );
         true
@@ -588,15 +587,15 @@ impl Viewport {
             return;
         }
 
-        self.offset_x += dx / self.candle_spacing();
+        self.time_viewport.pan(dx);
         let vertical_direction = if self.price_scale_inverted { 1.0 } else { -1.0 };
         self.offset_y += vertical_direction * dy / (screen_height * self.zoom_y);
 
         tracing::trace!(
             "Pan: offset=({:.2}, {:.2}), zoom=({:.2}, {:.2})",
-            self.offset_x,
+            self.time_viewport.offset(),
             self.offset_y,
-            self.zoom_x,
+            self.time_viewport.zoom(),
             self.zoom_y
         );
     }
@@ -666,11 +665,11 @@ impl Viewport {
     }
 
     pub fn reset(&mut self) {
-        self.zoom_x = 1.0;
+        self.time_viewport.set_zoom(1.0);
         self.price_scale_top_margin = DEFAULT_PRICE_SCALE_MARGIN;
         self.price_scale_bottom_margin = DEFAULT_PRICE_SCALE_MARGIN;
         self.zoom_y = self.auto_price_scale_zoom();
-        self.offset_x = 0.0;
+        self.time_viewport.set_offset(0.0);
         self.offset_y = 0.0;
         self.price_scale_range = 1.0;
         self.price_scale_center = 0.0;
@@ -691,14 +690,14 @@ impl Viewport {
         if !logical_index.is_finite() || !screen_width.is_finite() || screen_width <= 0.0 {
             return screen_width / 2.0;
         }
-        screen_width / 2.0 + (logical_index + self.offset_x) * self.candle_spacing()
+        self.time_viewport.logical_to_screen(logical_index, screen_width)
     }
 
     pub fn screen_to_logical(&self, screen_x: f64, screen_width: f64) -> f64 {
         if !screen_x.is_finite() || !screen_width.is_finite() || screen_width <= 0.0 {
             return 0.0;
         }
-        (screen_x - screen_width / 2.0) / self.candle_spacing() - self.offset_x
+        self.time_viewport.screen_to_logical(screen_x, screen_width)
     }
 
     pub fn fit_content(&mut self, logical_count: usize, screen_width: f64) -> bool {
@@ -715,10 +714,10 @@ impl Viewport {
         }
 
         let next_offset = -logical_index;
-        if self.offset_x == next_offset {
+        if self.time_viewport.offset() == next_offset {
             return false;
         }
-        self.offset_x = next_offset;
+        return self.time_viewport.center_on_logical(logical_index);
         true
     }
 
