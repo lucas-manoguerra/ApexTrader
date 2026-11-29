@@ -136,9 +136,25 @@ fn zoom_at_y_preserves_cursor_price() {
 
     let before = viewport.screen_y_to_price(cursor_y, screen_height, range, center_price);
 
-    viewport.zoom_at(0.0, 1.0, 0.5, center_y_frac, screen_width, screen_height, Some(99));
+    viewport.zoom_at(
+        0.0,
+        1.0,
+        0.5,
+        center_y_frac,
+        screen_width,
+        screen_height,
+        Some(99),
+    );
 
-    viewport.zoom_at(0.0, -1.0, 0.5, center_y_frac, screen_width, screen_height, Some(99));
+    viewport.zoom_at(
+        0.0,
+        -1.0,
+        0.5,
+        center_y_frac,
+        screen_width,
+        screen_height,
+        Some(99),
+    );
 
     let after = viewport.screen_y_to_price(cursor_y, screen_height, range, center_price);
 
