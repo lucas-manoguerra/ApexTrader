@@ -448,8 +448,8 @@ impl Viewport {
             self.min_zoom = self.max_zoom;
         }
 
-        let min_spacing = (DEFAULT_BAR_SPACING * self.min_zoom.min(2.5))
-            .clamp(MIN_BAR_SPACING, MAX_BAR_SPACING);
+        let min_spacing =
+            (DEFAULT_BAR_SPACING * self.min_zoom.min(2.5)).clamp(MIN_BAR_SPACING, MAX_BAR_SPACING);
         let max_spacing = (DEFAULT_BAR_SPACING * self.max_zoom.min(2.5))
             .max(min_spacing)
             .min(MAX_BAR_SPACING);
@@ -491,11 +491,7 @@ impl Viewport {
         }
     }
 
-    pub fn clamp_pan_to_candles(
-        &mut self,
-        last_logical_index: Option<usize>,
-        screen_width: f64,
-    ) {
+    pub fn clamp_pan_to_candles(&mut self, last_logical_index: Option<usize>, screen_width: f64) {
         self.horizontal.clamp_pan_to_data(
             last_logical_index,
             screen_width,
@@ -513,6 +509,7 @@ impl Viewport {
             .set_bar_spacing(self.horizontal.bar_spacing().min(max_spacing));
     }
 
+    #[expect(clippy::too_many_arguments)]
     pub fn zoom_at(
         &mut self,
         delta_x: f64,
@@ -562,6 +559,7 @@ impl Viewport {
         );
     }
 
+    #[expect(clippy::too_many_arguments)]
     pub fn zoom_to_at(
         &mut self,
         zoom_x: f64,
@@ -588,8 +586,7 @@ impl Viewport {
 
         let min_horizontal_zoom = self
             .min_zoom
-            .min(2.5)
-            .max(MIN_BAR_SPACING / DEFAULT_BAR_SPACING);
+            .clamp(MIN_BAR_SPACING / DEFAULT_BAR_SPACING, 2.5);
         let max_horizontal_zoom = self.max_zoom.min(2.5).max(min_horizontal_zoom);
         let new_zoom_x = zoom_x.clamp(min_horizontal_zoom, max_horizontal_zoom);
         let new_zoom_y = zoom_y.clamp(self.min_zoom, self.max_zoom);
