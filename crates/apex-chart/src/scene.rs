@@ -171,6 +171,10 @@ pub struct CurrentPriceMarker {
     pub label: String,
     pub color: RenderColor,
     pub line_color: RenderColor,
+    pub line_width: f32,
+    pub marker_corner_radius: u8,
+    pub label_font_size: f32,
+    pub label_color: RenderColor,
 }
 
 #[derive(Debug, Clone)]
@@ -194,6 +198,10 @@ pub struct CrosshairRender {
     pub price_label: String,
     pub time_label: String,
     pub color: RenderColor,
+    pub line_width: f32,
+    pub marker_corner_radius: u8,
+    pub label_font_size: f32,
+    pub label_color: RenderColor,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -431,6 +439,10 @@ mod tests {
         assert_eq!(marker.axis_marker_top, marker.y - 9.0);
         assert_eq!(marker.axis_marker_bottom, marker.y + 9.0);
         assert_eq!(marker.line_color.alpha, 150);
+        assert_eq!(marker.line_width, 1.0);
+        assert_eq!(marker.marker_corner_radius, 2);
+        assert_eq!(marker.label_font_size, 11.0);
+        assert_eq!(marker.label_color, RenderColor::rgba(255, 255, 255, 255));
     }
 
     #[test]
@@ -467,6 +479,10 @@ mod tests {
         assert_eq!(crosshair.plot_bottom, layout.volume_panel.bottom as f32);
         assert_eq!(crosshair.price_marker_top, crosshair.y - 9.0);
         assert_eq!(crosshair.price_marker_bottom, crosshair.y + 9.0);
+        assert_eq!(crosshair.line_width, 1.0);
+        assert_eq!(crosshair.marker_corner_radius, 2);
+        assert_eq!(crosshair.label_font_size, 11.0);
+        assert_eq!(crosshair.label_color, RenderColor::rgba(255, 255, 255, 255));
         assert!(crosshair.time_marker_left < crosshair.time_marker_right);
         assert!(crosshair.time_marker_top < crosshair.time_marker_bottom);
         assert!(crosshair.time_marker_left >= layout.time_axis.left as f32 - 55.0);
@@ -805,6 +821,10 @@ impl ChartScene<'_> {
             ),
             color,
             line_color: RenderColor::rgba(color.red, color.green, color.blue, 150),
+            line_width: 1.0,
+            marker_corner_radius: 2,
+            label_font_size: 11.0,
+            label_color: RenderColor::rgba(255, 255, 255, 255),
         })
     }
 
@@ -886,6 +906,10 @@ impl ChartScene<'_> {
             price_label,
             time_label,
             color: RenderColor::rgba(104, 116, 132, 255),
+            line_width: 1.0,
+            marker_corner_radius: 2,
+            label_font_size: 11.0,
+            label_color: RenderColor::rgba(255, 255, 255, 255),
         })
     }
 

@@ -354,7 +354,7 @@ fn draw_current_price_marker(
     );
     painter.line_segment(
         [egui::pos2(left, screen_y), egui::pos2(right, screen_y)],
-        egui::Stroke::new(1.0, line_color),
+        egui::Stroke::new(marker.line_width, line_color),
     );
     let marker_rect = egui::Rect::from_min_max(
         egui::pos2(
@@ -366,13 +366,22 @@ fn draw_current_price_marker(
             marker.axis_marker_bottom + origin.y as f32,
         ),
     );
-    painter.rect_filled(marker_rect, egui::CornerRadius::same(2), color);
+    painter.rect_filled(
+        marker_rect,
+        egui::CornerRadius::same(marker.marker_corner_radius),
+        color,
+    );
     painter.text(
         marker_rect.center(),
         egui::Align2::CENTER_CENTER,
         &marker.label,
-        egui::FontId::proportional(11.0),
-        egui::Color32::WHITE,
+        egui::FontId::proportional(marker.label_font_size),
+        egui::Color32::from_rgba_unmultiplied(
+            marker.label_color.red,
+            marker.label_color.green,
+            marker.label_color.blue,
+            marker.label_color.alpha,
+        ),
     );
 }
 
@@ -602,14 +611,14 @@ impl ChartRenderer for EguiPainterChartRenderer {
                     egui::pos2(crosshair_screen_x, crosshair_plot_top),
                     egui::pos2(crosshair_screen_x, crosshair_plot_bottom),
                 ],
-                egui::Stroke::new(1.0, crosshair_color),
+                egui::Stroke::new(crosshair.line_width, crosshair_color),
             );
             crosshair_painter.line_segment(
                 [
                     egui::pos2(crosshair_plot_left, crosshair_screen_y),
                     egui::pos2(crosshair_plot_right, crosshair_screen_y),
                 ],
-                egui::Stroke::new(1.0, crosshair_color),
+                egui::Stroke::new(crosshair.line_width, crosshair_color),
             );
 
             let price_marker_rect = egui::Rect::from_min_max(
@@ -624,15 +633,20 @@ impl ChartRenderer for EguiPainterChartRenderer {
             );
             painter.rect_filled(
                 price_marker_rect,
-                egui::CornerRadius::same(2),
+                egui::CornerRadius::same(crosshair.marker_corner_radius),
                 crosshair_color,
             );
             painter.text(
                 price_marker_rect.center(),
                 egui::Align2::CENTER_CENTER,
                 &crosshair.price_label,
-                egui::FontId::proportional(11.0),
-                egui::Color32::WHITE,
+                egui::FontId::proportional(crosshair.label_font_size),
+                egui::Color32::from_rgba_unmultiplied(
+                    crosshair.label_color.red,
+                    crosshair.label_color.green,
+                    crosshair.label_color.blue,
+                    crosshair.label_color.alpha,
+                ),
             );
 
             let time_marker_rect = egui::Rect::from_min_max(
@@ -647,15 +661,20 @@ impl ChartRenderer for EguiPainterChartRenderer {
             );
             painter.rect_filled(
                 time_marker_rect,
-                egui::CornerRadius::same(2),
+                egui::CornerRadius::same(crosshair.marker_corner_radius),
                 crosshair_color,
             );
             painter.text(
                 time_marker_rect.center(),
                 egui::Align2::CENTER_CENTER,
                 &crosshair.time_label,
-                egui::FontId::proportional(11.0),
-                egui::Color32::WHITE,
+                egui::FontId::proportional(crosshair.label_font_size),
+                egui::Color32::from_rgba_unmultiplied(
+                    crosshair.label_color.red,
+                    crosshair.label_color.green,
+                    crosshair.label_color.blue,
+                    crosshair.label_color.alpha,
+                ),
             );
         }
 
