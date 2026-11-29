@@ -467,7 +467,9 @@ mod tests {
         viewport.set_zoom(2.5);
         viewport.set_offset(0.75);
         assert_eq!(viewport.zoom(), 2.5);
-        viewport.set_scale_type(PriceScaleType::Logarithmic).unwrap();
+        viewport
+            .set_scale_type(PriceScaleType::Logarithmic)
+            .unwrap();
         assert!((viewport.zoom() - 0.9).abs() < 1e-12);
         assert_eq!(viewport.offset(), 0.0);
         assert!(viewport.is_auto_scaled());
@@ -476,7 +478,9 @@ mod tests {
     #[test]
     fn logarithmic_scale_round_trips_positive_values() {
         let mut viewport = VerticalViewport::new();
-        viewport.set_scale_type(PriceScaleType::Logarithmic).unwrap();
+        viewport
+            .set_scale_type(PriceScaleType::Logarithmic)
+            .unwrap();
         assert!(viewport.update_auto_range(1.0, 1_000.0));
         for value in [1.0, 2.5, 10.0, 125.0, 1_000.0] {
             let y = viewport.value_to_coordinate(value, 0.0, 600.0).unwrap();
