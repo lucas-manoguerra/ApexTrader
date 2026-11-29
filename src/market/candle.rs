@@ -32,7 +32,10 @@ impl MarketCandle {
             && self.open <= self.high
             && self.low <= self.close
             && self.close <= self.high
-            && self.close_time_ms.checked_sub(self.open_time_ms).is_some_and(|value| value > 0)
+            && self
+                .close_time_ms
+                .checked_sub(self.open_time_ms)
+                .is_some_and(|value| value > 0)
     }
 }
 
