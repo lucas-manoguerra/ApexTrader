@@ -372,7 +372,7 @@ impl eframe::App for ApexTraderApp {
                         previous_rect.height() as f64,
                     );
                     let last_logical_index = self.chart.last_logical_index();
-                    self.chart.viewport_mut().resize_horizontal(
+                    self.chart.model_mut().resize_horizontal(
                         previous_layout.plot_width(),
                         chart_layout.plot_width(),
                         last_logical_index,
@@ -383,7 +383,7 @@ impl eframe::App for ApexTraderApp {
                 let logical_count = self.chart.len();
                 if logical_count > 0 {
                     self.chart
-                        .viewport_mut()
+                        .model_mut()
                         .fit_content(logical_count, chart_layout.plot_width());
                     self.fit_content_pending = false;
                 }
@@ -391,10 +391,13 @@ impl eframe::App for ApexTraderApp {
                 let point_count = self.chart.len();
                 if point_count > 1 && chart_layout.plot_width() > 0.0 {
                     let (was_at_right_edge, current_offset) = {
-                        let viewport = self.chart.viewport();
+                        let viewport = self.chart.model().horizontal_viewport();
                         let previous_last = (point_count - 2) as f64;
-                        let last_x = viewport
-                            .logical_to_screen(previous_last, point_count.checked_sub(1), chart_layout.plot_width());
+                        let last_x = viewport.logical_to_coordinate(
+                            previous_last,
+                            point_count.checked_sub(1),
+                            chart_layout.plot_width(),
+                        ).unwrap_or(f64::NAN);
                         (
                             last_x >= chart_layout.plot_width() * 0.8
                                 && last_x <= chart_layout.plot_width() * 1.05,
@@ -403,7 +406,8 @@ impl eframe::App for ApexTraderApp {
                     };
                     if was_at_right_edge {
                         self.chart
-                            .viewport_mut()
+                            .model_mut()
+                            .horizontal_viewport_mut()
                             .set_right_offset(current_offset + 1.0);
                     }
                 }
