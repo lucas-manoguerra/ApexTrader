@@ -609,7 +609,7 @@ mod tests {
         AxisDoubleClickEvent, AxisPointerDownEvent, InteractionEvent, Modifiers, PointerDownEvent,
         PointerDragEvent, PointerUpEvent, ScaleAxis, ScrollEvent,
     };
-    use crate::domain::transforms;
+    use apex_chart::coordinates as transforms;
 
     fn make_viewport() -> Viewport {
         let mut viewport = Viewport::new();

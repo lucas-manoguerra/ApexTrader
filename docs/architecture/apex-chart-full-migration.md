@@ -33,3 +33,4 @@ All implementation commits stay on this branch and this single pull request. Pre
 - Port the legacy viewport/controller integration tests to native viewport/model APIs, then remove `src/domain/viewport.rs` and the test-only legacy controller implementation.
 - Finish the renderer adapter boundary, public API documentation/examples, and benchmark scaffolding review before declaring migration complete.
 - The application no longer has a `chart::hit_testing` implementation layer; hit testing is exported directly by the native crate.
+- Removed the application `domain::transforms` compatibility module. Desktop, egui input, renderer, and legacy test-only viewport/controller code now import coordinate primitives and transforms directly from `apex-chart`.

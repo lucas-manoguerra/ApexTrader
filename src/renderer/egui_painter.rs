@@ -1,11 +1,11 @@
 #[cfg(test)]
 use crate::domain::chart::time_scale::TimeScale;
-use crate::domain::transforms::ScreenPoint;
 use crate::errors::RendererError;
 use crate::renderer::{
     ChartGpuCallback, ChartRenderer, ChartScene, GpuVertex, RenderFrame, RenderLayer,
     build_geometry,
 };
+use apex_chart::coordinates::ScreenPoint;
 #[cfg(test)]
 use apex_chart::price_scale::PriceScaleType;
 use apex_chart::scene::{

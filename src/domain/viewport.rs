@@ -1,6 +1,6 @@
 use crate::domain::price::Price;
 use crate::domain::price_range::PriceRange;
-use crate::domain::transforms;
+use apex_chart::coordinates as transforms;
 use apex_chart::horizontal_viewport::{
     DEFAULT_BAR_SPACING, HorizontalViewport, MAX_BAR_SPACING, MIN_BAR_SPACING,
 };

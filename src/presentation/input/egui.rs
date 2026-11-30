@@ -1,7 +1,7 @@
 use crate::chart::interaction::InteractionController;
 use crate::chart::layout::ChartLayout;
 use crate::domain::chart_state::ChartState;
-use crate::domain::transforms::{ChartPoint, ScreenPoint, screen_to_chart_point};
+use apex_chart::coordinates::{ChartPoint, ScreenPoint, screen_to_chart_point};
 use apex_chart::interaction::events::{
     AxisDoubleClickEvent, AxisPointerDownEvent, InteractionEvent, Modifiers, PointerButton,
     PointerDownEvent, PointerDragEvent, PointerUpEvent, ScaleAxis, ScrollEvent,

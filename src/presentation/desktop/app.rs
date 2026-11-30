@@ -10,7 +10,6 @@ use crate::domain::chart_state::ChartState;
 use crate::domain::price::Price;
 #[cfg(test)]
 use crate::domain::price_range::PriceRange;
-use crate::domain::transforms::ScreenPoint;
 use crate::market::candle::MarketCandle;
 use crate::market::errors::MarketError;
 use crate::market::gap_recovery::{HistoricalGap, detect_gap};
@@ -21,6 +20,7 @@ use crate::renderer::{
     ChartRenderer, ChartScene, InvalidationMask, InvalidationReason, create_renderer,
 };
 use apex_chart::autoscale::CandlestickAutoscaleMode;
+use apex_chart::coordinates::ScreenPoint;
 use apex_chart::price_scale::PriceScaleType;
 use eframe::egui;
 #[cfg(test)]
