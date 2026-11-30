@@ -1,7 +1,7 @@
-use crate::chart::hit_testing::result::HitTestContext;
-use crate::chart::hit_testing::r#trait::HitTestable;
-use apex_chart::coordinates::{DataPoint, ScreenPoint};
-use apex_chart::hit_testing::{HitKind, HitResult, HitSeriesId};
+use super::HitTestContext;
+use super::r#trait::HitTestable;
+use super::{HitKind, HitResult, HitSeriesId};
+use crate::coordinates::{DataPoint, ScreenPoint};
 
 #[derive(Debug, Clone)]
 pub struct HitTesterResult {
@@ -112,10 +112,10 @@ impl HitTestable for CandleHitTest {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::chart::layout::ChartLayout;
-    use apex_chart::horizontal_viewport::HorizontalViewport;
-    use apex_chart::scene::ChartViewportSnapshot;
-    use apex_chart::vertical_viewport::VerticalViewport;
+    use crate::horizontal_viewport::HorizontalViewport;
+    use crate::layout::ChartLayout;
+    use crate::scene::ChartViewportSnapshot;
+    use crate::vertical_viewport::VerticalViewport;
 
     fn make_viewport() -> ChartViewportSnapshot {
         let horizontal = HorizontalViewport::new();
@@ -134,7 +134,7 @@ mod tests {
         screen_x: f64,
         screen_y: f64,
     ) -> HitTestContext<'a> {
-        HitTestContext::new(viewport, layout, screen_x, screen_y, 100.0, 50000.0, 100)
+        HitTestContext::new(viewport, layout, screen_x, screen_y, 100)
     }
 
     #[test]

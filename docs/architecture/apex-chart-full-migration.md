@@ -24,11 +24,12 @@ All implementation commits stay on this branch and this single pull request. Pre
 - The native `InteractionController` now operates directly on `ChartModel`; the intermediate generic target trait and adapter were removed.
 - `ChartState` no longer stores a second `Viewport`, and its model synchronization/interaction bridges were removed.
 - All ten egui input callsites dispatch events against `chart.model_mut()`.
-- Desktop invalidation snapshots, hit-test contexts, visible-range exports, and renderer tests now consume `ChartViewportSnapshot` or native core types. The unused application-only crosshair state was removed; scene crosshair rendering remains in the core.
-- Validation on the remote Windows checkout: `cargo test --workspace --locked` passed (194 core unit tests, 193 application unit tests, all integration tests and doc tests); `cargo clippy --workspace --all-targets --locked -- -D warnings`, formatting, architecture checks, and changed-file comment policy passed.
+- Desktop invalidation snapshots and visible-range exports consume native core types. Crosshair rendering, hit-test context, hit-test trait, candle hit objects, and generic hit-test algorithms now live in `apex-chart`; the application hit-testing module and unused crosshair state were removed.
+- Validation on the remote Windows checkout: `cargo test --workspace --locked` passed (204 core unit tests, 183 application unit tests, all integration tests and doc tests); `cargo clippy --workspace --all-targets --locked -- -D warnings`, formatting, architecture checks, and changed-file comment policy passed.
 
 ### Remaining migration work
 
 - Move layout, visible-range, hit-testing, crosshair, and other chart behavior into the core crate where appropriate; the application still owns some of these types.
 - Port the legacy viewport/controller integration tests to native viewport/model APIs, then remove `src/domain/viewport.rs` and the test-only legacy controller implementation.
 - Finish the renderer adapter boundary, public API documentation/examples, and benchmark scaffolding review before declaring migration complete.
+- The application no longer has a `chart::hit_testing` implementation layer; hit testing is exported directly by the native crate.
