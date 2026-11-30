@@ -1,5 +1,3 @@
-use crate::domain::candle::Candle;
-use crate::market::errors::MarketError;
 use crate::market::symbol::Symbol;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -15,11 +13,6 @@ pub struct MarketCandle {
 }
 
 impl MarketCandle {
-    pub fn to_domain_candle(&self) -> Result<Candle, MarketError> {
-        Candle::new(self.open, self.high, self.low, self.close, self.volume)
-            .map_err(|e| MarketError::InvalidResponse(format!("vela inválida: {e}")))
-    }
-
     pub fn is_valid(&self) -> bool {
         self.open.is_finite()
             && self.high.is_finite()
@@ -55,24 +48,6 @@ mod tests {
             volume: 10.5,
             close_time_ms,
         }
-    }
-
-    #[test]
-    fn market_candle_to_domain_candle() {
-        let candle = valid_market_candle(1_000, 2_000);
-        let domain = candle.to_domain_candle().expect("vela válida");
-        assert_eq!(domain.open(), 50_000.0);
-        assert_eq!(domain.high(), 51_000.0);
-        assert_eq!(domain.low(), 49_000.0);
-        assert_eq!(domain.close(), 50_500.0);
-    }
-
-    #[test]
-    fn market_candle_rejects_invalid_prices() {
-        let mut candle = valid_market_candle(1_000, 2_000);
-        candle.high = 49_000.0;
-        assert!(!candle.is_valid());
-        assert!(candle.to_domain_candle().is_err());
     }
 
     #[test]

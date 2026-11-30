@@ -58,13 +58,14 @@ proptest! {
 
 proptest! {
     #[test]
-    fn prop_market_candle_to_domain_candle(candle in valid_market_candle()) {
-        let domain = candle.to_domain_candle()
-        .expect("valid MarketCandle must convert to domain::Candle");
-        assert!((domain.open() - candle.open).abs() < f64::EPSILON);
-        assert!((domain.high() - candle.high).abs() < f64::EPSILON);
-        assert!((domain.low() - candle.low).abs() < f64::EPSILON);
-        assert!((domain.close() - candle.close).abs() < f64::EPSILON);
+    fn prop_market_candle_adapts_to_native_chart_points(candle in valid_market_candle()) {
+        let points = adapt_market_candle(&candle).expect("valid market candle adapts");
+        prop_assert_eq!(points.candlestick.open(), candle.open);
+        prop_assert_eq!(points.candlestick.high(), candle.high);
+        prop_assert_eq!(points.candlestick.low(), candle.low);
+        prop_assert_eq!(points.candlestick.close(), candle.close);
+        prop_assert_eq!(points.histogram.value(), candle.volume);
+        prop_assert_eq!(points.candlestick.time(), points.histogram.time());
     }
 }
 

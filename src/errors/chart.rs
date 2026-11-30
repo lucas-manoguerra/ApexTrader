@@ -1,4 +1,3 @@
-use crate::domain::candle::Candle;
 use apex_chart::chart_model::ChartModelError;
 use apex_chart::series_collection::SeriesCollectionError;
 
@@ -6,9 +5,6 @@ use apex_chart::series_collection::SeriesCollectionError;
 pub enum ChartError {
     #[error("El rango de precios es inválido: mínimo {min} > máximo {max}")]
     InvalidPriceRange { min: f64, max: f64 },
-
-    #[error("La vela tiene precios no finitos: {candle:?}")]
-    NonFiniteCandle { candle: Candle },
 
     #[error("No hay velas disponibles para renderizar")]
     NoCandlesAvailable,
