@@ -24,8 +24,8 @@ All implementation commits stay on this branch and this single pull request. Pre
 - The native `InteractionController` now operates directly on `ChartModel`; the intermediate generic target trait and adapter were removed.
 - `ChartState` no longer stores a second `Viewport`, and its model synchronization/interaction bridges were removed.
 - All ten egui input callsites dispatch events against `chart.model_mut()`.
-- Desktop invalidation snapshots, hit-test contexts, crosshair coordinate conversion, and renderer tests now consume `ChartViewportSnapshot` or the native horizontal/vertical viewport types.
-- Validation on the remote Windows checkout: `cargo test --workspace --locked` passed (194 core unit tests, 201 application unit tests, all integration tests and doc tests); `cargo clippy --workspace --all-targets --locked -- -D warnings`, formatting, architecture checks, and changed-file comment policy passed.
+- Desktop invalidation snapshots, hit-test contexts, visible-range exports, and renderer tests now consume `ChartViewportSnapshot` or native core types. The unused application-only crosshair state was removed; scene crosshair rendering remains in the core.
+- Validation on the remote Windows checkout: `cargo test --workspace --locked` passed (194 core unit tests, 193 application unit tests, all integration tests and doc tests); `cargo clippy --workspace --all-targets --locked -- -D warnings`, formatting, architecture checks, and changed-file comment policy passed.
 
 ### Remaining migration work
 

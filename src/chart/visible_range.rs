@@ -1,1 +1,1 @@
-pub use crate::domain::transforms::VisibleRange;
+pub use apex_chart::coordinates::VisibleRange;
