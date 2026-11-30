@@ -1,81 +1,62 @@
 use std::hint::black_box;
-use std::time::Instant;
 
-use apex_trader::domain::price::Price;
-use apex_trader::domain::price_range::PriceRange;
-use apex_trader::domain::viewport::Viewport;
-use rust_decimal::Decimal;
-use rust_decimal::prelude::FromPrimitive;
+use apex_chart::horizontal_viewport::HorizontalViewport;
+use apex_chart::vertical_viewport::VerticalViewport;
+use criterion::{BenchmarkId, Criterion, criterion_group, criterion_main};
 
-fn bench_viewport_transforms(iterations: usize) {
-    let mut viewport = Viewport::new();
-    viewport.set_zoom(2.0, 2.0);
-    viewport.set_offset_x(50.0);
-    viewport.set_offset_y(30.0);
+fn bench_viewport_transforms(c: &mut Criterion) {
+    let mut group = c.benchmark_group("native_chart_transform");
+    for iterations in [1_000usize, 10_000, 100_000, 500_000] {
+        let mut horizontal = HorizontalViewport::new();
+        assert!(horizontal.set_bar_spacing(40.0));
+        assert!(horizontal.set_right_offset(50.0));
 
-    let screen_width: f64 = 1920.0;
-    let screen_height: f64 = 1080.0;
+        let mut vertical = VerticalViewport::new();
+        assert!(vertical.set_reference(1_000.0, 50_000.0));
+        assert!(vertical.set_zoom(2.0));
+        assert!(vertical.set_offset(30.0));
 
-    let min_price = Price::new(Decimal::new(4950000, 2)).expect("49500.00 válido");
-    let max_price = Price::new(Decimal::new(5050000, 2)).expect("50500.00 válido");
-    let price_range = PriceRange::new(min_price, max_price).expect("rango válido");
-    let center_price = Price::new(Decimal::new(5000000, 2)).expect("50000.00 válido");
+        let prices: Vec<(f64, f64, f64, f64)> = (0..iterations)
+            .scan(50_000.0, |price, index| {
+                let change = (index as f64 * 0.1).sin() * 50.0;
+                let open = *price;
+                let close = open + change;
+                let high = open.max(close) + 20.0;
+                let low = open.min(close) - 20.0;
+                *price = close;
+                Some((open, high, low, close))
+            })
+            .collect();
 
-    let mut candles_prices: Vec<(f64, f64, f64, f64)> = Vec::with_capacity(iterations);
-    let mut price = 50000.0;
-    for i in 0..iterations {
-        let change = (i as f64 * 0.1).sin() * 50.0;
-        let open = price;
-        let close = open + change;
-        let high = open.max(close) + 20.0;
-        let low = open.min(close) - 20.0;
-        candles_prices.push((open, high, low, close));
-        price = close;
+        group.bench_with_input(
+            BenchmarkId::from_parameter(iterations),
+            &iterations,
+            |b, _| {
+                b.iter(|| {
+                    for (index, (open, high, low, close)) in prices.iter().enumerate() {
+                        let x = horizontal
+                            .logical_to_coordinate(index as f64, Some(iterations - 1), 1_920.0)
+                            .unwrap_or_default();
+                        let y_high = vertical
+                            .value_to_coordinate(*high, 0.0, 1_080.0)
+                            .unwrap_or_default();
+                        let y_low = vertical
+                            .value_to_coordinate(*low, 0.0, 1_080.0)
+                            .unwrap_or_default();
+                        let y_open = vertical
+                            .value_to_coordinate(*open, 0.0, 1_080.0)
+                            .unwrap_or_default();
+                        let y_close = vertical
+                            .value_to_coordinate(*close, 0.0, 1_080.0)
+                            .unwrap_or_default();
+                        black_box((x, y_high, y_low, y_open, y_close));
+                    }
+                });
+            },
+        );
     }
-
-    let start = Instant::now();
-
-    for (i, (open, high, low, close)) in candles_prices.iter().enumerate() {
-        let _screen_x = viewport.data_x_to_screen(i, Some(iterations - 1), screen_width);
-        let _y_high = viewport.price_to_screen(
-            Price::new(Decimal::from_f64(*high).unwrap_or(Decimal::ZERO)).expect("high válido"),
-            screen_height,
-            price_range,
-            center_price,
-        );
-        let _y_low = viewport.price_to_screen(
-            Price::new(Decimal::from_f64(*low).unwrap_or(Decimal::ZERO)).expect("low válido"),
-            screen_height,
-            price_range,
-            center_price,
-        );
-        let _y_open = viewport.price_to_screen(
-            Price::new(Decimal::from_f64(*open).unwrap_or(Decimal::ZERO)).expect("open válido"),
-            screen_height,
-            price_range,
-            center_price,
-        );
-        let _y_close = viewport.price_to_screen(
-            Price::new(Decimal::from_f64(*close).unwrap_or(Decimal::ZERO)).expect("close válido"),
-            screen_height,
-            price_range,
-            center_price,
-        );
-
-        black_box((_screen_x, _y_high, _y_low, _y_open, _y_close));
-    }
-
-    let elapsed = start.elapsed();
-    let per_candle = elapsed.as_nanos() / iterations as u128;
-
-    println!(
-        "chart_transform_viewport: {} candles in {:?} ({} ns/candle)",
-        iterations, elapsed, per_candle
-    );
+    group.finish();
 }
 
-fn main() {
-    for count in [1_000, 10_000, 100_000, 500_000] {
-        bench_viewport_transforms(count);
-    }
-}
+criterion_group!(benches, bench_viewport_transforms);
+criterion_main!(benches);

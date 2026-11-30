@@ -1,81 +1,61 @@
-use apex_trader::domain::price::Price;
-use apex_trader::domain::price_range::PriceRange;
-use apex_trader::domain::viewport::Viewport;
-use rust_decimal::Decimal;
+use apex_chart::horizontal_viewport::HorizontalViewport;
+use apex_chart::vertical_viewport::VerticalViewport;
 
 #[test]
-fn crosshair_price_at_cursor() {
-    let viewport = Viewport::new();
-    let screen_height = 1080.0;
-    let center_price = Price::new(Decimal::new(50000, 2)).expect("500.00 válido");
-    let min = Price::new(Decimal::new(40000, 2)).expect("400.00 válido");
-    let max = Price::new(Decimal::new(60000, 2)).expect("600.00 válido");
-    let range = PriceRange::new(min, max).expect("rango válido");
-
-    let y_center = screen_height / 2.0;
-    let price = viewport.screen_y_to_price(y_center, screen_height, range, center_price);
-    assert_eq!(price.value(), Decimal::new(50000, 2));
+fn crosshair_price_at_chart_center_matches_reference() {
+    let mut viewport = VerticalViewport::new();
+    assert!(viewport.set_reference(200.0, 500.0));
+    let price = viewport.coordinate_to_value(540.0, 0.0, 1080.0).unwrap();
+    assert!((price - 500.0).abs() < 1e-10);
 }
 
 #[test]
-fn crosshair_price_above_center_is_higher() {
-    let viewport = Viewport::new();
-    let screen_height = 1080.0;
-    let center_price = Price::new(Decimal::new(50000, 2)).expect("500.00 válido");
-    let min = Price::new(Decimal::new(40000, 2)).expect("400.00 válido");
-    let max = Price::new(Decimal::new(60000, 2)).expect("600.00 válido");
-    let range = PriceRange::new(min, max).expect("rango válido");
-
-    let y_top = 0.0;
-    let price_top = viewport.screen_y_to_price(y_top, screen_height, range, center_price);
-
-    let y_bottom = screen_height;
-    let price_bottom = viewport.screen_y_to_price(y_bottom, screen_height, range, center_price);
-
-    assert!(
-        price_top.value() > price_bottom.value(),
-        "cursor arriba debe mostrar precio mayor"
-    );
+fn crosshair_price_tracks_vertical_position() {
+    let mut viewport = VerticalViewport::new();
+    assert!(viewport.set_reference(200.0, 500.0));
+    let top = viewport.coordinate_to_value(0.0, 0.0, 1080.0).unwrap();
+    let bottom = viewport.coordinate_to_value(1080.0, 0.0, 1080.0).unwrap();
+    assert!(top > bottom);
 }
 
 #[test]
-fn crosshair_index_at_cursor() {
-    let viewport = Viewport::new();
-    let screen_width = 1920.0;
-
-    let x_center = screen_width / 2.0;
-    let idx = viewport.screen_x_to_data(x_center, screen_width, Some(999));
-    assert_eq!(
-        idx,
-        viewport
-            .screen_to_logical(x_center, Some(999), screen_width)
-            .round() as usize
-    );
-
-    let spacing = 20.0 / viewport.zoom_x();
-    let x_one = x_center + spacing;
-    let idx_one = viewport.screen_x_to_data(x_one, screen_width, Some(999));
-    assert_eq!(idx_one, idx + 1);
+fn crosshair_logical_index_uses_horizontal_coordinate_conversion() {
+    let viewport = HorizontalViewport::new();
+    let x = viewport
+        .logical_to_coordinate(500.0, Some(999), 1920.0)
+        .unwrap();
+    let index = viewport
+        .coordinate_to_logical(x, Some(999), 1920.0)
+        .unwrap();
+    assert!((index - 500.0).abs() < 1e-10);
 }
 
 #[test]
-fn crosshair_none_handled_gracefully() {
-    let viewport = Viewport::new();
-    let screen_height = 1080.0;
-    let screen_width = 1920.0;
-    let center_price = Price::new(Decimal::new(50000, 2)).expect("500.00 válido");
-    let min = Price::new(Decimal::new(40000, 2)).expect("400.00 válido");
-    let max = Price::new(Decimal::new(60000, 2)).expect("600.00 válido");
-    let range = PriceRange::new(min, max).expect("rango válido");
+fn crosshair_spacing_tracks_horizontal_viewport() {
+    let mut viewport = HorizontalViewport::new();
+    assert!(viewport.set_bar_spacing(10.0));
+    assert_eq!(viewport.bar_spacing(), 10.0);
+    let x0 = viewport
+        .logical_to_coordinate(0.0, Some(999), 1920.0)
+        .unwrap();
+    let x1 = viewport
+        .logical_to_coordinate(1.0, Some(999), 1920.0)
+        .unwrap();
+    assert!((x1 - x0 - viewport.bar_spacing()).abs() < f64::EPSILON);
+}
 
-    let price = viewport.screen_y_to_price(screen_height / 2.0, screen_height, range, center_price);
-    assert_eq!(price.value(), Decimal::new(50000, 2));
-
-    let idx = viewport.screen_x_to_data(screen_width / 2.0, screen_width, Some(999));
-    assert_eq!(
-        idx,
-        viewport
-            .screen_to_logical(screen_width / 2.0, Some(999), screen_width)
-            .round() as usize
-    );
+#[test]
+fn crosshair_price_and_index_are_available_at_chart_center() {
+    let mut vertical = VerticalViewport::new();
+    assert!(vertical.set_reference(200.0, 500.0));
+    let horizontal = HorizontalViewport::new();
+    let price = vertical.coordinate_to_value(540.0, 0.0, 1080.0).unwrap();
+    let x = horizontal
+        .logical_to_coordinate(999.0, Some(999), 1920.0)
+        .unwrap();
+    let index = horizontal
+        .coordinate_to_logical(x, Some(999), 1920.0)
+        .unwrap();
+    assert!((price - 500.0).abs() < 1e-10);
+    assert!((index - 999.0).abs() < 1e-10);
 }
