@@ -2,7 +2,7 @@ use criterion::{BenchmarkId, Criterion, criterion_group, criterion_main};
 use std::hint::black_box;
 
 use apex_chart::autoscale::{
-    AutoscaleResult, CandlestickAutoscaleMode, calculate_visible_price_range_for_chart_model,
+    CandlestickAutoscaleMode, calculate_visible_price_range_for_chart_model,
 };
 use apex_chart::chart_model::ChartModel;
 use apex_chart::histogram::{HistogramPoint, HistogramSeries};
@@ -88,7 +88,7 @@ fn benchmark_autoscale(c: &mut Criterion) {
                         None,
                     )
                     .expect("valid autoscale result");
-                    black_box(matches!(result, AutoscaleResult::Range(_)));
+                    black_box(result);
                 });
             });
         }
