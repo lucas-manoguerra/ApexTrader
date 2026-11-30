@@ -28,6 +28,7 @@ pub trait InteractionTarget: Clone + PartialEq {
     );
     fn fit_content(&mut self, logical_count: usize, screen_width: f64);
     fn zoom_step(&self) -> f64;
+    fn pan_by_interaction_pixels(&mut self, dx: f64, dy: f64, screen_height: f64);
 }
 
 impl InteractionTarget for ChartModel {
@@ -99,6 +100,9 @@ impl InteractionTarget for ChartModel {
     }
     fn zoom_step(&self) -> f64 {
         ChartModel::zoom_step(self)
+    }
+    fn pan_by_interaction_pixels(&mut self, dx: f64, dy: f64, screen_height: f64) {
+        self.pan_by_chart_pixels(dx, dy, screen_height);
     }
 }
 #[cfg(test)]

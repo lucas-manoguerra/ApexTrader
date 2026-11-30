@@ -67,3 +67,4 @@ mod tests {
 }
 pub mod target;
 pub use target::InteractionTarget;
+pub mod controller;
