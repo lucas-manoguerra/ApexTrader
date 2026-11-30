@@ -4,8 +4,8 @@ use apex_chart::scene::ChartViewportSnapshot;
 use apex_chart::series::CandlestickPoint;
 use apex_chart::time_point::TimePoint;
 use apex_chart::vertical_viewport::VerticalViewport;
+use apex_trader::application::chart_state::ChartState;
 use apex_trader::domain::candle::Candle;
-use apex_trader::domain::chart_state::ChartState;
 
 #[test]
 fn candle_is_pure_domain_type() {

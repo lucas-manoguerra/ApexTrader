@@ -1,10 +1,10 @@
 use crate::application::chart_adapter::adapt_market_candle;
+use crate::application::chart_state::ChartState;
 use crate::application::commands::load_candles::{LoadCandles, LoadCandlesResult};
 #[cfg(test)]
 use crate::application::commands::load_historical_data::LoadHistoricalData;
 use crate::application::session_cancellation::SessionCancellationFactory;
 use crate::application::workers::{LatestRequestWorker, RealtimeConnectionState, RealtimeWorker};
-use crate::domain::chart_state::ChartState;
 #[cfg(test)]
 use crate::domain::price::Price;
 #[cfg(test)]

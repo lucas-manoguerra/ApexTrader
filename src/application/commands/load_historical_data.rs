@@ -1,5 +1,5 @@
+use crate::application::chart_state::ChartState;
 use crate::application::commands::load_candles::{LoadCandles, LoadCandlesResult};
-use crate::domain::chart_state::ChartState;
 use crate::errors::ChartError;
 use crate::market::errors::MarketError;
 use crate::market::provider::MarketDataProvider;

@@ -1,6 +1,6 @@
 use apex_trader::application::chart_adapter::adapt_market_candle;
+use apex_trader::application::chart_state::ChartState;
 use apex_trader::application::commands::load_candles::LoadCandles;
-use apex_trader::domain::chart_state::ChartState;
 use apex_trader::domain::price::Price;
 use apex_trader::domain::price_range::PriceRange;
 use apex_trader::market::candle::MarketCandle;

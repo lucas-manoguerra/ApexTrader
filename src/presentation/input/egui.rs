@@ -1,4 +1,4 @@
-use crate::domain::chart_state::ChartState;
+use crate::application::chart_state::ChartState;
 use apex_chart::coordinates::{ChartPoint, ScreenPoint, screen_to_chart_point};
 use apex_chart::interaction::controller::InteractionController;
 use apex_chart::interaction::events::{
