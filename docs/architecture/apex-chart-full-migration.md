@@ -8,7 +8,7 @@ Complete the extraction of `apex-chart` as a reusable, framework-independent Rus
 - [x] Move chart state/configuration ownership into `ChartModel`; remove duplicated legacy `Viewport` state and synchronization bridges.
 - [ ] Move remaining chart-domain types and transformations needed by chart consumers into the core, without importing application/domain modules.
 - [x] Move layout, visible-range, crosshair, hit-testing, and coordinate semantics into core APIs where they are chart behavior rather than UI policy.
-- [ ] Make the egui/wgpu renderer a thin backend adapter consuming core scene/geometry; keep GPU resource management and egui primitives outside the core.
+- [x] Make the egui/wgpu renderer a thin backend adapter consuming core scene/geometry; keep GPU resource management and egui primitives outside the core.
 - [x] Migrate every application and presentation callsite to the native model/controller APIs; remove obsolete compatibility modules and dead code.
 - [ ] Publish a stable, documented public API and examples for constructing a model, feeding series data, handling events, building scenes, and rendering through an adapter.
 - [x] Enforce dependency boundaries in CI: core must not depend on egui, eframe, wgpu, application crates/modules, or application domain types.
@@ -38,4 +38,5 @@ All implementation commits stay on this branch and this single pull request. Pre
 - Migrated viewport integration coverage to `HorizontalViewport`, `VerticalViewport`, and `ChartModel`; removed `src/domain/viewport.rs` and its module export. Existing native unit suites cover viewport limits, transforms, price-scale modes, margins, inversion, pan/zoom, and auto-scale behavior. The chart transform benchmark now measures the native viewport APIs directly.
 - Integration tests now exercise native coordinate conversion, viewport auto-scale, cursor-anchored zoom, panning, visible ranges, and candle bounds without importing application-domain viewport types.
 - Removed the remaining `src/chart` and `src/domain/chart` re-export facades; app, input, and renderer consumers now import layout, interaction, time-scale, and time-point APIs directly from `apex-chart`.
+- Removed the application-only `RenderFrame` intermediate representation. The egui adapter now computes the core `ChartLayout` and consumes `ChartScene` overlay/series layers directly; egui primitives and WGPU callback/resource ownership remain in the adapter.
 - Added Criterion 0.8.2 and migrated the chart transform benchmark to native viewport APIs; `cargo check --bench chart_transform_benchmark` compiles it. Benchmarks have deliberately not been executed.

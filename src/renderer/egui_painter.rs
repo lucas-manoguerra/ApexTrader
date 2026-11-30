@@ -1,9 +1,9 @@
 use crate::errors::RendererError;
 use crate::renderer::{
-    ChartGpuCallback, ChartRenderer, ChartScene, GpuVertex, RenderFrame, RenderLayer,
-    build_geometry,
+    ChartGpuCallback, ChartRenderer, ChartScene, GpuVertex, RenderLayer, build_geometry,
 };
 use apex_chart::coordinates::ScreenPoint;
+use apex_chart::layout::ChartLayout;
 #[cfg(test)]
 use apex_chart::price_scale::PriceScaleType;
 use apex_chart::scene::{
@@ -458,21 +458,14 @@ impl ChartRenderer for EguiPainterChartRenderer {
         };
         let rebuild_series =
             should_rebuild_series(self.series_cache_valid, scene.invalidation_mask.level);
-        let frame = RenderFrame::from_scene(
-            scene,
-            rect.width() as f64,
-            rect.height() as f64,
-            origin,
-            rebuild_series,
-        );
-        let layout = &frame.layout;
+        let layout = ChartLayout::compute(rect.width() as f64, rect.height() as f64);
         if !layout.is_valid() {
             tracing::warn!("Invalid drawing dimensions cannot be rendered");
             return Err(RendererError::EmptyDrawRect);
         }
 
-        let ox = frame.origin.x;
-        let oy = frame.origin.y;
+        let ox = origin.x;
+        let oy = origin.y;
         let left = layout.plot.left + ox;
         let right = layout.plot.right + ox;
         let top = layout.plot.top + oy;
@@ -487,17 +480,17 @@ impl ChartRenderer for EguiPainterChartRenderer {
             return Ok(());
         }
 
-        let overlay_layer = scene.build_overlay_layer(layout);
+        let overlay_layer = scene.build_overlay_layer(&layout);
         draw_chart_surfaces(
             painter,
             &overlay_layer.surfaces,
             &overlay_layer.dividers,
-            frame.origin,
+            origin,
         );
-        draw_grid(painter, &overlay_layer.grid_lines, frame.origin);
+        draw_grid(painter, &overlay_layer.grid_lines, origin);
 
         if rebuild_series {
-            self.cached_series_layer = frame.layers.first().cloned().unwrap_or_default();
+            self.cached_series_layer = scene.build_series_layer(&layout);
             if self.target_format.is_some() {
                 let geometry = build_geometry(
                     &self.cached_series_layer.candles,
@@ -509,8 +502,7 @@ impl ChartRenderer for EguiPainterChartRenderer {
                 );
                 self.cached_series_shapes.clear();
             } else {
-                self.cached_series_shapes =
-                    series_layer_shapes(&self.cached_series_layer, frame.origin);
+                self.cached_series_shapes = series_layer_shapes(&self.cached_series_layer, origin);
                 self.cached_gpu_vertices = Arc::from([]);
             }
             self.series_cache_valid = true;
@@ -538,24 +530,24 @@ impl ChartRenderer for EguiPainterChartRenderer {
         let font_id = egui::FontId::proportional(11.0);
         draw_price_axis(
             painter,
-            frame.origin,
+            origin,
             &overlay_layer.price_axis_labels,
             &overlay_layer.price_axis_tick_marks,
             font_id.clone(),
         );
         if let Some(marker) = overlay_layer.current_price_marker.as_ref() {
-            draw_current_price_marker(painter, frame.origin, marker);
+            draw_current_price_marker(painter, origin, marker);
         }
 
         draw_volume_axis(
             painter,
-            frame.origin,
+            origin,
             &overlay_layer.volume_axis_labels,
             font_id.clone(),
         );
         draw_time_axis(
             painter,
-            frame.origin,
+            origin,
             &overlay_layer.time_axis_labels,
             &overlay_layer.time_axis_tick_marks,
             font_id.clone(),
