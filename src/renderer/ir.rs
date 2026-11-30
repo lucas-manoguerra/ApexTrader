@@ -1,5 +1,5 @@
-use crate::chart::layout::{ChartLayout, Rect};
 use apex_chart::coordinates::ScreenPoint;
+use apex_chart::layout::{ChartLayout, Rect};
 
 use apex_chart::scene::{ChartScene, RenderLayer};
 

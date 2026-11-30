@@ -2,9 +2,9 @@ use apex_chart::histogram::HistogramPoint;
 use apex_chart::horizontal_viewport::HorizontalViewport;
 use apex_chart::scene::ChartViewportSnapshot;
 use apex_chart::series::CandlestickPoint;
+use apex_chart::time_point::TimePoint;
 use apex_chart::vertical_viewport::VerticalViewport;
 use apex_trader::domain::candle::Candle;
-use apex_trader::domain::chart::time_point::TimePoint;
 use apex_trader::domain::chart_state::ChartState;
 
 #[test]

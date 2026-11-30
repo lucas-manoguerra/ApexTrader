@@ -9,9 +9,9 @@ Complete the extraction of `apex-chart` as a reusable, framework-independent Rus
 - [ ] Move remaining chart-domain types and transformations needed by chart consumers into the core, without importing application/domain modules.
 - [x] Move layout, visible-range, crosshair, hit-testing, and coordinate semantics into core APIs where they are chart behavior rather than UI policy.
 - [ ] Make the egui/wgpu renderer a thin backend adapter consuming core scene/geometry; keep GPU resource management and egui primitives outside the core.
-- [ ] Migrate every application and presentation callsite to the native model/controller APIs; remove obsolete compatibility modules and dead code.
+- [x] Migrate every application and presentation callsite to the native model/controller APIs; remove obsolete compatibility modules and dead code.
 - [ ] Publish a stable, documented public API and examples for constructing a model, feeding series data, handling events, building scenes, and rendering through an adapter.
-- [ ] Enforce dependency boundaries in CI: core must not depend on egui, eframe, wgpu, application crates/modules, or application domain types.
+- [x] Enforce dependency boundaries in CI: core must not depend on egui, eframe, wgpu, application crates/modules, or application domain types.
 - [x] Preserve and expand behavioral/property tests for transforms, gestures, autoscale, hit testing, layout, and rendering geometry.
 - [x] Keep Criterion scaffolding and benchmark instructions ready; do not tune performance or claim benchmark wins until migration is complete.
 - [ ] Run workspace tests, clippy with warnings denied, formatting, docs, architecture checks, comment policy, and security audit; all required CI checks must pass.
@@ -37,4 +37,5 @@ All implementation commits stay on this branch and this single pull request. Pre
 - Restored auto-scale reset semantics in `ChartModel::set_price_scale_auto`; native controller parity tests cover price-axis double-click reset without changing time navigation.
 - Migrated viewport integration coverage to `HorizontalViewport`, `VerticalViewport`, and `ChartModel`; removed `src/domain/viewport.rs` and its module export. Existing native unit suites cover viewport limits, transforms, price-scale modes, margins, inversion, pan/zoom, and auto-scale behavior. The chart transform benchmark now measures the native viewport APIs directly.
 - Integration tests now exercise native coordinate conversion, viewport auto-scale, cursor-anchored zoom, panning, visible ranges, and candle bounds without importing application-domain viewport types.
+- Removed the remaining `src/chart` and `src/domain/chart` re-export facades; app, input, and renderer consumers now import layout, interaction, time-scale, and time-point APIs directly from `apex-chart`.
 - Added Criterion 0.8.2 and migrated the chart transform benchmark to native viewport APIs; `cargo check --bench chart_transform_benchmark` compiles it. Benchmarks have deliberately not been executed.

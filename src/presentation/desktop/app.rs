@@ -4,7 +4,6 @@ use crate::application::commands::load_candles::{LoadCandles, LoadCandlesResult}
 use crate::application::commands::load_historical_data::LoadHistoricalData;
 use crate::application::session_cancellation::SessionCancellationFactory;
 use crate::application::workers::{LatestRequestWorker, RealtimeConnectionState, RealtimeWorker};
-use crate::chart::layout::ChartLayout;
 use crate::domain::chart_state::ChartState;
 #[cfg(test)]
 use crate::domain::price::Price;
@@ -21,6 +20,7 @@ use crate::renderer::{
 };
 use apex_chart::autoscale::CandlestickAutoscaleMode;
 use apex_chart::coordinates::ScreenPoint;
+use apex_chart::layout::ChartLayout;
 use apex_chart::price_scale::PriceScaleType;
 use eframe::egui;
 #[cfg(test)]

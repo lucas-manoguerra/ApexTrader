@@ -1,12 +1,12 @@
-use crate::chart::interaction::InteractionController;
-use crate::chart::layout::ChartLayout;
 use crate::domain::chart_state::ChartState;
 use apex_chart::coordinates::{ChartPoint, ScreenPoint, screen_to_chart_point};
+use apex_chart::interaction::controller::InteractionController;
 use apex_chart::interaction::events::{
     AxisDoubleClickEvent, AxisPointerDownEvent, InteractionEvent, Modifiers, PointerButton,
     PointerDownEvent, PointerDragEvent, PointerUpEvent, ScaleAxis, ScrollEvent,
 };
 use apex_chart::interaction::options::InteractionOptions;
+use apex_chart::layout::ChartLayout;
 use eframe::egui;
 
 pub struct InputHandler {
@@ -210,7 +210,7 @@ fn axis_pointer_coordinates(
 ) -> Option<(ScaleAxis, ChartPoint)> {
     let x = (pos.x - interaction_rect.left()) as f64;
     let y = (pos.y - interaction_rect.top()) as f64;
-    let inside = |rect: crate::chart::layout::Rect| {
+    let inside = |rect: apex_chart::layout::Rect| {
         x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom
     };
 

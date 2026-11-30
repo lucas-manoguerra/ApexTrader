@@ -1,5 +1,3 @@
-#[cfg(test)]
-use crate::domain::chart::time_scale::TimeScale;
 use crate::errors::RendererError;
 use crate::renderer::{
     ChartGpuCallback, ChartRenderer, ChartScene, GpuVertex, RenderFrame, RenderLayer,
@@ -11,6 +9,8 @@ use apex_chart::price_scale::PriceScaleType;
 use apex_chart::scene::{
     AxisTickMarkRender, CurrentPriceMarker, PriceAxisLabel, TimeAxisLabel, VolumeAxisLabel,
 };
+#[cfg(test)]
+use apex_chart::time_scale::TimeScale;
 use eframe::egui;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
