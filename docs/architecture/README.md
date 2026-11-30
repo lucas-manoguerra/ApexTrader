@@ -20,7 +20,7 @@ Aísla la adquisición, normalización y validación de datos externos. Los form
 
 ### Gráficos
 
-La biblioteca `crates/apex-chart` contiene el modelo y la l?gica de visualizaci?n independientes del backend: series tipadas, escalas, viewport, transformaciones, rangos visibles, layout, interacci?n, hit-testing y escenas/geom?tr?a neutrales. No depende de la aplicaci?n ni de UI/GPU.
+La biblioteca interna crates/apex-chart es una reimplementación Rust nativa cuyo objetivo normativo es la paridad funcional completa con TradingView Lightweight Charts v5.3.0. La extracción arquitectónica está mergeada; la paridad de funcionalidades sigue en desarrollo. La matriz y el alcance completos están en [lightweight-charts-parity.md](lightweight-charts-parity.md).
 
 ### Renderizador
 
@@ -43,7 +43,7 @@ La matriz de ownership y las pruebas de responsabilidad por componente están de
 
 ## Estado conocido
 
-La base actual contiene la biblioteca independiente `apex-chart`, las capas de aplicaci?n/mercado y adaptadores de presentaci?n/renderizado egui/wgpu. El ownership de cada componente y el estado de la migraci?n se documentan en [apex-chart-full-migration.md](apex-chart-full-migration.md).
+La base contiene la frontera independiente apex-chart y adaptadores egui/wgpu. La extracción no implica paridad funcional completa. El estado de extracción está en [apex-chart-full-migration.md](apex-chart-full-migration.md); el objetivo, inventario y aceptación de paridad v5.3.0 están en [lightweight-charts-parity.md](lightweight-charts-parity.md).
 
 ## Evolución
 
