@@ -11,7 +11,7 @@ use crate::domain::price::Price;
 #[cfg(test)]
 use crate::domain::price_range::PriceRange;
 use crate::domain::transforms::ScreenPoint;
-use crate::domain::viewport::{PriceScaleMode, PriceScaleType, Viewport};
+use crate::domain::viewport::{PriceScaleType, Viewport};
 use crate::market::candle::MarketCandle;
 use crate::market::errors::MarketError;
 use crate::market::gap_recovery::{HistoricalGap, detect_gap};
@@ -21,6 +21,7 @@ use crate::presentation::input::egui::{self as input_egui, InputHandler};
 use crate::renderer::{
     ChartRenderer, ChartScene, InvalidationMask, InvalidationReason, create_renderer,
 };
+use apex_chart::autoscale::CandlestickAutoscaleMode;
 use eframe::egui;
 #[cfg(test)]
 use rust_decimal::Decimal;
@@ -138,29 +139,28 @@ impl eframe::App for ApexTraderApp {
                             self.chart.model_mut().vertical_viewport_mut().set_inverted(inverted);
                         }
 
-                        let current_mode = self.chart.viewport().price_scale_mode();
+                        let current_mode = self.chart.candlestick_autoscale_mode();
                         let mut selected_mode = current_mode;
                         egui::ComboBox::from_id_salt("price-scale-auto-mode")
                             .selected_text(match selected_mode {
-                                PriceScaleMode::HighLow => "Máximo/Mínimo (OHLC)",
-                                PriceScaleMode::Close => "Solo cierres",
+                                CandlestickAutoscaleMode::HighLow => "Máximo/Mínimo (OHLC)",
+                                CandlestickAutoscaleMode::Close => "Solo cierres",
                             })
                             .show_ui(ui, |ui| {
                                 ui.selectable_value(
                                     &mut selected_mode,
-                                    PriceScaleMode::HighLow,
+                                    CandlestickAutoscaleMode::HighLow,
                                     "Máximo/Mínimo (OHLC)",
                                 );
                                 ui.selectable_value(
                                     &mut selected_mode,
-                                    PriceScaleMode::Close,
+                                    CandlestickAutoscaleMode::Close,
                                     "Solo cierres",
                                 );
                             });
                         if selected_mode != current_mode {
                             self.chart
-                                .viewport_mut()
-                                .set_price_scale_mode(selected_mode);
+                                .set_candlestick_autoscale_mode(selected_mode);
                         }
 
                         let current_scale_type = self.chart.model().vertical_viewport().scale_type();
@@ -295,8 +295,7 @@ impl eframe::App for ApexTraderApp {
                 .show(ui, |ui| {
                     ui.horizontal_wrapped(|ui| {
                         ui.label("Paso de zoom:");
-                        let viewport = self.chart.viewport_mut();
-                        let mut zoom_step = viewport.zoom_step();
+                        let mut zoom_step = self.chart.zoom_step();
                         let changed = ui
                             .add(
                                 egui::Slider::new(&mut zoom_step, 0.01..=0.50)
@@ -308,8 +307,8 @@ impl eframe::App for ApexTraderApp {
                         if ui.small_button("Restablecer 0.08").clicked() {
                             zoom_step = 0.08;
                         }
-                        if changed || zoom_step != viewport.zoom_step() {
-                            let _ = viewport.set_zoom_step(zoom_step);
+                        if changed || zoom_step != self.chart.zoom_step() {
+                            let _ = self.chart.set_zoom_step(zoom_step);
                         }
                     });
                     ui.small("0.08 es el valor predeterminado. Un valor mayor aumenta la intensidad del zoom.");
@@ -422,23 +421,13 @@ impl eframe::App for ApexTraderApp {
             }
             self.follow_latest_pending = false;
 
-            self.chart.sync_viewport_from_model();
-            let pre_input_scale_range = {
-                let pre_input_count = self.chart.len();
-                let pre_input_visible = self
-                    .chart
-                    .viewport()
-                    .visible_range(pre_input_count.checked_sub(1), chart_layout.plot_width());
-                if pre_input_visible.is_empty() {
-                    None
-                } else {
-                    self.chart.calculate_visible_price_range(
-                        pre_input_visible.first,
-                        pre_input_visible.last,
-                        self.chart.viewport().price_scale_mode(),
-                    )
-                }
-            };
+            let pre_input_scale_range = self.chart.visible_indices(chart_layout.plot_width()).and_then(|indices| {
+                self.chart.calculate_visible_price_range(
+                    *indices.start(),
+                    *indices.end(),
+                    self.chart.candlestick_autoscale_mode(),
+                )
+            });
             if let Some((min_price, max_price)) = pre_input_scale_range {
                 self.chart
                     .model_mut()
@@ -462,19 +451,16 @@ impl eframe::App for ApexTraderApp {
             let drawing_width = chart_layout.plot_width();
             let drawing_height = chart_layout.plot_height();
             let logical_count = self.chart.len();
-            let visible_before_scale_update = self
-                .chart
-                .viewport()
-                .visible_range(logical_count.checked_sub(1), drawing_width);
+            let visible_before_scale_update = self.chart.visible_indices(drawing_width);
 
-            let auto_scale_range = if self.chart.model().vertical_viewport().is_auto_scaled()
-                && !visible_before_scale_update.is_empty()
-            {
-                self.chart.calculate_visible_price_range(
-                    visible_before_scale_update.first,
-                    visible_before_scale_update.last,
-                    self.chart.viewport().price_scale_mode(),
-                )
+            let auto_scale_range = if self.chart.model().vertical_viewport().is_auto_scaled() {
+                visible_before_scale_update.as_ref().and_then(|indices| {
+                    self.chart.calculate_visible_price_range(
+                        *indices.start(),
+                        *indices.end(),
+                        self.chart.candlestick_autoscale_mode(),
+                    )
+                })
             } else {
                 None
             };
@@ -488,19 +474,19 @@ impl eframe::App for ApexTraderApp {
             self.chart.sync_viewport_from_model();
             let viewport = self.chart.viewport();
             let histogram_points = self.chart.histogram_points();
-            let visible = viewport.visible_range(logical_count.checked_sub(1), drawing_width);
+            let visible = self.chart.visible_indices(drawing_width);
 
             let mask =
                 self.calculate_invalidation_mask(viewport, crosshair_pos, data_revision, chart_rect);
 
-            let max_volume = if visible.is_empty() {
-                0.0
-            } else {
-                let visible_points = &histogram_points[visible.first..=visible.last];
+            let max_volume = if let Some(indices) = visible.as_ref() {
+                let visible_points = &histogram_points[indices.clone()];
                 visible_points
                     .iter()
                     .map(|point| point.value())
                     .fold(0.0_f64, f64::max)
+            } else {
+                0.0
             };
             let viewport_snapshot = *viewport;
             let scene = ChartScene::from_model(

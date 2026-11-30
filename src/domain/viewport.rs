@@ -17,14 +17,11 @@ const DEFAULT_PRICE_SCALE_MARGIN: f64 = 0.05;
 
 const MAX_PRICE_SCALE_MARGIN: f64 = 0.45;
 
-pub use apex_chart::autoscale::CandlestickAutoscaleMode as PriceScaleMode;
-
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Viewport {
     horizontal: HorizontalViewport,
     vertical: VerticalViewport,
     zoom_step: f64,
-    price_scale_mode: PriceScaleMode,
 }
 
 impl Viewport {
@@ -49,7 +46,6 @@ impl Viewport {
             horizontal,
             vertical,
             zoom_step: 0.08,
-            price_scale_mode: PriceScaleMode::HighLow,
         }
     }
 
@@ -63,14 +59,6 @@ impl Viewport {
 
     pub fn price_scale_auto(&self) -> bool {
         self.vertical.is_auto_scaled()
-    }
-
-    pub fn price_scale_mode(&self) -> PriceScaleMode {
-        self.price_scale_mode
-    }
-
-    pub fn set_price_scale_mode(&mut self, mode: PriceScaleMode) {
-        self.price_scale_mode = mode;
     }
 
     pub fn price_scale_type(&self) -> PriceScaleType {
@@ -495,7 +483,6 @@ impl Viewport {
         self.vertical.reset();
         let (top, bottom) = self.vertical.margins();
         let _ = self.vertical.set_margins(top, bottom);
-        self.price_scale_mode = PriceScaleMode::HighLow;
         tracing::debug!("Viewport restablecido a valores por defecto");
     }
 
@@ -763,19 +750,6 @@ mod tests {
 
         assert!(viewport.update_auto_price_scale(80.0, 120.0));
         assert_eq!(viewport.price_scale_reference(), (40.0, 100.0));
-    }
-
-    #[test]
-    fn price_scale_mode_defaults_to_high_low_and_can_select_close() {
-        let mut viewport = Viewport::new();
-
-        assert_eq!(viewport.price_scale_mode(), PriceScaleMode::HighLow);
-
-        viewport.set_price_scale_mode(PriceScaleMode::Close);
-        assert_eq!(viewport.price_scale_mode(), PriceScaleMode::Close);
-
-        viewport.reset();
-        assert_eq!(viewport.price_scale_mode(), PriceScaleMode::HighLow);
     }
 
     #[test]

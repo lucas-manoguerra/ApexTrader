@@ -16,6 +16,7 @@ pub struct ChartState {
     model: ChartModel,
     viewport: Viewport,
     data_revision: u64,
+    zoom_step: f64,
 }
 
 impl ChartState {
@@ -31,6 +32,7 @@ impl ChartState {
             model,
             viewport: Viewport::new(),
             data_revision: 0,
+            zoom_step: 0.08,
         }
     }
 
@@ -50,10 +52,32 @@ impl ChartState {
         &mut self.model
     }
 
+    pub fn candlestick_autoscale_mode(&self) -> CandlestickAutoscaleMode {
+        self.model.candlestick_autoscale_mode()
+    }
+
+    pub fn set_candlestick_autoscale_mode(&mut self, mode: CandlestickAutoscaleMode) {
+        self.model.set_candlestick_autoscale_mode(mode);
+    }
+
+    pub fn zoom_step(&self) -> f64 {
+        self.zoom_step
+    }
+
+    pub fn set_zoom_step(&mut self, value: f64) -> bool {
+        if !value.is_finite() || !(0.01..=0.50).contains(&value) {
+            return false;
+        }
+        self.zoom_step = value;
+        true
+    }
+
     pub fn apply_interaction<R>(&mut self, interaction: impl FnOnce(&mut Viewport) -> R) -> R {
         let mut viewport = self.viewport;
         viewport.sync_from_chart_model(&self.model);
+        let _ = viewport.set_zoom_step(self.zoom_step);
         let result = interaction(&mut viewport);
+        self.zoom_step = viewport.zoom_step();
         viewport.sync_to_chart_model(&mut self.model);
         self.viewport = viewport;
         result
@@ -234,6 +258,13 @@ impl ChartState {
             .fit_logical_range(range, last_logical_index, screen_width)
     }
 
+    pub fn visible_indices(&self, screen_width: f64) -> Option<std::ops::RangeInclusive<usize>> {
+        self.model
+            .horizontal_viewport()
+            .visible_range(self.last_logical_index(), screen_width)?
+            .visible_indices(self.len())
+    }
+
     pub fn visible_time_range(&self, screen_width: f64) -> Option<(i64, i64)> {
         self.model
             .horizontal_viewport()
@@ -280,6 +311,25 @@ mod tests {
             CandlestickPoint::new(time, close, close + 2.0, close - 2.0, close + 1.0).unwrap(),
             HistogramPoint::new(time, volume).unwrap(),
         )
+    }
+
+    #[test]
+    fn native_autoscale_mode_and_visible_indices_are_exposed_by_chart_state() {
+        let mut chart = ChartState::new();
+        assert_eq!(
+            chart.candlestick_autoscale_mode(),
+            CandlestickAutoscaleMode::HighLow
+        );
+        chart.set_candlestick_autoscale_mode(CandlestickAutoscaleMode::Close);
+        assert_eq!(
+            chart.model().candlestick_autoscale_mode(),
+            CandlestickAutoscaleMode::Close
+        );
+        let (candles, volumes) = (0..10)
+            .map(|index| pair(index * 60_000, 100.0 + index as f64, 20.0))
+            .unzip();
+        chart.replace_paired_points(candles, volumes).unwrap();
+        assert_eq!(chart.visible_indices(800.0), Some(0..=9));
     }
 
     #[test]
@@ -352,6 +402,20 @@ mod tests {
             native_offset + 2.0
         );
         assert_eq!(chart.viewport().right_offset(), native_offset + 2.0);
+    }
+
+    #[test]
+    fn zoom_step_is_owned_by_chart_state_and_shared_with_compatibility_interactions() {
+        let mut chart = ChartState::new();
+        assert_eq!(chart.zoom_step(), 0.08);
+        assert!(!chart.set_zoom_step(0.0));
+        assert_eq!(chart.zoom_step(), 0.08);
+        assert!(chart.set_zoom_step(0.16));
+        chart.apply_interaction(|viewport| assert_eq!(viewport.zoom_step(), 0.16));
+        chart.apply_interaction(|viewport| {
+            assert!(viewport.set_zoom_step(0.12));
+        });
+        assert_eq!(chart.zoom_step(), 0.12);
     }
 
     #[test]

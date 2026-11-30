@@ -1,3 +1,4 @@
+use crate::autoscale::CandlestickAutoscaleMode;
 use crate::histogram::{HistogramPoint, HistogramSeries};
 use crate::horizontal_viewport::HorizontalViewport;
 use crate::price_scale::{PriceScale, PriceScaleId};
@@ -31,6 +32,7 @@ pub struct ChartModel {
     price_scales: PriceScaleCollection,
     horizontal_viewport: HorizontalViewport,
     vertical_viewport: VerticalViewport,
+    candlestick_autoscale_mode: CandlestickAutoscaleMode,
 }
 
 impl ChartModel {
@@ -162,6 +164,14 @@ impl ChartModel {
         &mut self.vertical_viewport
     }
 
+    pub fn candlestick_autoscale_mode(&self) -> CandlestickAutoscaleMode {
+        self.candlestick_autoscale_mode
+    }
+
+    pub fn set_candlestick_autoscale_mode(&mut self, mode: CandlestickAutoscaleMode) {
+        self.candlestick_autoscale_mode = mode;
+    }
+
     pub fn zoom_to_at(
         &mut self,
         horizontal_spacing: f64,
@@ -256,6 +266,25 @@ mod tests {
 
         assert_eq!(model.horizontal_viewport().bar_spacing(), 12.0);
         assert_eq!(model.vertical_viewport().reference(), (25.0, 150.0));
+    }
+
+    #[test]
+    fn candlestick_autoscale_mode_is_owned_by_the_native_model() {
+        let mut model = ChartModel::new();
+        assert_eq!(
+            model.candlestick_autoscale_mode(),
+            CandlestickAutoscaleMode::HighLow
+        );
+        model.set_candlestick_autoscale_mode(CandlestickAutoscaleMode::Close);
+        assert_eq!(
+            model.candlestick_autoscale_mode(),
+            CandlestickAutoscaleMode::Close
+        );
+        model.reset_viewports();
+        assert_eq!(
+            model.candlestick_autoscale_mode(),
+            CandlestickAutoscaleMode::Close
+        );
     }
 
     #[test]
