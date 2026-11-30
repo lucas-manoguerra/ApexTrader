@@ -34,6 +34,6 @@ All implementation commits stay on this branch and this single pull request. Pre
 - The only remaining `domain` price/quantity value objects serve application/market formatting and validation; chart price scales, ranges, autoscale, and coordinate transformations are implemented by `apex-chart` using numeric core values.
 - Removed the remaining `src/chart`, `src/domain/chart`, `src/domain/viewport`, and `src/domain/transforms` compatibility facades. App, input, renderer, and tests import native APIs directly.
 - The egui adapter consumes `ChartScene`, `ChartLayout`, and semantic render layers directly. It owns only UI painting, GPU callbacks, and GPU resources; no application render-frame IR remains.
-- Criterion 0.8.2 scaffolding and native transform benchmark compile. Benchmarks have deliberately not been executed while the migration is being finalized.
+- Criterion 0.8.2 scaffolding and native transform/autoscale benchmark targets compile. Benchmarks have deliberately not been executed while the migration is being finalized.
 - The crate README is included as rustdoc and the `native_model_scene` example compiles; its API sample is also a passing doctest.
 - Final completion is gated on the latest PR head receiving all required CI checks, including the security audit, successfully. The PR remains Draft until that happens.

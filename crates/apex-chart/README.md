@@ -103,6 +103,7 @@ workspace root, the benchmark command is:
 
 ```sh
 cargo bench --bench chart_transform_benchmark
+cargo bench -p apex-chart --bench autoscale
 ```
 
 ## Validation

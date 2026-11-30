@@ -22,13 +22,21 @@
 | Chart Engine | Cantidad de datos y geometría procesada |
 | Indicadores | Cálculo incremental y reutilización de resultados |
 
-## Benchmarks y línea base
+## Benchmarks y l?nea base
 
-Hay un benchmark de línea base en `benches/chart_transform_benchmark.rs` que mide el costo de transformar coordenadas de datos a pantalla para N velas.
+El repositorio mantiene benchmarks Criterion sobre las APIs nativas de `apex-chart`:
 
-- Ejecutá con: `cargo bench --bench chart_transform_benchmark`
-- Este benchmark es la **evidencia de referencia**. Cualquier cambio en `domain/viewport.rs` o `renderer/` tiene que mantener o mejorar estos números.
-- Si un cambio degrada el tiempo por vela, no se integra hasta entender por qué y corregirlo.
+- `benches/chart_transform_benchmark.rs`: conversiones de coordenadas con `HorizontalViewport` y `VerticalViewport`.
+- `crates/apex-chart/benches/autoscale.rs`: autoscale por escala y rango visible, con distintas cantidades de datos y fracciones visibles.
+
+Los dos targets compilan, pero todav?a no existe una l?nea base de rendimiento medida. Durante la migraci?n no ejecutes benchmarks ni afirmes mejoras de rendimiento. Una vez completada y validada la migraci?n, establec? una l?nea base reproducible en release con:
+
+```sh
+cargo bench --bench chart_transform_benchmark
+cargo bench -p apex-chart --bench autoscale
+```
+
+Compar? cambios posteriores con esa l?nea base; no uses los n?meros de builds debug como evidencia de rendimiento.
 
 ## Profiling
 

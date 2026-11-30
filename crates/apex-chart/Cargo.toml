@@ -12,4 +12,5 @@ name = "autoscale"
 harness = false
 
 [dev-dependencies]
+criterion = "0.8.2"
 proptest = "1"
