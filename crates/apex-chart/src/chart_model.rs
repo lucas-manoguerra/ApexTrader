@@ -287,11 +287,11 @@ impl ChartModel {
         if !screen_height.is_finite() || screen_height <= 0.0 {
             return false;
         }
-        let (min_zoom, max_zoom) = self.vertical_viewport.zoom_limits();
-        let next_x = zoom_x.clamp(
-            min_zoom.clamp(0.025, 2.5),
-            max_zoom.min(2.5).max(min_zoom.clamp(0.025, 2.5)),
-        );
+        let min_zoom = self.horizontal_viewport.min_bar_spacing()
+            / crate::horizontal_viewport::DEFAULT_BAR_SPACING;
+        let max_zoom = self.horizontal_viewport.max_bar_spacing()
+            / crate::horizontal_viewport::DEFAULT_BAR_SPACING;
+        let next_x = zoom_x.clamp(min_zoom, max_zoom);
         let changed_x = self.horizontal_viewport.zoom_to_at(
             crate::horizontal_viewport::DEFAULT_BAR_SPACING * next_x,
             center_x.clamp(0.0, 1.0) * screen_width,
@@ -576,6 +576,20 @@ mod tests {
         assert!((model.zoom_x() - 0.1).abs() < f64::EPSILON);
         assert!(model.set_zoom_x(10.0));
         assert!((model.zoom_x() - 2.5).abs() < f64::EPSILON);
+    }
+
+    #[test]
+    fn normalized_horizontal_zoom_uses_horizontal_limits_not_price_scale_limits() {
+        let mut model = ChartModel::new();
+        model
+            .vertical_viewport_mut()
+            .set_zoom_limits(0.5, 0.75)
+            .unwrap();
+        model.vertical_viewport_mut().set_auto_scale(false);
+
+        assert!(model.zoom_to_at_normalized(2.0, 1.0, 0.5, 0.5, 1_000.0, 500.0, Some(99)));
+        assert!((model.zoom_x() - 2.0).abs() < f64::EPSILON);
+        assert!((model.zoom_y() - 0.75).abs() < f64::EPSILON);
     }
 
     #[test]
