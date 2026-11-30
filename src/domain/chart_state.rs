@@ -34,6 +34,14 @@ impl ChartState {
         }
     }
 
+    pub fn sync_viewport_to_model(&mut self) {
+        self.viewport.sync_to_chart_model(&mut self.model);
+    }
+
+    pub fn model(&self) -> &ChartModel {
+        &self.model
+    }
+
     pub fn candlestick_series_id(&self) -> SeriesId {
         CANDLESTICK_SERIES_ID
     }
@@ -267,6 +275,21 @@ mod tests {
         assert_eq!(chart.histogram_series_id(), histogram_id);
         assert!(chart.is_empty());
         assert!(chart.is_empty());
+    }
+
+    #[test]
+    fn compatibility_viewport_syncs_into_the_native_chart_model() {
+        let mut chart = ChartState::new();
+        chart.viewport_mut().set_zoom_x(0.75);
+        chart.viewport_mut().set_zoom_y(1.5);
+        chart.viewport_mut().set_offset_x(2.25);
+        chart.viewport_mut().set_offset_y(0.2);
+        chart.sync_viewport_to_model();
+
+        assert_eq!(chart.model().horizontal_viewport().bar_spacing(), 15.0);
+        assert_eq!(chart.model().horizontal_viewport().right_offset(), 2.25);
+        assert_eq!(chart.model().vertical_viewport().zoom(), 1.5);
+        assert_eq!(chart.model().vertical_viewport().offset(), 0.2);
     }
 
     #[test]

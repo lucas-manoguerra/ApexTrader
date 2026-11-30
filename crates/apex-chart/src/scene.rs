@@ -607,6 +607,7 @@ pub struct ChartSceneConfig {
     pub crosshair_pos: Option<ScreenPoint>,
     pub invalidation_mask: InvalidationMask,
     pub series_style: SeriesRenderStyle,
+    pub max_volume: Option<f64>,
 }
 
 impl Default for ChartSceneConfig {
@@ -618,6 +619,7 @@ impl Default for ChartSceneConfig {
             crosshair_pos: None,
             invalidation_mask: InvalidationMask::none(),
             series_style: SeriesRenderStyle::default(),
+            max_volume: None,
         }
     }
 }
@@ -674,10 +676,12 @@ impl<'a> ChartScene<'a> {
             }
             None => return Err(ChartSceneModelError::UnknownHistogramSeries(histogram_id)),
         };
-        let max_volume = histogram_points
-            .iter()
-            .map(|point| point.value())
-            .fold(0.0_f64, f64::max);
+        let max_volume = config.max_volume.unwrap_or_else(|| {
+            histogram_points
+                .iter()
+                .map(|point| point.value())
+                .fold(0.0_f64, f64::max)
+        });
 
         Ok(Self {
             candlestick_points,
@@ -1161,6 +1165,35 @@ mod model_scene_tests {
         assert_eq!(scene.center_price, 10.5);
         assert_eq!(scene.price_range, 5.0);
         assert_eq!(scene.viewport.candle_spacing(), 14.0);
+    }
+
+    #[test]
+    fn scene_config_can_preserve_a_visible_window_volume_scale() {
+        let candle_id = SeriesId::new(1);
+        let volume_id = SeriesId::new(2);
+        let time = TimePoint::new(0, 60_000, 60_000).unwrap();
+        let candle = CandlestickPoint::new(time, 10.0, 12.0, 9.0, 11.0).unwrap();
+        let volume = HistogramPoint::new(time, 450.0).unwrap();
+        let mut candle_series = CandlestickSeries::new(candle_id);
+        candle_series.replace_all([candle]).unwrap();
+        let mut volume_series = HistogramSeries::new(volume_id);
+        volume_series.replace_all([volume]).unwrap();
+        let mut model = ChartModel::new();
+        model.add_series(candle_series).unwrap();
+        model.add_histogram_series(volume_series).unwrap();
+
+        let scene = ChartScene::from_model(
+            &model,
+            candle_id,
+            volume_id,
+            ChartSceneConfig {
+                max_volume: Some(125.0),
+                ..ChartSceneConfig::default()
+            },
+        )
+        .unwrap();
+
+        assert_eq!(scene.max_volume, 125.0);
     }
 
     #[test]

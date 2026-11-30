@@ -471,7 +471,6 @@ impl eframe::App for ApexTraderApp {
             }
 
             let viewport = self.chart.viewport();
-            let points = self.chart.candlestick_points();
             let histogram_points = self.chart.histogram_points();
             let visible = viewport.visible_range(logical_count.checked_sub(1), drawing_width);
 
@@ -487,34 +486,30 @@ impl eframe::App for ApexTraderApp {
                     .map(|point| point.value())
                     .fold(0.0_f64, f64::max)
             };
-            let (price_range, center_price) = if visible.is_empty() {
-                (0.0, 0.0)
-            } else {
-                viewport.price_scale_reference()
-            };
-
-            let scene = ChartScene {
-                candlestick_points: points,
-                histogram_points,
-                viewport: viewport.render_snapshot(),
-                price_range,
-                center_price,
-                price_tick_size: self.price_tick_size,
-                max_volume,
-                candle_count: logical_count,
-                screen_width: drawing_width,
-                screen_height: drawing_height,
-                crosshair_pos,
-                invalidation_mask: mask,
-                series_style: Default::default(),
-            };
+            let viewport_snapshot = *viewport;
+            self.chart.sync_viewport_to_model();
+            let scene = ChartScene::from_model(
+                self.chart.model(),
+                self.chart.candlestick_series_id(),
+                self.chart.histogram_series_id(),
+                apex_chart::scene::ChartSceneConfig {
+                    price_tick_size: self.price_tick_size,
+                    screen_width: drawing_width,
+                    screen_height: drawing_height,
+                    crosshair_pos,
+                    invalidation_mask: mask,
+                    max_volume: Some(max_volume),
+                    ..Default::default()
+                },
+            )
+            .expect("las series nativas del gráfico deben conservar sus identidades y tipos");
 
             if let Err(e) = self.renderer.draw(&painter, chart_rect, &scene) {
                 tracing::error!("Error renderizando chart: {}", e);
                 ui.colored_label(egui::Color32::RED, format!("Error: {}", e));
             }
 
-            self.prev_viewport = Some(*viewport);
+            self.prev_viewport = Some(viewport_snapshot);
             self.prev_crosshair_pos = crosshair_pos;
             self.prev_data_revision = data_revision;
             self.prev_rect = Some(chart_rect);
@@ -522,10 +517,10 @@ impl eframe::App for ApexTraderApp {
             ui.horizontal_wrapped(|ui| {
                 ui.small(format!(
                     "Zoom X: {:.2}x | Zoom Y: {:.2}x | Offset: ({:.2}, {:.2})",
-                    viewport.zoom_x(),
-                    viewport.zoom_y(),
-                    viewport.right_offset(),
-                    viewport.offset_y()
+                    viewport_snapshot.zoom_x(),
+                    viewport_snapshot.zoom_y(),
+                    viewport_snapshot.right_offset(),
+                    viewport_snapshot.offset_y()
                 ));
                 ui.separator();
                 ui.small(format!(
@@ -534,7 +529,7 @@ impl eframe::App for ApexTraderApp {
                     self.realtime_connection_state
                         .map(RealtimeConnectionState::label)
                         .unwrap_or("inactivo"),
-                    points.len()
+                    logical_count
                 ));
                 if let Some(error) = &self.realtime_error {
                     ui.colored_label(egui::Color32::RED, format!("Realtime: {error}"));
