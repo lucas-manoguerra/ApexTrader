@@ -88,4 +88,4 @@ Proyecto privado en cuanto a su distribución. No se concede una licencia de red
 
 ### Localización con ICU4X
 
-ApexChart usa ICU4X 2.4 con datos CLDR compilados para presentar fechas y horas según el locale. `IcuDateTimeFormatter` acepta identificadores BCP 47, mantiene los timestamps en UTC y delega en ICU4X el orden de fecha, los nombres de meses, los dígitos, la puntuación y el ciclo horario. El motor implementa el contrato `TickMarkFormatter`; todavía queda portar los tokens `dateFormat` y el formateador del crosshair para completar la compatibilidad observable con Lightweight Charts.
+ApexChart usa ICU4X 2.4 con datos CLDR compilados para presentar fechas y horas según el locale. `IcuDateTimeFormatter` acepta identificadores BCP 47, mantiene los timestamps en UTC y delega en ICU4X el orden de fecha, los nombres de meses, los dígitos, la puntuación y el ciclo horario. El adaptador implementa los tokens `yyyy`, `yy`, `MMMM`, `MMM`, `MM` y `dd` de Lightweight Charts, además de los contratos de ticks y el formateo localizado del crosshair. `ChartScene::build_overlay_layer_with_localization` permite activar el formateador sin acoplar ICU4X al renderer.
