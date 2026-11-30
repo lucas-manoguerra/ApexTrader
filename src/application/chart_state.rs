@@ -1,4 +1,3 @@
-use crate::domain::viewport::Viewport;
 use crate::errors::ChartError;
 use apex_chart::autoscale::{
     AutoscaleResult, CandlestickAutoscaleMode,
@@ -14,7 +13,6 @@ const HISTOGRAM_SERIES_ID: SeriesId = SeriesId::new(2);
 
 pub struct ChartState {
     model: ChartModel,
-    viewport: Viewport,
     data_revision: u64,
 }
 
@@ -23,23 +21,14 @@ impl ChartState {
         let mut model = ChartModel::new();
         model
             .add_series(CandlestickSeries::new(CANDLESTICK_SERIES_ID))
-            .expect("identidad de serie OHLC única");
+            .expect("unique OHLC series identity");
         model
             .add_histogram_series(HistogramSeries::new(HISTOGRAM_SERIES_ID))
-            .expect("identidad de serie de volumen única");
+            .expect("unique volume series identity");
         Self {
             model,
-            viewport: Viewport::new(),
             data_revision: 0,
         }
-    }
-
-    pub fn sync_viewport_to_model(&mut self) {
-        self.viewport.sync_to_chart_model(&mut self.model);
-    }
-
-    pub fn sync_viewport_from_model(&mut self) {
-        self.viewport.sync_from_chart_model(&self.model);
     }
 
     pub fn model(&self) -> &ChartModel {
@@ -64,16 +53,6 @@ impl ChartState {
 
     pub fn set_zoom_step(&mut self, value: f64) -> bool {
         self.model.set_zoom_step(value)
-    }
-
-    pub fn apply_interaction<R>(&mut self, interaction: impl FnOnce(&mut Viewport) -> R) -> R {
-        let mut viewport = self.viewport;
-        viewport.sync_from_chart_model(&self.model);
-        let _ = viewport.set_zoom_step(self.model.zoom_step());
-        let result = interaction(&mut viewport);
-        viewport.sync_to_chart_model(&mut self.model);
-        self.viewport = viewport;
-        result
     }
 
     pub fn candlestick_series_id(&self) -> SeriesId {
@@ -211,7 +190,7 @@ impl ChartState {
                 HISTOGRAM_SERIES_ID,
                 std::iter::empty(),
             )
-            .expect("las series emparejadas deben permanecer válidas");
+            .expect("paired series must remain valid");
         self.data_revision = self.data_revision.wrapping_add(1);
     }
 
@@ -265,12 +244,6 @@ impl ChartState {
             .to_strict_time_range(self.model.series().time_scale())
     }
 
-    pub fn viewport(&self) -> &Viewport {
-        &self.viewport
-    }
-    pub fn viewport_mut(&mut self) -> &mut Viewport {
-        &mut self.viewport
-    }
     pub fn data_revision(&self) -> u64 {
         self.data_revision
     }
@@ -374,54 +347,14 @@ mod tests {
     }
 
     #[test]
-    fn compatibility_interactions_start_from_and_commit_to_the_native_viewport() {
-        let mut chart = ChartState::new();
-        let (candles, volumes) = (0..20)
-            .map(|index| pair(index * 60_000, 100.0 + index as f64, 20.0))
-            .unzip();
-        chart.replace_paired_points(candles, volumes).unwrap();
-
-        assert!(chart.center_on_time(10 * 60_000, 800.0));
-        let native_offset = chart.model().horizontal_viewport().right_offset();
-        assert_ne!(native_offset, chart.viewport().right_offset());
-
-        chart.apply_interaction(|viewport| {
-            assert_eq!(viewport.right_offset(), native_offset);
-            viewport.set_right_offset(native_offset + 2.0);
-        });
-
-        assert_eq!(
-            chart.model().horizontal_viewport().right_offset(),
-            native_offset + 2.0
-        );
-        assert_eq!(chart.viewport().right_offset(), native_offset + 2.0);
-    }
-
-    #[test]
-    fn zoom_step_is_owned_by_native_model_and_shared_with_compatibility_interactions() {
+    fn zoom_step_is_owned_by_native_model() {
         let mut chart = ChartState::new();
         assert_eq!(chart.zoom_step(), 0.08);
         assert!(!chart.set_zoom_step(0.0));
         assert_eq!(chart.zoom_step(), 0.08);
         assert!(chart.set_zoom_step(0.16));
         assert_eq!(chart.model().zoom_step(), 0.16);
-        chart.apply_interaction(|viewport| assert_eq!(viewport.zoom_step(), 0.16));
         assert_eq!(chart.zoom_step(), 0.16);
-    }
-
-    #[test]
-    fn compatibility_viewport_syncs_into_the_native_chart_model() {
-        let mut chart = ChartState::new();
-        chart.viewport_mut().set_zoom_x(0.75);
-        chart.viewport_mut().set_zoom_y(1.5);
-        chart.viewport_mut().set_offset_x(2.25);
-        chart.viewport_mut().set_offset_y(0.2);
-        chart.sync_viewport_to_model();
-
-        assert_eq!(chart.model().horizontal_viewport().bar_spacing(), 15.0);
-        assert_eq!(chart.model().horizontal_viewport().right_offset(), 2.25);
-        assert_eq!(chart.model().vertical_viewport().zoom(), 1.5);
-        assert_eq!(chart.model().vertical_viewport().offset(), 0.2);
     }
 
     #[test]
@@ -553,8 +486,8 @@ mod tests {
             )
             .unwrap();
 
-        chart.viewport_mut().set_zoom_x(10.0);
-        chart.viewport_mut().set_offset_x(-0.25);
+        chart.model_mut().set_zoom_x(10.0);
+        chart.model_mut().set_right_offset(-0.25);
 
         assert_eq!(chart.visible_time_range(500.0), Some((0, 3_600_000)));
         assert_eq!(chart.visible_time_range(f64::NAN), None);

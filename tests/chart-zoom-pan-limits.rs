@@ -1,17 +1,20 @@
-use apex_trader::domain::viewport::Viewport;
+use apex_chart::ChartModel;
 
 #[test]
 fn pan_limited_to_candle_range_left() {
-    let mut viewport = Viewport::new();
+    let mut viewport = ChartModel::new();
     viewport.set_zoom(1.0, 1.0);
 
     let candle_count = 50;
     let screen_width = 1920.0;
 
-    viewport.set_offset_x(-1000.0);
+    viewport.set_right_offset(-1000.0);
     viewport.clamp_pan_to_candles(Some(candle_count - 1), screen_width);
 
-    let x_first = viewport.data_x_to_screen(0, Some(candle_count - 1), screen_width);
+    let x_first = viewport
+        .horizontal_viewport()
+        .logical_to_coordinate(0.0, Some(candle_count - 1), screen_width)
+        .expect("valid chart coordinate");
     let margin = screen_width * 0.05;
     assert!(
         x_first >= margin,
@@ -23,16 +26,23 @@ fn pan_limited_to_candle_range_left() {
 
 #[test]
 fn pan_limited_to_candle_range_right() {
-    let mut viewport = Viewport::new();
+    let mut viewport = ChartModel::new();
     viewport.set_zoom(1.0, 1.0);
 
     let candle_count = 50;
     let screen_width = 1920.0;
 
-    viewport.set_offset_x(1000.0);
+    viewport.set_right_offset(1000.0);
     viewport.clamp_pan_to_candles(Some(candle_count - 1), screen_width);
 
-    let x_last = viewport.data_x_to_screen(candle_count - 1, Some(candle_count - 1), screen_width);
+    let x_last = viewport
+        .horizontal_viewport()
+        .logical_to_coordinate(
+            (candle_count - 1) as f64,
+            Some(candle_count - 1),
+            screen_width,
+        )
+        .expect("valid chart coordinate");
     let margin = screen_width * 0.05;
     assert!(
         x_last <= screen_width - margin,
@@ -44,7 +54,7 @@ fn pan_limited_to_candle_range_right() {
 
 #[test]
 fn zoom_max_limited() {
-    let mut viewport = Viewport::new();
+    let mut viewport = ChartModel::new();
     viewport.set_zoom(100.0, 100.0);
 
     let candle_count = 50;
@@ -61,7 +71,7 @@ fn zoom_max_limited() {
 
 #[test]
 fn zoom_min_limited() {
-    let mut viewport = Viewport::new();
+    let mut viewport = ChartModel::new();
     viewport.set_zoom(0.001, 0.001);
 
     let candle_count = 50;
@@ -78,8 +88,12 @@ fn zoom_min_limited() {
 
 #[test]
 fn zoom_min_limited_by_screen_width() {
-    let mut viewport = Viewport::new();
-    viewport.set_min_zoom(0.001);
+    let mut viewport = ChartModel::new();
+    assert!(
+        viewport
+            .horizontal_viewport_mut()
+            .set_bar_spacing_limits(0.5, 50.0)
+    );
 
     let candle_count = 50;
     let screen_width = 50.0;
@@ -95,8 +109,12 @@ fn zoom_min_limited_by_screen_width() {
 
 #[test]
 fn zoom_max_limited_by_candle_spacing() {
-    let mut viewport = Viewport::new();
-    viewport.set_max_zoom(100.0);
+    let mut viewport = ChartModel::new();
+    assert!(
+        viewport
+            .horizontal_viewport_mut()
+            .set_bar_spacing_limits(0.5, 50.0)
+    );
 
     let candle_count = 50;
     let screen_width = 1920.0;
@@ -112,16 +130,19 @@ fn zoom_max_limited_by_candle_spacing() {
 
 #[test]
 fn pan_single_candle_keeps_visible() {
-    let mut viewport = Viewport::new();
+    let mut viewport = ChartModel::new();
     viewport.set_zoom(1.0, 1.0);
 
     let candle_count = 1;
     let screen_width = 1920.0;
 
-    viewport.set_offset_x(500.0);
+    viewport.set_right_offset(500.0);
     viewport.clamp_pan_to_candles(Some(candle_count - 1), screen_width);
 
-    let x_first = viewport.data_x_to_screen(0, Some(candle_count - 1), screen_width);
+    let x_first = viewport
+        .horizontal_viewport()
+        .logical_to_coordinate(0.0, Some(candle_count - 1), screen_width)
+        .expect("valid chart coordinate");
     let margin = screen_width * 0.05;
     assert!(
         x_first >= margin && x_first <= screen_width - margin,
@@ -134,9 +155,17 @@ fn pan_single_candle_keeps_visible() {
 
 #[test]
 fn set_zoom_level_respects_candle_limits() {
-    let mut viewport = Viewport::new();
-    viewport.set_max_zoom(100.0);
-    viewport.set_min_zoom(0.001);
+    let mut viewport = ChartModel::new();
+    assert!(
+        viewport
+            .horizontal_viewport_mut()
+            .set_bar_spacing_limits(0.5, 50.0)
+    );
+    assert!(
+        viewport
+            .horizontal_viewport_mut()
+            .set_bar_spacing_limits(0.5, 50.0)
+    );
 
     let candle_count = 50;
     let screen_width = 1920.0;

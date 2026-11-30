@@ -1,16 +1,16 @@
-#[cfg(test)]
-use crate::domain::chart::time_scale::TimeScale;
-use crate::domain::transforms::ScreenPoint;
-#[cfg(test)]
-use crate::domain::viewport::PriceScaleType;
 use crate::errors::RendererError;
 use crate::renderer::{
-    ChartGpuCallback, ChartRenderer, ChartScene, GpuVertex, RenderFrame, RenderLayer,
-    build_geometry,
+    ChartGpuCallback, ChartRenderer, ChartScene, GpuVertex, RenderLayer, build_geometry,
 };
+use apex_chart::coordinates::ScreenPoint;
+use apex_chart::layout::ChartLayout;
+#[cfg(test)]
+use apex_chart::price_scale::PriceScaleType;
 use apex_chart::scene::{
     AxisTickMarkRender, CurrentPriceMarker, PriceAxisLabel, TimeAxisLabel, VolumeAxisLabel,
 };
+#[cfg(test)]
+use apex_chart::time_scale::TimeScale;
 use eframe::egui;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -432,7 +432,7 @@ impl ChartRenderer for EguiPainterChartRenderer {
         scene: &ChartScene<'_>,
     ) -> Result<(), RendererError> {
         if rect.width() <= 0.0 || rect.height() <= 0.0 {
-            tracing::warn!("Rectángulo de dibujo vacío, no se puede renderizar");
+            tracing::warn!("Empty drawing rectangle cannot be rendered");
             return Err(RendererError::EmptyDrawRect);
         }
 
@@ -458,21 +458,14 @@ impl ChartRenderer for EguiPainterChartRenderer {
         };
         let rebuild_series =
             should_rebuild_series(self.series_cache_valid, scene.invalidation_mask.level);
-        let frame = RenderFrame::from_scene(
-            scene,
-            rect.width() as f64,
-            rect.height() as f64,
-            origin,
-            rebuild_series,
-        );
-        let layout = &frame.layout;
+        let layout = ChartLayout::compute(rect.width() as f64, rect.height() as f64);
         if !layout.is_valid() {
-            tracing::warn!("Dimensiones de dibujo inválidas, no se puede renderizar");
+            tracing::warn!("Invalid drawing dimensions cannot be rendered");
             return Err(RendererError::EmptyDrawRect);
         }
 
-        let ox = frame.origin.x;
-        let oy = frame.origin.y;
+        let ox = origin.x;
+        let oy = origin.y;
         let left = layout.plot.left + ox;
         let right = layout.plot.right + ox;
         let top = layout.plot.top + oy;
@@ -487,17 +480,17 @@ impl ChartRenderer for EguiPainterChartRenderer {
             return Ok(());
         }
 
-        let overlay_layer = scene.build_overlay_layer(layout);
+        let overlay_layer = scene.build_overlay_layer(&layout);
         draw_chart_surfaces(
             painter,
             &overlay_layer.surfaces,
             &overlay_layer.dividers,
-            frame.origin,
+            origin,
         );
-        draw_grid(painter, &overlay_layer.grid_lines, frame.origin);
+        draw_grid(painter, &overlay_layer.grid_lines, origin);
 
         if rebuild_series {
-            self.cached_series_layer = frame.layers.first().cloned().unwrap_or_default();
+            self.cached_series_layer = scene.build_series_layer(&layout);
             if self.target_format.is_some() {
                 let geometry = build_geometry(
                     &self.cached_series_layer.candles,
@@ -509,8 +502,7 @@ impl ChartRenderer for EguiPainterChartRenderer {
                 );
                 self.cached_series_shapes.clear();
             } else {
-                self.cached_series_shapes =
-                    series_layer_shapes(&self.cached_series_layer, frame.origin);
+                self.cached_series_shapes = series_layer_shapes(&self.cached_series_layer, origin);
                 self.cached_gpu_vertices = Arc::from([]);
             }
             self.series_cache_valid = true;
@@ -538,24 +530,24 @@ impl ChartRenderer for EguiPainterChartRenderer {
         let font_id = egui::FontId::proportional(11.0);
         draw_price_axis(
             painter,
-            frame.origin,
+            origin,
             &overlay_layer.price_axis_labels,
             &overlay_layer.price_axis_tick_marks,
             font_id.clone(),
         );
         if let Some(marker) = overlay_layer.current_price_marker.as_ref() {
-            draw_current_price_marker(painter, frame.origin, marker);
+            draw_current_price_marker(painter, origin, marker);
         }
 
         draw_volume_axis(
             painter,
-            frame.origin,
+            origin,
             &overlay_layer.volume_axis_labels,
             font_id.clone(),
         );
         draw_time_axis(
             painter,
-            frame.origin,
+            origin,
             &overlay_layer.time_axis_labels,
             &overlay_layer.time_axis_tick_marks,
             font_id.clone(),
@@ -667,8 +659,10 @@ impl ChartRenderer for EguiPainterChartRenderer {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::viewport::Viewport;
     use crate::renderer::InvalidationReason;
+    use apex_chart::horizontal_viewport::HorizontalViewport;
+    use apex_chart::scene::ChartViewportSnapshot;
+    use apex_chart::vertical_viewport::VerticalViewport;
 
     #[test]
     fn price_ticks_share_the_center_origin_used_by_candles_and_crosshair() {
@@ -773,9 +767,9 @@ mod tests {
     #[test]
     fn time_axis_ticks_align_to_clock_intervals_instead_of_visible_index_origin() {
         let points = minute_points(9 * 3_600_000, 60_000, 60);
-        let mut viewport = Viewport::new();
-        viewport.set_right_offset(-2.5);
-        let snapshot = viewport.render_snapshot();
+        let mut horizontal = HorizontalViewport::new();
+        horizontal.set_right_offset(-2.5);
+        let snapshot = ChartViewportSnapshot::new(horizontal, VerticalViewport::new());
         let params = TimeAxisParams {
             viewport: &snapshot,
             candlestick_points: &points,
@@ -787,11 +781,11 @@ mod tests {
         for tick in ticks {
             let (hour, minute) = tick.label.split_once(':').expect("etiqueta horaria");
             assert!(hour.parse::<u32>().is_ok());
-            let minute = minute.parse::<u32>().expect("minuto numérico");
+            let minute = minute.parse::<u32>().expect("numeric minute");
             assert_eq!(
                 minute % 10,
                 0,
-                "los ticks deben alinearse a múltiplos de diez minutos: {}",
+                "ticks must align to multiples of ten minutes: {}",
                 tick.label
             );
         }
@@ -801,9 +795,9 @@ mod tests {
     fn time_axis_marks_calendar_day_changes_with_a_date_label() {
         const DAY_MS: i64 = 86_400_000;
         let points = minute_points(DAY_MS - 10 * 60_000, 60_000, 30);
-        let mut viewport = Viewport::new();
-        viewport.set_offset_x(-14.5);
-        let snapshot = viewport.render_snapshot();
+        let mut horizontal = HorizontalViewport::new();
+        horizontal.set_right_offset(-14.5);
+        let snapshot = ChartViewportSnapshot::new(horizontal, VerticalViewport::new());
         let params = TimeAxisParams {
             viewport: &snapshot,
             candlestick_points: &points,
@@ -813,7 +807,7 @@ mod tests {
         let ticks = time_axis_ticks(0.0, 800.0, &params);
         assert!(
             ticks.iter().any(|tick| tick.label == "02/01"),
-            "el primer tick del nuevo día debe mostrar la fecha: {ticks:?}"
+            "the first tick of the new day must show the date: {ticks:?}"
         );
     }
 
@@ -824,9 +818,9 @@ mod tests {
         let gap_points = minute_points(gap_start, 60_000, 20);
         points.extend(gap_points);
 
-        let mut viewport = Viewport::new();
-        viewport.set_offset_x(-19.5);
-        let snapshot = viewport.render_snapshot();
+        let mut horizontal = HorizontalViewport::new();
+        horizontal.set_right_offset(-19.5);
+        let snapshot = ChartViewportSnapshot::new(horizontal, VerticalViewport::new());
         let params = TimeAxisParams {
             viewport: &snapshot,
             candlestick_points: &points,
@@ -919,7 +913,7 @@ mod tests {
         assert!(!should_rebuild_series(true, InvalidationReason::CursorOnly));
         assert!(
             !should_rebuild_series(true, InvalidationReason::Overlay),
-            "un overlay no modifica la geometría de velas ni volumen"
+            "an overlay does not modify candle or volume geometry"
         );
     }
 
@@ -932,7 +926,7 @@ mod tests {
         ] {
             assert!(
                 should_rebuild_series(true, reason),
-                "la invalidación {reason:?} debe regenerar la serie"
+                "invalidation {reason:?} must regenerate the series"
             );
         }
     }
@@ -989,15 +983,13 @@ mod tests {
                 egui::Order::Middle,
                 egui::Id::unique("egui-painter-renderer-candle-cache"),
             ));
-            renderer
-                .draw(&painter, rect, &scene)
-                .expect("escena válida");
+            renderer.draw(&painter, rect, &scene).expect("valid scene");
         });
         output.textures_delta.clear();
 
         assert_eq!(renderer.cached_series_shapes.len(), 1);
         let egui::Shape::Mesh(mesh) = &renderer.cached_series_shapes[0] else {
-            panic!("la geometría compartida debe convertirse en un único mesh egui");
+            panic!("shared geometry must be converted into a single egui mesh");
         };
         assert_eq!(mesh.vertices.len(), candles.len() * 18);
         assert_eq!(mesh.indices.len(), candles.len() * 18);
@@ -1026,7 +1018,7 @@ mod tests {
             ));
             renderer
                 .draw(&painter, rect, &scene)
-                .expect("escena vacía válida");
+                .expect("valid empty scene");
         });
 
         output.textures_delta.clear();

@@ -1,9 +1,9 @@
-use crate::domain::viewport::Viewport;
-use apex_chart::interaction::events::{
+use super::options::InteractionOptions;
+use super::{
     AxisDoubleClickEvent, AxisPointerDownEvent, InteractionEvent, InteractionResult, PointerButton,
     PointerDownEvent, PointerDragEvent, PointerMoveEvent, PointerUpEvent, ScaleAxis, ScrollEvent,
 };
-use apex_chart::interaction::options::InteractionOptions;
+use crate::chart_model::ChartModel;
 
 #[derive(Debug, Clone, Copy)]
 enum GestureState {
@@ -89,7 +89,7 @@ impl InteractionController {
 
     pub fn on_event(
         &mut self,
-        viewport: &mut Viewport,
+        viewport: &mut ChartModel,
         candle_count: usize,
         event: &InteractionEvent,
     ) -> InteractionResult {
@@ -114,7 +114,11 @@ impl InteractionController {
         }
     }
 
-    fn on_pointer_down(&mut self, viewport: &Viewport, ev: &PointerDownEvent) -> InteractionResult {
+    fn on_pointer_down(
+        &mut self,
+        viewport: &ChartModel,
+        ev: &PointerDownEvent,
+    ) -> InteractionResult {
         if !ev.x.is_finite() || !ev.y.is_finite() {
             return InteractionResult::default();
         }
@@ -154,7 +158,7 @@ impl InteractionController {
 
     fn on_axis_pointer_down(
         &mut self,
-        viewport: &Viewport,
+        viewport: &ChartModel,
         ev: &AxisPointerDownEvent,
     ) -> InteractionResult {
         if !ev.x.is_finite() || !ev.y.is_finite() {
@@ -186,7 +190,7 @@ impl InteractionController {
 
     fn on_axis_double_click(
         &self,
-        viewport: &mut Viewport,
+        viewport: &mut ChartModel,
         candle_count: usize,
         ev: &AxisDoubleClickEvent,
     ) -> InteractionResult {
@@ -202,7 +206,7 @@ impl InteractionController {
             return InteractionResult::default();
         }
 
-        let mut next = *viewport;
+        let mut next = viewport.clone();
         match ev.axis {
             ScaleAxis::Time => {
                 next.fit_content(candle_count, self.screen_width);
@@ -239,7 +243,7 @@ impl InteractionController {
 
     fn on_pointer_drag(
         &mut self,
-        viewport: &mut Viewport,
+        viewport: &mut ChartModel,
         candle_count: usize,
         ev: &PointerDragEvent,
     ) -> InteractionResult {
@@ -261,7 +265,7 @@ impl InteractionController {
                     return InteractionResult::default();
                 }
 
-                let mut next = *viewport;
+                let mut next = viewport.clone();
                 let spacing = next.candle_spacing();
                 if spacing <= 0.0 || !spacing.is_finite() || anchor_zoom_y <= 0.0 {
                     return InteractionResult::default();
@@ -330,7 +334,7 @@ impl InteractionController {
                     return InteractionResult::default();
                 }
 
-                let mut next = *viewport;
+                let mut next = viewport.clone();
                 next.set_zoom(anchor_zoom_x, anchor_zoom_y);
                 next.set_right_offset(anchor_offset_x);
                 next.set_offset_y(anchor_offset_y);
@@ -339,7 +343,7 @@ impl InteractionController {
                 if adjust_price_scale && delta_y != 0.0 {
                     next.set_price_scale_auto(false);
                 }
-                next.zoom_to_at(
+                next.zoom_to_at_normalized(
                     anchor_zoom_x * factor,
                     if adjust_price_scale {
                         anchor_zoom_y * factor
@@ -409,7 +413,7 @@ impl InteractionController {
                     return InteractionResult::default();
                 }
 
-                let mut next = *viewport;
+                let mut next = viewport.clone();
                 if matches!(axis, ScaleAxis::Price) {
                     if next.price_scale_locked() {
                         return InteractionResult::default();
@@ -425,7 +429,7 @@ impl InteractionController {
                 next.set_zoom(anchor_zoom_x, anchor_zoom_y);
                 next.set_right_offset(anchor_offset_x);
                 next.set_offset_y(anchor_offset_y);
-                next.zoom_to_at(
+                next.zoom_to_at_normalized(
                     zoom_x,
                     zoom_y,
                     center_x,
@@ -455,7 +459,7 @@ impl InteractionController {
 
     fn on_scroll(
         &mut self,
-        viewport: &mut Viewport,
+        viewport: &mut ChartModel,
         candle_count: usize,
         ev: &ScrollEvent,
     ) -> InteractionResult {
@@ -479,10 +483,10 @@ impl InteractionController {
                 return InteractionResult::default();
             }
 
-            let mut next = *viewport;
+            let mut next = viewport.clone();
             match axis {
                 ScaleAxis::Time => {
-                    next.zoom_to_at(
+                    next.zoom_to_at_normalized(
                         next.zoom_x() * factor,
                         next.zoom_y(),
                         ev.x / self.screen_width,
@@ -499,7 +503,7 @@ impl InteractionController {
                         next.set_price_scale_locked(false);
                     }
                     next.set_price_scale_auto(false);
-                    next.zoom_to_at(
+                    next.zoom_to_at_normalized(
                         next.zoom_x(),
                         next.zoom_y() * factor,
                         0.5,
@@ -536,7 +540,7 @@ impl InteractionController {
             return InteractionResult::default();
         }
 
-        let mut next = *viewport;
+        let mut next = viewport.clone();
 
         if vertical_delta != 0.0 {
             let base = 1.0 + viewport.zoom_step();
@@ -547,7 +551,7 @@ impl InteractionController {
                     if adjust_price_scale {
                         next.set_price_scale_auto(false);
                     }
-                    next.zoom_to_at(
+                    next.zoom_to_at_normalized(
                         next.zoom_x() * factor,
                         if adjust_price_scale {
                             next.zoom_y() * factor
@@ -569,7 +573,7 @@ impl InteractionController {
         }
 
         if horizontal_delta != 0.0 {
-            next.pan(-horizontal_delta, 0.0, self.screen_height);
+            next.pan_by_chart_pixels(-horizontal_delta, 0.0, self.screen_height);
         }
 
         next.clamp_zoom_to_candles(candle_count, self.screen_width);
@@ -586,11 +590,6 @@ impl InteractionController {
             crosshair_pos: Some((ev.x, ev.y)),
         }
     }
-
-    #[cfg(test)]
-    fn gesture_state(&self) -> GestureState {
-        self.state
-    }
 }
 
 fn valid_dimension(value: f64) -> f64 {
@@ -600,18 +599,111 @@ fn valid_dimension(value: f64) -> f64 {
         0.0
     }
 }
+#[cfg(test)]
+mod native_parity_tests {
+    use super::*;
+    use crate::chart_model::ChartModel;
+
+    #[test]
+    fn native_controller_pans_chart_model_from_pointer_gestures() {
+        let mut model = ChartModel::new();
+        let mut controller = InteractionController::new(1_000.0, 600.0);
+        controller.on_event(
+            &mut model,
+            100,
+            &InteractionEvent::PointerDown(PointerDownEvent {
+                button: PointerButton::Primary,
+                x: 100.0,
+                y: 200.0,
+                modifiers: Default::default(),
+            }),
+        );
+        let result = controller.on_event(
+            &mut model,
+            100,
+            &InteractionEvent::PointerDrag(PointerDragEvent { x: 150.0, y: 200.0 }),
+        );
+        assert!(result.viewport_changed);
+        assert!(model.right_offset() < 0.0);
+    }
+
+    #[test]
+    fn native_controller_scroll_zoom_uses_independent_model_axis_limits() {
+        let mut model = ChartModel::new();
+        let mut controller = InteractionController::new(1_000.0, 600.0);
+        let result = controller.on_event(
+            &mut model,
+            100,
+            &InteractionEvent::Scroll(ScrollEvent {
+                delta_x: 0.0,
+                delta_y: 100.0,
+                axis: Some(ScaleAxis::Time),
+                x: 500.0,
+                y: 300.0,
+                modifiers: Default::default(),
+            }),
+        );
+        assert!(result.viewport_changed);
+        assert!(model.zoom_x() > 1.0);
+        assert_eq!(model.zoom_y(), 1.0);
+    }
+}
 
 #[cfg(test)]
-mod tests {
+mod legacy_parity_tests {
+    use super::InteractionController;
     use super::*;
-    use crate::chart::interaction::events::{
-        AxisDoubleClickEvent, AxisPointerDownEvent, InteractionEvent, Modifiers, PointerDownEvent,
-        PointerDragEvent, PointerUpEvent, ScaleAxis, ScrollEvent,
-    };
-    use crate::domain::transforms;
+    use crate::chart_model::ChartModel;
+    use crate::scene::ChartViewportSnapshot;
+    use std::ops::{Deref, DerefMut};
 
-    fn make_viewport() -> Viewport {
-        let mut viewport = Viewport::new();
+    #[derive(Debug, Clone, PartialEq)]
+    struct TestViewport(ChartModel);
+
+    impl TestViewport {
+        fn new() -> Self {
+            Self(ChartModel::new())
+        }
+
+        fn update_auto_price_scale(&mut self, min: f64, max: f64) -> bool {
+            self.0.vertical_viewport_mut().update_auto_range(min, max)
+        }
+
+        fn price_scale_reference(&self) -> (f64, f64) {
+            self.0.vertical_viewport().reference()
+        }
+
+        fn snapshot(&self) -> ChartViewportSnapshot {
+            ChartViewportSnapshot::new(*self.0.horizontal_viewport(), *self.0.vertical_viewport())
+        }
+
+        fn screen_to_logical(&self, x: f64, last: Option<usize>, width: f64) -> f64 {
+            self.snapshot().screen_to_logical(x, last, width)
+        }
+
+        fn logical_to_screen(&self, logical: f64, last: Option<usize>, width: f64) -> f64 {
+            self.snapshot().logical_to_screen(logical, last, width)
+        }
+    }
+
+    impl Deref for TestViewport {
+        type Target = ChartModel;
+
+        fn deref(&self) -> &Self::Target {
+            &self.0
+        }
+    }
+
+    impl DerefMut for TestViewport {
+        fn deref_mut(&mut self) -> &mut Self::Target {
+            &mut self.0
+        }
+    }
+    use crate::coordinates as transforms;
+    use crate::interaction::events::Modifiers;
+
+    fn make_viewport() -> TestViewport {
+        let mut viewport = TestViewport::new();
         viewport.set_zoom(2.0, 2.0);
         viewport
     }
@@ -713,7 +805,7 @@ mod tests {
         let mut viewport = make_viewport();
         viewport.set_price_scale_locked(true);
         viewport.set_price_scale_auto(false);
-        let initial = viewport;
+        let initial = viewport.clone();
         let mut controller = InteractionController::new(1920.0, 1080.0);
 
         controller.on_event(
@@ -862,7 +954,7 @@ mod tests {
     #[test]
     fn price_axis_wheel_respects_vertical_mouse_wheel_option() {
         let mut viewport = make_viewport();
-        let initial = viewport;
+        let initial = viewport.clone();
         let mut options = InteractionOptions::default();
         options.scale.vertical_mouse_wheel = false;
         let mut controller = InteractionController::with_options(1920.0, 1080.0, options);
@@ -920,7 +1012,7 @@ mod tests {
         assert!(
             (viewport.screen_to_logical(anchor_x, Some(99), 1920.0) - logical_under_cursor).abs()
                 < 1e-9,
-            "el zoom temporal debe conservar la coordenada lógica bajo el cursor"
+            "time zoom must preserve the logical coordinate under the cursor"
         );
         let (next_price_range, next_price_center) = viewport.price_scale_reference();
         let next_price_under_cursor = transforms::screen_y_to_price(
@@ -990,25 +1082,25 @@ mod tests {
     #[test]
     fn scroll_and_scale_wheel_options_are_independent() {
         let mut viewport = make_viewport();
-        let initial = viewport;
+        let initial = viewport.clone();
         let mut options = InteractionOptions::default();
         options.scroll.horizontal_mouse_wheel = false;
         let mut controller = InteractionController::with_options(1920.0, 1080.0, options);
 
-        let mut zoom_only = initial;
+        let mut zoom_only = initial.clone();
         let mut zoom_only_controller = InteractionController::with_options(
             1920.0,
             1080.0,
             InteractionOptions {
-                scroll: crate::chart::interaction::options::ScrollOptions {
+                scroll: crate::interaction::options::ScrollOptions {
                     horizontal_mouse_wheel: false,
                     primary_mouse_drag: true,
-                    ..crate::chart::interaction::options::ScrollOptions::default()
+                    ..crate::interaction::options::ScrollOptions::default()
                 },
-                scale: crate::chart::interaction::options::ScaleOptions {
+                scale: crate::interaction::options::ScaleOptions {
                     vertical_mouse_wheel: true,
                     secondary_mouse_drag: true,
-                    ..crate::chart::interaction::options::ScaleOptions::default()
+                    ..crate::interaction::options::ScaleOptions::default()
                 },
             },
         );
@@ -1039,10 +1131,7 @@ mod tests {
             }),
         );
 
-        assert_eq!(
-            viewport, zoom_only,
-            "la opción desactivada no debe añadir pan"
-        );
+        assert_eq!(viewport, zoom_only, "disabled option must not add pan");
         assert!(viewport.zoom_x() > zoom_before);
 
         options.scroll.horizontal_mouse_wheel = true;
@@ -1071,7 +1160,7 @@ mod tests {
     #[test]
     fn primary_pan_and_secondary_scale_drags_can_be_disabled_independently() {
         let mut viewport = make_viewport();
-        let initial = viewport;
+        let initial = viewport.clone();
         let mut options = InteractionOptions::default();
         options.scroll.primary_mouse_drag = false;
         let mut controller = InteractionController::with_options(1920.0, 1080.0, options);
@@ -1148,7 +1237,7 @@ mod tests {
         assert_eq!(viewport.offset_y(), offset_y_before);
         assert!(
             (viewport.screen_to_logical(anchor_x, Some(99), 1_000.0) - logical_before).abs() < 1e-9,
-            "el arrastre temporal debe conservar la coordenada lógica anclada"
+            "time drag must preserve the anchored logical coordinate"
         );
     }
 
@@ -1241,7 +1330,7 @@ mod tests {
     #[test]
     fn axis_interaction_options_are_independent() {
         let mut viewport = make_viewport();
-        let initial = viewport;
+        let initial = viewport.clone();
         let mut options = InteractionOptions::default();
         options.scale.axis_pressed_mouse_move.time = false;
         options.scale.axis_double_click_reset.price = false;
@@ -1262,7 +1351,7 @@ mod tests {
 
         viewport.set_zoom_y(3.0);
         viewport.set_offset_y(0.5);
-        let before_disabled_reset = viewport;
+        let before_disabled_reset = viewport.clone();
         controller.on_event(
             &mut viewport,
             50,
@@ -1356,7 +1445,7 @@ mod tests {
             }),
         );
         assert!(!controller.is_gesture_active());
-        assert!(matches!(controller.gesture_state(), GestureState::Idle));
+        assert!(!controller.is_gesture_active());
     }
 
     #[test]
@@ -1402,7 +1491,7 @@ mod tests {
     #[test]
     fn zoom_drag_returns_to_its_initial_state_when_pointer_returns_to_anchor() {
         let mut viewport = make_viewport();
-        let initial = viewport;
+        let initial = viewport.clone();
         let mut controller = InteractionController::new(1920.0, 1080.0);
         let anchor_x = 800.0;
         let anchor_y = 420.0;

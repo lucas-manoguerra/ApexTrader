@@ -20,8 +20,8 @@ ApexTrader es una terminal de trading de escritorio desarrollada en Rust. El pro
 | `domain` | Tipos, invariantes y reglas centrales del negocio |
 | `application` | Casos de uso, coordinación y composición de la aplicación |
 | `market` | Ingesta, validación y representación de datos de mercado |
-| `chart` | Estado, transformaciones, layout e interacción de gráficos |
-| `renderer` | Representación visual y backends de renderizado |
+| `crates/apex-chart` | Biblioteca nativa independiente: modelo, escalas, layout, interacci?n, hit-testing y escenas neutrales al renderer |
+| `renderer` | Adaptadores egui/wgpu que consumen escenas y geometr?a de `apex-chart` |
 | `errors` | Errores tipados compartidos |
 | `logging` | Inicialización y configuración de observabilidad |
 

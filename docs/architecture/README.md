@@ -20,7 +20,7 @@ Aísla la adquisición, normalización y validación de datos externos. Los form
 
 ### Gráficos
 
-Contiene modelos y lógica de visualización independientes del backend: transformaciones, rangos visibles, layout e interacción.
+La biblioteca `crates/apex-chart` contiene el modelo y la l?gica de visualizaci?n independientes del backend: series tipadas, escalas, viewport, transformaciones, rangos visibles, layout, interacci?n, hit-testing y escenas/geom?tr?a neutrales. No depende de la aplicaci?n ni de UI/GPU.
 
 ### Renderizador
 
@@ -37,13 +37,13 @@ La matriz de ownership y las pruebas de responsabilidad por componente están de
 1. El dominio no depende de capas externas.
 2. Las capas externas dependen de contratos estables definidos hacia el interior.
 3. Los datos externos se validan en el límite de entrada.
-4. La representación intermedia del chart desacopla la escena del backend de dibujo.
+4. `ChartScene` y `RenderLayer` desacoplan la escena sem?ntica de los backends de dibujo.
 5. No se permiten ciclos de dependencias.
 6. No se extraen crates por razones cosméticas; cada crate debe justificar una frontera real.
 
 ## Estado conocido
 
-La base actual contiene módulos de aplicación, dominio, mercado, chart y renderer. El historial del proyecto identifica glow como backend funcional y wgpu como trabajo experimental/incompleto. Esta condición debe verificarse contra la implementación antes de anunciar cambios de estado.
+La base actual contiene la biblioteca independiente `apex-chart`, las capas de aplicaci?n/mercado y adaptadores de presentaci?n/renderizado egui/wgpu. El ownership de cada componente y el estado de la migraci?n se documentan en [apex-chart-full-migration.md](apex-chart-full-migration.md).
 
 ## Evolución
 

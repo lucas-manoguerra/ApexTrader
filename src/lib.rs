@@ -1,6 +1,5 @@
 pub mod application;
 pub mod bootstrap;
-pub mod chart;
 pub mod domain;
 pub mod errors;
 pub mod infrastructure;

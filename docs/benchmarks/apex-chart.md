@@ -4,15 +4,16 @@
 
 Benchmarks belong to the `apex-chart` crate and must not compile or initialize the desktop application, UI toolkit, provider adapters, or GPU backend unless a benchmark explicitly measures that backend.
 
-Benchmark infrastructure is prepared independently from the current chart-library migration. Performance optimization work begins after the migration boundaries and public contracts are complete.
+The benchmark targets live entirely inside `crates/apex-chart`; they must not build the desktop binary or its UI/provider dependencies. Performance optimization work begins after the migration boundaries and public contracts are complete.
 
 ## Framework
 
-Criterion is the planned benchmark harness. It will be added as a development dependency of `apex-chart` together with the corresponding reproducible `Cargo.lock` update. The dependency is intentionally not introduced until the lockfile can be generated and validated by Cargo; lockfile contents must not be hand-authored.
+Criterion 0.8.2 is installed as a development dependency of `apex-chart`; Cargo generated and validated the corresponding `Cargo.lock` update. The application crate has no Criterion dependency.
 
 ## Target layout
 
-- `crates/apex-chart/benches/autoscale.rs`: autoscale workloads.
+- `crates/apex-chart/benches/transforms.rs`: horizontal and vertical coordinate conversion workloads.
+- `crates/apex-chart/benches/autoscale.rs`: visible-range autoscale workloads.
 - `crates/apex-chart/benches/time_scale.rs`: time lookup, logical conversion, and visible-range workloads.
 - `crates/apex-chart/benches/series_updates.rs`: historical upsert, realtime append, last-point replacement, and multi-series synchronization.
 - `crates/apex-chart/benches/geometry.rs`: CPU scene-to-geometry workloads.
@@ -22,7 +23,7 @@ Each target must measure one responsibility. GPU rendering, resource upload, and
 
 ## Workload conventions
 
-- Include 100,000, 500,000, and 1,000,000 point datasets where the operation supports those sizes.
+- Current transform sizes are 1,000, 10,000, 100,000, and 500,000 points; autoscale sizes are 1,000, 10,000, and 100,000 points. Expand datasets only when the measured operation and runner can support them reliably.
 - Autoscale cases include 100%, 50%, 10%, and 5% visible ranges.
 - Include both dense and sparse series where relevant.
 - Keep fixture/model construction outside the timed routine unless construction itself is the subject.
@@ -34,15 +35,12 @@ Each target must measure one responsibility. GPU rendering, resource upload, and
 
 ## Commands
 
-The intended crate-scoped commands after Criterion is added are:
+The implemented crate-scoped commands are:
 
 ```sh
 cargo bench -p apex-chart
 cargo bench -p apex-chart --bench autoscale
-cargo bench -p apex-chart --bench time_scale
-cargo bench -p apex-chart --bench series_updates
-cargo bench -p apex-chart --bench geometry
-cargo bench -p apex-chart --bench interaction
+cargo bench -p apex-chart --bench transforms
 ```
 
 ## Acceptance criteria

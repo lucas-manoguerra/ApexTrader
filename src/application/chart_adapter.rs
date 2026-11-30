@@ -30,7 +30,6 @@ pub enum MarketCandleChartAdapterError {
 pub fn adapt_market_candle(
     market_candle: &MarketCandle,
 ) -> Result<MarketCandleChartPoints, MarketCandleChartAdapterError> {
-    let candle = market_candle.to_domain_candle()?;
     let interval_ms = market_candle
         .close_time_ms
         .checked_sub(market_candle.open_time_ms)
@@ -49,15 +48,19 @@ pub fn adapt_market_candle(
         close_time_ms: market_candle.close_time_ms,
     })?;
 
+    if !market_candle.is_valid() {
+        return Err(MarketError::InvalidResponse("OHLCV values are invalid".to_owned()).into());
+    }
+
     let candlestick = CandlestickPoint::new(
         time,
-        candle.open(),
-        candle.high(),
-        candle.low(),
-        candle.close(),
+        market_candle.open,
+        market_candle.high,
+        market_candle.low,
+        market_candle.close,
     )
     .map_err(MarketCandleChartAdapterError::Candlestick)?;
-    let histogram = HistogramPoint::new(time, candle.volume())
+    let histogram = HistogramPoint::new(time, market_candle.volume)
         .map_err(MarketCandleChartAdapterError::Histogram)?;
 
     Ok(MarketCandleChartPoints {

@@ -1,5 +1,5 @@
+use apex_chart::horizontal_viewport::HorizontalViewport;
 use apex_trader::domain::price::Price;
-use apex_trader::domain::viewport::Viewport;
 use rust_decimal::Decimal;
 use rust_decimal::prelude::ToPrimitive;
 
@@ -36,17 +36,24 @@ fn price_format_has_two_decimals() {
 
 #[test]
 fn x_axis_index_labels_are_integers() {
-    let viewport = Viewport::new();
+    let viewport = HorizontalViewport::new();
     let screen_width = 1920.0;
 
     for i in 0..10 {
-        let screen_x = viewport.data_x_to_screen(i, Some(9), screen_width) + 0.0;
+        let screen_x = viewport
+            .logical_to_coordinate(i as f64, Some(9), screen_width)
+            .expect("valid chart coordinate")
+            + 0.0;
         let _label = format!("{}", i);
         let _x_pos = screen_x as f32;
     }
 
-    let x0 = viewport.data_x_to_screen(0, Some(9), screen_width);
-    let x1 = viewport.data_x_to_screen(1, Some(9), screen_width);
+    let x0 = viewport
+        .logical_to_coordinate(0.0, Some(9), screen_width)
+        .expect("valid chart coordinate");
+    let x1 = viewport
+        .logical_to_coordinate(1.0, Some(9), screen_width)
+        .expect("valid chart coordinate");
     assert!(x1 > x0, "el índice 1 debe estar a la derecha del índice 0");
 }
 
