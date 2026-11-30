@@ -6,9 +6,6 @@ pub enum ChartError {
     #[error("El rango de precios es inválido: mínimo {min} > máximo {max}")]
     InvalidPriceRange { min: f64, max: f64 },
 
-    #[error("No hay velas disponibles para renderizar")]
-    NoCandlesAvailable,
-
     #[error("Índice de vela fuera de rango: {index} >= {len}")]
     CandleIndexOutOfRange { index: usize, len: usize },
 
