@@ -8,4 +8,7 @@ pub enum RendererError {
 
     #[error("Falló la inicialización del backend gráfico: {0}")]
     BackendInitFailed(String),
+
+    #[error("Fall? la localizaci?n del chart: {0}")]
+    LocalizationFailed(String),
 }

@@ -254,7 +254,11 @@ fn draw_price_axis(
         let y = tick.y + origin.y as f32;
         painter.text(
             egui::pos2(tick.x + origin.x as f32, y),
-            egui::Align2::LEFT_CENTER,
+            if tick.right_aligned {
+                egui::Align2::RIGHT_CENTER
+            } else {
+                egui::Align2::LEFT_CENTER
+            },
             &tick.text,
             font_id.clone(),
             egui::Color32::from_rgba_unmultiplied(
@@ -480,7 +484,9 @@ impl ChartRenderer for EguiPainterChartRenderer {
             return Ok(());
         }
 
-        let overlay_layer = scene.build_overlay_layer(&layout);
+        let overlay_layer = scene
+            .build_configured_overlay_layer(&layout)
+            .map_err(|error| RendererError::LocalizationFailed(error.to_string()))?;
         draw_chart_surfaces(
             painter,
             &overlay_layer.surfaces,
@@ -957,6 +963,9 @@ mod tests {
         let scene = ChartScene {
             candlestick_points: &candles,
             histogram_points: &volumes,
+            price_format: apex_chart::PriceFormat::default(),
+            price_formatter_source: apex_chart::series::SeriesId::new(0),
+            volume_format: apex_chart::PriceFormat::default(),
             viewport: apex_chart::scene::ChartViewportSnapshot::new(
                 apex_chart::horizontal_viewport::HorizontalViewport::new(),
                 apex_chart::vertical_viewport::VerticalViewport::new(),
@@ -973,6 +982,7 @@ mod tests {
                 level: InvalidationReason::Full,
             },
             series_style: Default::default(),
+            localization: apex_chart::LocalizationOptions::default(),
         };
         let mut renderer = EguiPainterChartRenderer::new();
         let context = egui::Context::default();
