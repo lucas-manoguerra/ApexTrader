@@ -52,9 +52,15 @@ pub fn handle_input(
     interaction_rect: egui::Rect,
     chart: &mut ChartState,
 ) {
-    let layout = ChartLayout::compute(
+    let candle_series_id = chart.candlestick_series_id();
+    let show_left_price_axis = chart
+        .model()
+        .default_scale_side_for_series(candle_series_id)
+        == apex_chart::price_scale::PriceScaleSide::Left;
+    let layout = ChartLayout::compute_with_left_price_axis(
         interaction_rect.width() as f64,
         interaction_rect.height() as f64,
+        show_left_price_axis,
     );
     if !layout.is_valid() {
         input_handler.crosshair_pos = None;
@@ -74,7 +80,12 @@ pub fn handle_input(
     if (scroll_delta.x != 0.0 || scroll_delta.y != 0.0)
         && let Some(pos) = ui.input(|input| input.pointer.hover_pos())
     {
-        if let Some((axis, point)) = axis_pointer_coordinates(pos, interaction_rect, &layout) {
+        if let Some((axis, point)) = axis_pointer_coordinates(
+            pos,
+            interaction_rect,
+            &layout,
+            show_left_price_axis.then_some(candle_series_id),
+        ) {
             let event = InteractionEvent::Scroll(ScrollEvent {
                 axis: Some(axis),
                 delta_x: scroll_delta.x as f64,
@@ -106,7 +117,12 @@ pub fn handle_input(
 
     if response.double_clicked_by(egui::PointerButton::Primary)
         && let Some(pos) = response.interact_pointer_pos()
-        && let Some((axis, _)) = axis_pointer_coordinates(pos, interaction_rect, &layout)
+        && let Some((axis, _)) = axis_pointer_coordinates(
+            pos,
+            interaction_rect,
+            &layout,
+            show_left_price_axis.then_some(candle_series_id),
+        )
     {
         let event = InteractionEvent::AxisDoubleClick(AxisDoubleClickEvent { axis });
         input_handler
@@ -117,7 +133,12 @@ pub fn handle_input(
     if response.drag_started_by(egui::PointerButton::Primary)
         && let Some(pos) = response.interact_pointer_pos()
     {
-        if let Some((axis, point)) = axis_pointer_coordinates(pos, interaction_rect, &layout) {
+        if let Some((axis, point)) = axis_pointer_coordinates(
+            pos,
+            interaction_rect,
+            &layout,
+            show_left_price_axis.then_some(candle_series_id),
+        ) {
             let event = InteractionEvent::AxisPointerDown(AxisPointerDownEvent {
                 axis,
                 x: point.x,
@@ -207,6 +228,7 @@ fn axis_pointer_coordinates(
     pos: egui::Pos2,
     interaction_rect: egui::Rect,
     layout: &ChartLayout,
+    left_price_series: Option<apex_chart::series::SeriesId>,
 ) -> Option<(ScaleAxis, ChartPoint)> {
     let x = (pos.x - interaction_rect.left()) as f64;
     let y = (pos.y - interaction_rect.top()) as f64;
@@ -216,6 +238,8 @@ fn axis_pointer_coordinates(
 
     let axis = if inside(layout.price_axis_right) {
         ScaleAxis::Price
+    } else if left_price_series.is_some_and(|_| inside(layout.price_axis_left)) {
+        ScaleAxis::PriceForSeries(left_price_series.expect("checked above"))
     } else if inside(layout.time_axis) {
         ScaleAxis::Time
     } else {
@@ -310,13 +334,35 @@ mod tests {
             rect.top() + (layout.time_axis.top + layout.time_axis.height() / 2.0) as f32,
         );
 
-        let (price_axis, _) = axis_pointer_coordinates(price_pos, rect, &layout)
+        let (price_axis, _) = axis_pointer_coordinates(price_pos, rect, &layout, None)
             .expect("la escala derecha debe detectarse");
-        let (time_axis, _) = axis_pointer_coordinates(time_pos, rect, &layout)
+        let (time_axis, _) = axis_pointer_coordinates(time_pos, rect, &layout, None)
             .expect("el eje temporal debe detectarse");
 
         assert_eq!(price_axis, ScaleAxis::Price);
         assert_eq!(time_axis, ScaleAxis::Time);
+    }
+
+    #[test]
+    fn left_price_axis_routes_to_the_candlestick_series() {
+        let rect = interaction_rect();
+        let series_id = apex_chart::series::SeriesId::new(88);
+        let layout = ChartLayout::compute_with_left_price_axis(
+            rect.width() as f64,
+            rect.height() as f64,
+            true,
+        );
+        let pos = egui::pos2(
+            rect.left()
+                + (layout.price_axis_left.left + layout.price_axis_left.width() / 2.0) as f32,
+            rect.top()
+                + (layout.price_axis_left.top + layout.price_axis_left.height() / 2.0) as f32,
+        );
+
+        let (axis, _) = axis_pointer_coordinates(pos, rect, &layout, Some(series_id))
+            .expect("left price axis should be interactive");
+
+        assert_eq!(axis, ScaleAxis::PriceForSeries(series_id));
     }
 
     #[test]
@@ -329,7 +375,7 @@ mod tests {
             rect.top()
                 + (layout.price_axis_left.top + layout.price_axis_left.height() / 2.0) as f32,
         );
-        assert!(axis_pointer_coordinates(pos, rect, &layout).is_none());
+        assert!(axis_pointer_coordinates(pos, rect, &layout, None).is_none());
     }
 
     #[test]
