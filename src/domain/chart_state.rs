@@ -42,6 +42,11 @@ impl ChartState {
         &self.model
     }
 
+    /// Grants controlled mutation access to the chart's authoritative native model.
+    pub fn model_mut(&mut self) -> &mut ChartModel {
+        &mut self.model
+    }
+
     pub fn candlestick_series_id(&self) -> SeriesId {
         CANDLESTICK_SERIES_ID
     }
@@ -191,7 +196,7 @@ impl ChartState {
             return false;
         };
         let last_logical_index = self.last_logical_index();
-        self.viewport
+        self.model
             .center_on_logical(logical_index, last_logical_index, screen_width)
     }
 
@@ -210,16 +215,18 @@ impl ChartState {
             return false;
         };
         let last_logical_index = self.last_logical_index();
-        self.viewport
-            .fit_logical_range(first, last, last_logical_index, screen_width)
+        let Some(range) = LogicalRange::new(first, last) else {
+            return false;
+        };
+        self.model
+            .fit_logical_range(range, last_logical_index, screen_width)
     }
 
     pub fn visible_time_range(&self, screen_width: f64) -> Option<(i64, i64)> {
-        self.viewport.visible_time_range(
-            self.last_logical_index(),
-            screen_width,
-            self.model.series().time_scale(),
-        )
+        self.model
+            .horizontal_viewport()
+            .visible_range(self.last_logical_index(), screen_width)?
+            .to_strict_time_range(self.model.series().time_scale())
     }
 
     pub fn viewport(&self) -> &Viewport {
@@ -275,6 +282,40 @@ mod tests {
         assert_eq!(chart.histogram_series_id(), histogram_id);
         assert!(chart.is_empty());
         assert!(chart.is_empty());
+    }
+
+    #[test]
+    fn time_navigation_mutates_the_native_model_viewport() {
+        let mut chart = ChartState::new();
+        let (first, last) = (0..10)
+            .map(|index| pair(index * 60_000, 100.0 + index as f64, 20.0))
+            .unzip();
+        chart.replace_paired_points(first, last).unwrap();
+
+        assert!(chart.center_on_time(5 * 60_000, 800.0));
+        let centered = chart
+            .model()
+            .horizontal_viewport()
+            .coordinate_to_logical(400.0, chart.last_logical_index(), 800.0)
+            .unwrap();
+        assert!((centered - 5.0).abs() < 1e-10);
+
+        assert!(chart.fit_time_range(2 * 60_000, 7 * 60_000, 800.0));
+        let visible = chart.visible_time_range(800.0).unwrap();
+        assert!(visible.0 <= 2 * 60_000);
+        assert!(visible.1 >= 7 * 60_000);
+    }
+
+    #[test]
+    fn mutable_model_access_changes_authoritative_viewport() {
+        let mut chart = ChartState::new();
+        assert!(
+            chart
+                .model_mut()
+                .horizontal_viewport_mut()
+                .set_bar_spacing(12.0)
+        );
+        assert_eq!(chart.model().horizontal_viewport().bar_spacing(), 12.0);
     }
 
     #[test]
@@ -393,8 +434,10 @@ mod tests {
         assert!(chart.center_on_time(3_600_000, 500.0));
         assert!(
             (chart
-                .viewport()
-                .screen_to_logical(250.0, chart.last_logical_index(), 500.0)
+                .model()
+                .horizontal_viewport()
+                .coordinate_to_logical(250.0, chart.last_logical_index(), 500.0)
+                .unwrap()
                 - 2.0)
                 .abs()
                 < 1e-10

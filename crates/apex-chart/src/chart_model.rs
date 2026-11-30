@@ -162,7 +162,6 @@ impl ChartModel {
         &mut self.vertical_viewport
     }
 
-    /// Zooms both axes while preserving the data point beneath each screen anchor.
     pub fn zoom_to_at(
         &mut self,
         horizontal_spacing: f64,
@@ -184,7 +183,6 @@ impl ChartModel {
         (horizontal_changed, vertical_changed)
     }
 
-    /// Applies a pixel-space pan to the native time and price viewports.
     pub fn pan_by_pixels(
         &mut self,
         delta_x: f64,
