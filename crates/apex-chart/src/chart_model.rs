@@ -38,10 +38,16 @@ pub struct ChartModel {
 
 impl Default for ChartModel {
     fn default() -> Self {
+        let mut horizontal_viewport = HorizontalViewport::default();
+        let _ = horizontal_viewport.set_bar_spacing_limits(
+            crate::horizontal_viewport::DEFAULT_BAR_SPACING * 0.1,
+            crate::horizontal_viewport::DEFAULT_BAR_SPACING * 2.5,
+        );
+
         Self {
             series: SeriesCollection::default(),
             price_scales: PriceScaleCollection::default(),
-            horizontal_viewport: HorizontalViewport::default(),
+            horizontal_viewport,
             vertical_viewport: VerticalViewport::default(),
             candlestick_autoscale_mode: CandlestickAutoscaleMode::default(),
             zoom_step: 0.08,
@@ -264,10 +270,8 @@ impl ChartModel {
         if candle_count == 0 || !screen_width.is_finite() || screen_width <= 0.0 {
             return false;
         }
-        let max_spacing = crate::horizontal_viewport::DEFAULT_BAR_SPACING
-            * self.vertical_viewport.max_zoom().min(2.5);
         self.horizontal_viewport
-            .set_bar_spacing(self.horizontal_viewport.bar_spacing().min(max_spacing))
+            .set_bar_spacing(self.horizontal_viewport.bar_spacing())
     }
     #[expect(clippy::too_many_arguments)]
     pub fn zoom_to_at_normalized(
@@ -559,6 +563,19 @@ mod tests {
             .unwrap();
         assert!((logical_before - logical_after).abs() < 1e-10);
         assert!((price_before - price_after).abs() < 1e-10);
+    }
+
+    #[test]
+    fn native_horizontal_zoom_limits_match_legacy_interaction_bounds() {
+        let mut model = ChartModel::new();
+
+        assert!((model.horizontal_viewport().min_bar_spacing() - 2.0).abs() < f64::EPSILON);
+        assert!((model.horizontal_viewport().max_bar_spacing() - 50.0).abs() < f64::EPSILON);
+
+        assert!(model.set_zoom_x(0.01));
+        assert!((model.zoom_x() - 0.1).abs() < f64::EPSILON);
+        assert!(model.set_zoom_x(10.0));
+        assert!((model.zoom_x() - 2.5).abs() < f64::EPSILON);
     }
 
     #[test]
