@@ -38,6 +38,10 @@ impl ChartState {
         self.viewport.sync_to_chart_model(&mut self.model);
     }
 
+    pub fn sync_viewport_from_model(&mut self) {
+        self.viewport.sync_from_chart_model(&self.model);
+    }
+
     pub fn model(&self) -> &ChartModel {
         &self.model
     }
