@@ -25,7 +25,7 @@ All implementation commits stay on this branch and this single pull request. Pre
 - `ChartState` no longer stores a second `Viewport`, and its model synchronization/interaction bridges were removed.
 - All ten egui input callsites dispatch events against `chart.model_mut()`.
 - Desktop invalidation snapshots and visible-range exports consume native core types. Crosshair rendering, hit-test context, hit-test trait, candle hit objects, and generic hit-test algorithms now live in `apex-chart`; the application hit-testing module and unused crosshair state were removed.
-- Validation on the remote Windows checkout: `cargo test --workspace --locked` passed (204 core unit tests, 183 application unit tests, all integration tests and doc tests); `cargo clippy --workspace --all-targets --locked -- -D warnings`, formatting, architecture checks, and changed-file comment policy passed.
+- Validation on the remote Windows checkout: `cargo test --workspace --locked` passed (232 core unit tests, 155 application unit tests, all integration tests and doc tests); `cargo clippy --workspace --all-targets --locked -- -D warnings`, formatting, architecture checks, and changed-file comment policy passed.
 
 ### Remaining migration work
 
@@ -34,3 +34,6 @@ All implementation commits stay on this branch and this single pull request. Pre
 - Finish the renderer adapter boundary, public API documentation/examples, and benchmark scaffolding review before declaring migration complete.
 - The application no longer has a `chart::hit_testing` implementation layer; hit testing is exported directly by the native crate.
 - Removed the application `domain::transforms` compatibility module. Desktop, egui input, renderer, and legacy test-only viewport/controller code now import coordinate primitives and transforms directly from `apex-chart`.
+- Migrated the complete 28-test legacy interaction-controller suite into `apex-chart`, exercising the native controller against `ChartModel` through a test-only compatibility view. Removed the application legacy controller and its test-only `Viewport` dependency.
+- Restored legacy auto-scale reset semantics in `ChartModel::set_price_scale_auto`: enabling auto-scale now recomputes zoom from the configured vertical margins. Native controller parity tests cover price-axis double-click reset without changing time navigation.
+- No production source file references `domain::viewport`; the remaining facade is only used by older integration tests, which are the next viewport migration target.

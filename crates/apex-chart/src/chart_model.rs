@@ -230,6 +230,10 @@ impl ChartModel {
     }
     pub fn set_price_scale_auto(&mut self, enabled: bool) {
         self.vertical_viewport.set_auto_scale(enabled);
+        if enabled {
+            let (top, bottom) = self.vertical_viewport.margins();
+            let _ = self.vertical_viewport.set_margins(top, bottom);
+        }
     }
     pub fn set_price_scale_locked(&mut self, locked: bool) {
         self.vertical_viewport.set_locked(locked);
