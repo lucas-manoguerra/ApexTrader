@@ -37,14 +37,14 @@ enum GestureState {
     },
 }
 
-pub struct InteractionController {
+pub struct LegacyInteractionController {
     state: GestureState,
     screen_width: f64,
     screen_height: f64,
     options: InteractionOptions,
 }
 
-impl InteractionController {
+impl LegacyInteractionController {
     pub fn new(screen_width: f64, screen_height: f64) -> Self {
         Self::with_options(screen_width, screen_height, InteractionOptions::default())
     }
@@ -603,6 +603,7 @@ fn valid_dimension(value: f64) -> f64 {
 
 #[cfg(test)]
 mod tests {
+    use super::LegacyInteractionController as InteractionController;
     use super::*;
     use crate::chart::interaction::events::{
         AxisDoubleClickEvent, AxisPointerDownEvent, InteractionEvent, Modifiers, PointerDownEvent,
@@ -920,7 +921,7 @@ mod tests {
         assert!(
             (viewport.screen_to_logical(anchor_x, Some(99), 1920.0) - logical_under_cursor).abs()
                 < 1e-9,
-            "el zoom temporal debe conservar la coordenada lógica bajo el cursor"
+            "time zoom must preserve the logical coordinate under the cursor"
         );
         let (next_price_range, next_price_center) = viewport.price_scale_reference();
         let next_price_under_cursor = transforms::screen_y_to_price(
@@ -1039,10 +1040,7 @@ mod tests {
             }),
         );
 
-        assert_eq!(
-            viewport, zoom_only,
-            "la opción desactivada no debe añadir pan"
-        );
+        assert_eq!(viewport, zoom_only, "disabled option must not add pan");
         assert!(viewport.zoom_x() > zoom_before);
 
         options.scroll.horizontal_mouse_wheel = true;
@@ -1148,7 +1146,7 @@ mod tests {
         assert_eq!(viewport.offset_y(), offset_y_before);
         assert!(
             (viewport.screen_to_logical(anchor_x, Some(99), 1_000.0) - logical_before).abs() < 1e-9,
-            "el arrastre temporal debe conservar la coordenada lógica anclada"
+            "time drag must preserve the anchored logical coordinate"
         );
     }
 

@@ -113,12 +113,15 @@ impl HitTestable for CandleHitTest {
 mod tests {
     use super::*;
     use crate::chart::layout::ChartLayout;
-    use crate::domain::viewport::Viewport;
+    use apex_chart::horizontal_viewport::HorizontalViewport;
+    use apex_chart::scene::ChartViewportSnapshot;
+    use apex_chart::vertical_viewport::VerticalViewport;
 
-    fn make_viewport() -> Viewport {
-        let mut v = Viewport::new();
-        v.set_zoom(2.0, 2.0);
-        v
+    fn make_viewport() -> ChartViewportSnapshot {
+        let horizontal = HorizontalViewport::new();
+        let mut vertical = VerticalViewport::new();
+        vertical.set_zoom_preserving_auto_scale(2.0);
+        ChartViewportSnapshot::new(horizontal, vertical)
     }
 
     fn make_layout() -> ChartLayout {
@@ -126,7 +129,7 @@ mod tests {
     }
 
     fn make_ctx<'a>(
-        viewport: &'a Viewport,
+        viewport: &'a ChartViewportSnapshot,
         layout: &'a ChartLayout,
         screen_x: f64,
         screen_y: f64,

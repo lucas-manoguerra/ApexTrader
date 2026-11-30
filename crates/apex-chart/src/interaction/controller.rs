@@ -1,9 +1,9 @@
 use super::options::InteractionOptions;
-use super::target::InteractionTarget;
 use super::{
     AxisDoubleClickEvent, AxisPointerDownEvent, InteractionEvent, InteractionResult, PointerButton,
     PointerDownEvent, PointerDragEvent, PointerMoveEvent, PointerUpEvent, ScaleAxis, ScrollEvent,
 };
+use crate::chart_model::ChartModel;
 
 #[derive(Debug, Clone, Copy)]
 enum GestureState {
@@ -89,7 +89,7 @@ impl InteractionController {
 
     pub fn on_event(
         &mut self,
-        viewport: &mut impl InteractionTarget,
+        viewport: &mut ChartModel,
         candle_count: usize,
         event: &InteractionEvent,
     ) -> InteractionResult {
@@ -116,7 +116,7 @@ impl InteractionController {
 
     fn on_pointer_down(
         &mut self,
-        viewport: &impl InteractionTarget,
+        viewport: &ChartModel,
         ev: &PointerDownEvent,
     ) -> InteractionResult {
         if !ev.x.is_finite() || !ev.y.is_finite() {
@@ -158,7 +158,7 @@ impl InteractionController {
 
     fn on_axis_pointer_down(
         &mut self,
-        viewport: &impl InteractionTarget,
+        viewport: &ChartModel,
         ev: &AxisPointerDownEvent,
     ) -> InteractionResult {
         if !ev.x.is_finite() || !ev.y.is_finite() {
@@ -190,7 +190,7 @@ impl InteractionController {
 
     fn on_axis_double_click(
         &self,
-        viewport: &mut impl InteractionTarget,
+        viewport: &mut ChartModel,
         candle_count: usize,
         ev: &AxisDoubleClickEvent,
     ) -> InteractionResult {
@@ -243,7 +243,7 @@ impl InteractionController {
 
     fn on_pointer_drag(
         &mut self,
-        viewport: &mut impl InteractionTarget,
+        viewport: &mut ChartModel,
         candle_count: usize,
         ev: &PointerDragEvent,
     ) -> InteractionResult {
@@ -459,7 +459,7 @@ impl InteractionController {
 
     fn on_scroll(
         &mut self,
-        viewport: &mut impl InteractionTarget,
+        viewport: &mut ChartModel,
         candle_count: usize,
         ev: &ScrollEvent,
     ) -> InteractionResult {
@@ -573,7 +573,7 @@ impl InteractionController {
         }
 
         if horizontal_delta != 0.0 {
-            next.pan_by_interaction_pixels(-horizontal_delta, 0.0, self.screen_height);
+            next.pan_by_chart_pixels(-horizontal_delta, 0.0, self.screen_height);
         }
 
         next.clamp_zoom_to_candles(candle_count, self.screen_width);

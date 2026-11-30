@@ -1,4 +1,4 @@
-use crate::chart::interaction::controller::InteractionController;
+use crate::chart::interaction::InteractionController;
 use crate::chart::layout::ChartLayout;
 use crate::domain::chart_state::ChartState;
 use crate::domain::transforms::{ChartPoint, ScreenPoint, screen_to_chart_point};
@@ -83,11 +83,9 @@ pub fn handle_input(
                 y: point.y,
                 modifiers: Modifiers::default(),
             });
-            chart.apply_interaction(|viewport| {
-                input_handler
-                    .controller
-                    .on_event(viewport, candle_count, &event)
-            });
+            input_handler
+                .controller
+                .on_event(chart.model_mut(), candle_count, &event);
         } else if let Some((screen_point, chart_point)) =
             pointer_coordinates(pos, interaction_rect, &layout)
         {
@@ -99,11 +97,9 @@ pub fn handle_input(
                 y: chart_point.y,
                 modifiers: Modifiers::default(),
             });
-            chart.apply_interaction(|viewport| {
-                input_handler
-                    .controller
-                    .on_event(viewport, candle_count, &event)
-            });
+            input_handler
+                .controller
+                .on_event(chart.model_mut(), candle_count, &event);
             input_handler.crosshair_pos = Some(screen_point);
         }
     }
@@ -113,11 +109,9 @@ pub fn handle_input(
         && let Some((axis, _)) = axis_pointer_coordinates(pos, interaction_rect, &layout)
     {
         let event = InteractionEvent::AxisDoubleClick(AxisDoubleClickEvent { axis });
-        chart.apply_interaction(|viewport| {
-            input_handler
-                .controller
-                .on_event(viewport, candle_count, &event)
-        });
+        input_handler
+            .controller
+            .on_event(chart.model_mut(), candle_count, &event);
     }
 
     if response.drag_started_by(egui::PointerButton::Primary)
@@ -129,11 +123,9 @@ pub fn handle_input(
                 x: point.x,
                 y: point.y,
             });
-            chart.apply_interaction(|viewport| {
-                input_handler
-                    .controller
-                    .on_event(viewport, candle_count, &event)
-            });
+            input_handler
+                .controller
+                .on_event(chart.model_mut(), candle_count, &event);
         } else if let Some((_, point)) = pointer_coordinates(pos, interaction_rect, &layout) {
             let event = InteractionEvent::PointerDown(PointerDownEvent {
                 button: PointerButton::Primary,
@@ -141,11 +133,9 @@ pub fn handle_input(
                 y: point.y,
                 modifiers: Modifiers::default(),
             });
-            chart.apply_interaction(|viewport| {
-                input_handler
-                    .controller
-                    .on_event(viewport, candle_count, &event)
-            });
+            input_handler
+                .controller
+                .on_event(chart.model_mut(), candle_count, &event);
         }
     }
 
@@ -159,11 +149,9 @@ pub fn handle_input(
             y: point.y,
             modifiers: Modifiers::default(),
         });
-        chart.apply_interaction(|viewport| {
-            input_handler
-                .controller
-                .on_event(viewport, candle_count, &event)
-        });
+        input_handler
+            .controller
+            .on_event(chart.model_mut(), candle_count, &event);
     }
 
     if response.dragged_by(egui::PointerButton::Primary)
@@ -174,11 +162,9 @@ pub fn handle_input(
             x: point.x,
             y: point.y,
         });
-        chart.apply_interaction(|viewport| {
-            input_handler
-                .controller
-                .on_event(viewport, candle_count, &event)
-        });
+        input_handler
+            .controller
+            .on_event(chart.model_mut(), candle_count, &event);
     }
 
     if response.dragged_by(egui::PointerButton::Secondary)
@@ -189,32 +175,26 @@ pub fn handle_input(
             x: point.x,
             y: point.y,
         });
-        chart.apply_interaction(|viewport| {
-            input_handler
-                .controller
-                .on_event(viewport, candle_count, &event)
-        });
+        input_handler
+            .controller
+            .on_event(chart.model_mut(), candle_count, &event);
     }
 
     if response.drag_stopped_by(egui::PointerButton::Primary) {
         let event = InteractionEvent::PointerUp(PointerUpEvent {
             button: PointerButton::Primary,
         });
-        chart.apply_interaction(|viewport| {
-            input_handler
-                .controller
-                .on_event(viewport, candle_count, &event)
-        });
+        input_handler
+            .controller
+            .on_event(chart.model_mut(), candle_count, &event);
     }
     if response.drag_stopped_by(egui::PointerButton::Secondary) {
         let event = InteractionEvent::PointerUp(PointerUpEvent {
             button: PointerButton::Secondary,
         });
-        chart.apply_interaction(|viewport| {
-            input_handler
-                .controller
-                .on_event(viewport, candle_count, &event)
-        });
+        input_handler
+            .controller
+            .on_event(chart.model_mut(), candle_count, &event);
     }
 
     input_handler.crosshair_pos = ui
@@ -307,7 +287,7 @@ mod tests {
         );
 
         let (screen, chart) =
-            pointer_coordinates(pos, rect, &layout).expect("el puntero está dentro del plot");
+            pointer_coordinates(pos, rect, &layout).expect("pointer is inside the plot");
 
         assert!((screen.x - (layout.plot.left + expected_x)).abs() < 1e-3);
         assert!((screen.y - (layout.plot.top + expected_y)).abs() < 1e-3);

@@ -11,7 +11,6 @@ use crate::domain::price::Price;
 #[cfg(test)]
 use crate::domain::price_range::PriceRange;
 use crate::domain::transforms::ScreenPoint;
-use crate::domain::viewport::{PriceScaleType, Viewport};
 use crate::market::candle::MarketCandle;
 use crate::market::errors::MarketError;
 use crate::market::gap_recovery::{HistoricalGap, detect_gap};
@@ -22,6 +21,7 @@ use crate::renderer::{
     ChartRenderer, ChartScene, InvalidationMask, InvalidationReason, create_renderer,
 };
 use apex_chart::autoscale::CandlestickAutoscaleMode;
+use apex_chart::price_scale::PriceScaleType;
 use eframe::egui;
 #[cfg(test)]
 use rust_decimal::Decimal;
@@ -69,7 +69,7 @@ pub(crate) struct ApexTraderApp {
     symbol_input: String,
     active_symbol: Symbol,
     price_tick_size: f64,
-    prev_viewport: Option<Viewport>,
+    prev_viewport: Option<apex_chart::scene::ChartViewportSnapshot>,
     prev_crosshair_pos: Option<ScreenPoint>,
     prev_data_revision: u64,
     fit_content_pending: bool,
@@ -95,12 +95,12 @@ impl eframe::App for ApexTraderApp {
         self.advance_realtime(ui.ctx());
 
         egui::CentralPanel::default().show(ui, |ui| {
-            ui.heading("ApexTrader — Chart de Velas");
+        ui.heading("ApexTrader — Chart de Velas");
             ui.separator();
 
             ui.horizontal_wrapped(|ui| {
                 ui.label(format!("Renderer: {}", self.renderer.name()));
-                ui.checkbox(&mut self.follow_latest, "Seguir última vela");
+                    ui.checkbox(&mut self.follow_latest, "Seguir última vela");
                 let mut lock_visible_range = self
                     .chart
                     .model()
@@ -143,14 +143,14 @@ impl eframe::App for ApexTraderApp {
                         let mut selected_mode = current_mode;
                         egui::ComboBox::from_id_salt("price-scale-auto-mode")
                             .selected_text(match selected_mode {
-                                CandlestickAutoscaleMode::HighLow => "Máximo/Mínimo (OHLC)",
+                    CandlestickAutoscaleMode::HighLow => "Máximo/Mínimo (OHLC)",
                                 CandlestickAutoscaleMode::Close => "Solo cierres",
                             })
                             .show_ui(ui, |ui| {
                                 ui.selectable_value(
                                     &mut selected_mode,
                                     CandlestickAutoscaleMode::HighLow,
-                                    "Máximo/Mínimo (OHLC)",
+                            "Máximo/Mínimo (OHLC)",
                                 );
                                 ui.selectable_value(
                                     &mut selected_mode,
@@ -196,7 +196,7 @@ impl eframe::App for ApexTraderApp {
                                     ui.selectable_value(
                                         &mut selected_scale_type,
                                         PriceScaleType::Logarithmic,
-                                        "Logarítmica",
+                                    "Logarítmica",
                                     );
                                 });
                                 ui.add_enabled_ui(initial_percentage_base.is_some(), |ui| {
@@ -237,8 +237,8 @@ impl eframe::App for ApexTraderApp {
                                 }
                                 if let Some(base) = latest_percentage_base
                                     && ui
-                                        .small_button("Último cierre")
-                                        .on_hover_text("Usar el cierre de la última vela cargada como base porcentual")
+                        .small_button("Último cierre")
+                        .on_hover_text("Usar el cierre de la última vela cargada como base porcentual")
                                         .clicked()
                                 {
                                     let _ = self
@@ -290,7 +290,7 @@ impl eframe::App for ApexTraderApp {
 
             });
 
-            egui::CollapsingHeader::new("Interacción")
+                        egui::CollapsingHeader::new("Interacción")
                 .default_open(false)
                 .show(ui, |ui| {
                     ui.horizontal_wrapped(|ui| {
@@ -471,13 +471,12 @@ impl eframe::App for ApexTraderApp {
                     .update_auto_range(min_price, max_price);
             }
 
-            self.chart.sync_viewport_from_model();
-            let viewport = self.chart.viewport();
+            let viewport = apex_chart::scene::ChartViewportSnapshot::new(*self.chart.model().horizontal_viewport(), *self.chart.model().vertical_viewport());
             let histogram_points = self.chart.histogram_points();
             let visible = self.chart.visible_indices(drawing_width);
 
             let mask =
-                self.calculate_invalidation_mask(viewport, crosshair_pos, data_revision, chart_rect);
+                self.calculate_invalidation_mask(&viewport, crosshair_pos, data_revision, chart_rect);
 
             let max_volume = if let Some(indices) = visible.as_ref() {
                 let visible_points = &histogram_points[indices.clone()];
@@ -488,7 +487,7 @@ impl eframe::App for ApexTraderApp {
             } else {
                 0.0
             };
-            let viewport_snapshot = *viewport;
+            let viewport_snapshot = viewport;
             let scene = ChartScene::from_model(
                 self.chart.model(),
                 self.chart.candlestick_series_id(),
@@ -503,7 +502,7 @@ impl eframe::App for ApexTraderApp {
                     ..Default::default()
                 },
             )
-            .expect("las series nativas del gráfico deben conservar sus identidades y tipos");
+                    .expect("las series nativas del grafico deben conservar sus identidades y tipos");
 
             if let Err(e) = self.renderer.draw(&painter, chart_rect, &scene) {
                 tracing::error!("Error renderizando chart: {}", e);
@@ -572,14 +571,14 @@ impl ApexTraderApp {
                 Ok(result) => {
                     if !result.is_clean() {
                         tracing::warn!(
-                            "Ingestión con {} rechazado(s) de {} punto(s) recibido(s) para {}",
+                            "Ingestion con {} rechazado(s) de {} punto(s) recibido(s) para {}",
                             result.rejected.len(),
                             result.total_received(),
                             result.symbol
                         );
                         for rejection in &result.rejected {
                             tracing::warn!(
-                                "  índice {} ({} ms): {}",
+                                "  indice {} ({} ms): {}",
                                 rejection.index,
                                 rejection.open_time_ms,
                                 rejection.reason
@@ -620,7 +619,7 @@ impl ApexTraderApp {
                                 self.load_state = LoadState::Error(error.to_string());
                             } else {
                                 self.realtime_error =
-                                    Some(format!("No se pudo reconciliar histórico: {error}"));
+                                    Some(format!("No se pudo reconciliar historico: {error}"));
                             }
                         }
                     }
@@ -632,7 +631,7 @@ impl ApexTraderApp {
                         self.load_state = LoadState::Error(error.to_string());
                     } else {
                         self.realtime_error =
-                            Some(format!("Falló la recuperación histórica: {error}"));
+                            Some(format!("Fallo la recuperacion historica: {error}"));
                     }
                     tracing::error!("No se pudieron cargar datos de mercado: {error}");
                 }
@@ -658,7 +657,7 @@ impl ApexTraderApp {
             }
             for update in batch.updates {
                 if let Err(error) = update.validate_symbol(&self.active_symbol) {
-                    tracing::error!("Se descartó una actualización realtime: {error}");
+                    tracing::error!("Se descarto una actualizacion realtime: {error}");
                     continue;
                 }
                 if self.pending_gap.is_none()
@@ -676,7 +675,7 @@ impl ApexTraderApp {
                     })
                 {
                     tracing::warn!(
-                        "Detectado gap histórico para {}: {}..={} ms",
+                        "Detectado gap historico para {}: {}..={} ms",
                         self.active_symbol,
                         gap.from_ms,
                         gap.to_ms
@@ -692,20 +691,20 @@ impl ApexTraderApp {
                             .update_last_paired_points(points.candlestick, points.histogram)
                         {
                             tracing::error!(
-                                "No se pudo aplicar la actualización realtime: {error}"
+                                "No se pudo aplicar la actualizacion realtime: {error}"
                             );
                         } else {
                             self.follow_latest_pending |= self.chart.len() > previous_count;
                             if candle_closed {
                                 tracing::debug!(
-                                    "Realtime cerró vela {} en {} ms",
+                                    "Realtime cerro vela {} en {} ms",
                                     update.candle.symbol,
                                     update.candle.open_time_ms
                                 );
                             }
                         }
                     }
-                    Err(error) => tracing::error!("Actualización realtime inválida: {error}"),
+                    Err(error) => tracing::error!("Actualizacion realtime invalida: {error}"),
                 }
             }
             ctx.request_repaint_after(REALTIME_POLL_INTERVAL);
@@ -714,7 +713,7 @@ impl ApexTraderApp {
 
     fn calculate_invalidation_mask(
         &self,
-        viewport: &Viewport,
+        viewport: &apex_chart::scene::ChartViewportSnapshot,
         crosshair_pos: Option<ScreenPoint>,
         data_revision: u64,
         rect: egui::Rect,
@@ -770,7 +769,7 @@ impl ApexTraderApp {
 
         let chart = ChartState::new();
 
-        let symbol = Symbol::from_str("BTC/USDT").expect("símbolo válido");
+        let symbol = Symbol::from_str("BTC/USDT").expect("simbolo valido");
         let price_tick_size = price_tick_size_for_symbol(&symbol);
         let to_ms = latest_closed_candle_open_time(DEFAULT_INTERVAL_MS);
         let from_ms = to_ms.saturating_sub((DEFAULT_HISTORY_CANDLES - 1) * DEFAULT_INTERVAL_MS);
@@ -908,13 +907,13 @@ fn load_symbol_into_chart(
         Ok(result) => {
             if !result.is_clean() {
                 tracing::warn!(
-                    "Ingestión con {} rechazado(s) de {} punto(s) recibido(s) para {}",
+                    "Ingestion con {} rechazado(s) de {} punto(s) recibido(s) para {}",
                     result.rejected.len(),
                     result.total_received(),
                     result.symbol
                 );
                 for r in &result.rejected {
-                    tracing::warn!("  índice {} ({} ms): {}", r.index, r.open_time_ms, r.reason);
+                    tracing::warn!("  indice {} ({} ms): {}", r.index, r.open_time_ms, r.reason);
                 }
             }
 
@@ -926,12 +925,14 @@ fn load_symbol_into_chart(
             );
 
             if let Some(range) = price_range_from_data_points(chart) {
-                let point_count = chart.len();
-                let screen_width = 1920.0;
-                let screen_height = 1080.0;
                 chart
-                    .viewport_mut()
-                    .auto_scale(range, point_count, screen_width, screen_height);
+                    .model_mut()
+                    .vertical_viewport_mut()
+                    .set_auto_scale(true);
+                chart.model_mut().vertical_viewport_mut().update_auto_range(
+                    range.min().value().to_string().parse().unwrap_or_default(),
+                    range.max().value().to_string().parse().unwrap_or_default(),
+                );
             }
 
             LoadState::Loaded { count: chart.len() }
@@ -939,7 +940,7 @@ fn load_symbol_into_chart(
         Err(e) => {
             tracing::error!("No se pudieron cargar datos de mercado: {e}");
             tracing::warn!(
-                "ChartState vaciado: no se publicarán datos sintéticos tras un fallo de carga"
+                "ChartState vaciado: no se publicaran datos sinteticos tras un fallo de carga"
             );
             LoadState::Error(e.to_string())
         }
@@ -948,7 +949,7 @@ fn load_symbol_into_chart(
 
 fn reject_invalid_symbol(chart: &mut ChartState, error: MarketError) -> LoadState {
     chart.clear();
-    LoadState::Error(format!("Símbolo inválido: {error}"))
+    LoadState::Error(format!("Simbolo invalido: {error}"))
 }
 
 fn refresh_price_scale_type_for_data(chart: &mut ChartState) {
@@ -992,10 +993,10 @@ fn price_range_from_data_points(chart: &ChartState) -> Option<PriceRange> {
         max_price = max_price.max(p.high());
     }
 
-    let min = Price::new(Decimal::from_f64(min_price).expect("precio mínimo convertible"))
-        .expect("precio mínimo válido");
-    let max = Price::new(Decimal::from_f64(max_price).expect("precio máximo convertible"))
-        .expect("precio máximo válido");
+    let min = Price::new(Decimal::from_f64(min_price).expect("precio minimo convertible"))
+        .expect("precio minimo valido");
+    let max = Price::new(Decimal::from_f64(max_price).expect("precio maximo convertible"))
+        .expect("precio maximo valido");
 
     PriceRange::new(min, max).ok()
 }
@@ -1065,11 +1066,11 @@ mod load_failure_tests {
             .upsert_paired_points(points.candlestick, points.histogram)
             .unwrap();
 
-        let error = Symbol::from_str("BTCUSDT").expect_err("símbolo inválido");
+        let error = Symbol::from_str("BTCUSDT").expect_err("simbolo invalido");
         let state = reject_invalid_symbol(&mut chart, error);
 
         assert!(
-            matches!(state, LoadState::Error(message) if message.starts_with("Símbolo inválido:"))
+            matches!(state, LoadState::Error(message) if message.starts_with("Simbolo invalido:"))
         );
         assert!(chart.is_empty());
     }
@@ -1077,7 +1078,7 @@ mod load_failure_tests {
     #[test]
     fn failed_market_load_does_not_publish_synthetic_data() {
         let mut chart = ChartState::new();
-        let symbol = Symbol::from_str("BTC/USDT").expect("símbolo válido");
+        let symbol = Symbol::from_str("BTC/USDT").expect("simbolo valido");
 
         let state =
             load_symbol_into_chart(&mut chart, &FailingMarketDataProvider, symbol, 0, 60_000);

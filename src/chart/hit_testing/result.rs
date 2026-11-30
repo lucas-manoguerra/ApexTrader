@@ -1,11 +1,11 @@
 use crate::chart::layout::ChartLayout;
 use crate::domain::transforms::screen_y_to_price;
-use crate::domain::viewport::Viewport;
 use apex_chart::coordinates::DataPoint;
+use apex_chart::scene::ChartViewportSnapshot;
 
 #[derive(Debug, Clone, Copy)]
 pub struct HitTestContext<'a> {
-    pub viewport: &'a Viewport,
+    pub viewport: &'a ChartViewportSnapshot,
     pub layout: &'a ChartLayout,
     pub screen_x: f64,
     pub screen_y: f64,
@@ -16,7 +16,7 @@ pub struct HitTestContext<'a> {
 
 impl<'a> HitTestContext<'a> {
     pub fn new(
-        viewport: &'a Viewport,
+        viewport: &'a ChartViewportSnapshot,
         layout: &'a ChartLayout,
         screen_x: f64,
         screen_y: f64,
@@ -80,10 +80,11 @@ impl<'a> HitTestContext<'a> {
 mod tests {
     use super::*;
 
-    fn make_viewport() -> Viewport {
-        let mut v = Viewport::new();
-        v.set_zoom(2.0, 2.0);
-        v
+    fn make_viewport() -> ChartViewportSnapshot {
+        let horizontal = apex_chart::horizontal_viewport::HorizontalViewport::new();
+        let mut vertical = apex_chart::vertical_viewport::VerticalViewport::new();
+        vertical.set_zoom_preserving_auto_scale(2.0);
+        ChartViewportSnapshot::new(horizontal, vertical)
     }
 
     fn make_layout() -> ChartLayout {

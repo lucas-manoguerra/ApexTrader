@@ -14,7 +14,7 @@ use std::str::FromStr;
 
 fn valid_symbol() -> impl Strategy<Value = Symbol> {
     ("[A-Z]{1,5}", "[A-Z]{1,5}").prop_map(|(base, quote)| {
-        Symbol::from_str(&format!("{}/{}", base, quote)).expect("símbolo generado es válido")
+        Symbol::from_str(&format!("{}/{}", base, quote)).expect("generated symbol is valid")
     })
 }
 
@@ -52,7 +52,7 @@ fn valid_market_candle() -> impl Strategy<Value = MarketCandle> {
 proptest! {
     #[test]
     fn prop_market_candle_is_valid(candle in valid_market_candle()) {
-        assert!(candle.is_valid(), "MarketCandle debe ser válido: {:?}", candle);
+        assert!(candle.is_valid(), "MarketCandle must be valid: {:?}", candle);
     }
 }
 
@@ -60,7 +60,7 @@ proptest! {
     #[test]
     fn prop_market_candle_to_domain_candle(candle in valid_market_candle()) {
         let domain = candle.to_domain_candle()
-            .expect("MarketCandle válido debe convertirse a domain::Candle");
+        .expect("valid MarketCandle must convert to domain::Candle");
         assert!((domain.open() - candle.open).abs() < f64::EPSILON);
         assert!((domain.high() - candle.high).abs() < f64::EPSILON);
         assert!((domain.low() - candle.low).abs() < f64::EPSILON);
@@ -105,7 +105,7 @@ proptest! {
             candle.open_time_ms = timestamp;
             candle.close_time_ms = timestamp + 60_000;
             expected.insert(timestamp, candle.close);
-            let points = adapt_market_candle(&candle).expect("MarketCandle válida debe adaptarse a las series");
+    let points = adapt_market_candle(&candle).expect("valid MarketCandle must adapt to the series");
             candlesticks.push(points.candlestick);
             histograms.push(points.histogram);
         }
@@ -113,7 +113,7 @@ proptest! {
         let mut chart = ChartState::new();
         chart
             .merge_paired_points(candlesticks, histograms)
-            .expect("ChartState debe aceptar pares válidos");
+        .expect("ChartState must accept valid pairs");
 
         let expected_timestamps: Vec<i64> = expected.keys().copied().collect();
         prop_assert_eq!(chart.len(), expected.len());
@@ -141,7 +141,7 @@ proptest! {
 #[test]
 fn test_carga_end_to_end_btc_usdt() {
     let provider = MockMarketDataProvider::new(50000.0);
-    let symbol = Symbol::from_str("BTC/USDT").expect("símbolo válido");
+    let symbol = Symbol::from_str("BTC/USDT").expect("valid symbol");
 
     let result =
         LoadCandles::execute(&provider, symbol, 0, 300_000).expect("velas BTC/USDT cargadas");
@@ -164,25 +164,22 @@ fn test_carga_end_to_end_btc_usdt() {
     }
     let min = Price::new(Decimal::from_f64(min_price).unwrap()).unwrap();
     let max = Price::new(Decimal::from_f64(max_price).unwrap()).unwrap();
-    let range = PriceRange::new(min, max).expect("rango de precios válido");
+    let range = PriceRange::new(min, max).expect("valid price range");
 
-    let candle_count = chart.len();
-    chart
-        .viewport_mut()
-        .auto_scale(range, candle_count, 1920.0, 1080.0);
-
-    assert!(chart.viewport().zoom_y() > 0.0, "zoom_y debe ser positivo");
-    assert!(
-        chart.viewport().zoom_y().is_finite(),
-        "zoom_y debe ser finito"
+    chart.model_mut().vertical_viewport_mut().update_auto_range(
+        range.min().value().to_string().parse().unwrap_or_default(),
+        range.max().value().to_string().parse().unwrap_or_default(),
     );
+
+    assert!(chart.model().zoom_y() > 0.0, "zoom_y debe ser positivo");
+    assert!(chart.model().zoom_y().is_finite(), "zoom_y debe ser finito");
 }
 
 #[test]
 fn test_cambiar_simbolo_no_acumula_velas() {
     let provider = MockMarketDataProvider::new(50000.0);
-    let symbol1 = Symbol::from_str("BTC/USDT").expect("símbolo válido");
-    let symbol2 = Symbol::from_str("ETH/USDT").expect("símbolo válido");
+    let symbol1 = Symbol::from_str("BTC/USDT").expect("valid symbol");
+    let symbol2 = Symbol::from_str("ETH/USDT").expect("valid symbol");
 
     let result1 = LoadCandles::execute(&provider, symbol1, 0, 60_000).expect("velas BTC cargadas");
     let count1 = result1.candlesticks.len();
@@ -204,6 +201,6 @@ fn test_cambiar_simbolo_no_acumula_velas() {
     assert_ne!(
         chart.len(),
         count1 + result2.candlesticks.len(),
-        "los puntos de datos del símbolo anterior no deben acumularse"
+        "data points from the previous symbol must not accumulate"
     );
 }

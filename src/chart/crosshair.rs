@@ -1,5 +1,5 @@
 use crate::chart::layout::ChartLayout;
-use crate::domain::viewport::Viewport;
+use apex_chart::scene::ChartViewportSnapshot;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum CrosshairMode {
@@ -14,8 +14,6 @@ pub enum CrosshairMode {
 #[derive(Debug, Clone, Copy)]
 pub struct CrosshairUpdateParams<'a> {
     pub layout: &'a ChartLayout,
-    pub price_range: f64,
-    pub center_price: f64,
     pub candle_count: usize,
 }
 
@@ -46,7 +44,7 @@ impl Crosshair {
         cursor_x: f64,
         cursor_y: f64,
         params: CrosshairUpdateParams<'_>,
-        viewport: &Viewport,
+        viewport: &ChartViewportSnapshot,
     ) {
         let layout = params.layout;
         if !layout.is_valid() || !layout.plot.is_valid() {
@@ -58,8 +56,6 @@ impl Crosshair {
         let plot_top = layout.plot.top;
         let plot_width = layout.plot.width();
         let plot_height = layout.plot.height();
-        let price_range = params.price_range;
-        let center_price = params.center_price;
         let candle_count = params.candle_count;
 
         if candle_count == 0 {
@@ -86,8 +82,7 @@ impl Crosshair {
         self.index = index.clamp(0.0, candle_count as f64 - 1.0) as usize;
 
         self.price = viewport
-            .screen_y_to_price_value(rel_y, plot_height, price_range, center_price)
-            .or_else(|| viewport.scale_value_to_price(center_price))
+            .price_at_coordinate(rel_y, 0.0, plot_height)
             .unwrap_or_default();
     }
 
@@ -114,11 +109,15 @@ impl Default for Crosshair {
 mod tests {
     use super::*;
     use crate::domain::candle::Candle;
+    use apex_chart::horizontal_viewport::HorizontalViewport;
+    use apex_chart::vertical_viewport::VerticalViewport;
 
-    fn make_viewport() -> Viewport {
-        let mut v = Viewport::new();
-        v.set_zoom(2.0, 2.0);
-        v
+    fn make_viewport() -> ChartViewportSnapshot {
+        let mut horizontal = HorizontalViewport::new();
+        horizontal.set_bar_spacing(40.0);
+        let mut vertical = VerticalViewport::new();
+        vertical.update_auto_range(49_950.0, 50_050.0);
+        ChartViewportSnapshot::new(horizontal, vertical)
     }
 
     fn make_layout() -> ChartLayout {
@@ -141,8 +140,6 @@ mod tests {
 
         let params = CrosshairUpdateParams {
             layout: &layout,
-            price_range: 100.0,
-            center_price: 50000.0,
             candle_count: 100,
         };
         ch.update(0.0, 500.0, params, &viewport);
@@ -161,8 +158,6 @@ mod tests {
         let cy = layout.plot.top + layout.plot.height() / 2.0;
         let params = CrosshairUpdateParams {
             layout: &layout,
-            price_range: 100.0,
-            center_price: 50000.0,
             candle_count: 0,
         };
 
@@ -182,8 +177,6 @@ mod tests {
         let cy = layout.plot.top + layout.plot.height() / 2.0;
         let params = CrosshairUpdateParams {
             layout: &layout,
-            price_range: 100.0,
-            center_price: 50000.0,
             candle_count: 100,
         };
         ch.update(cx, cy, params, &viewport);
@@ -203,8 +196,6 @@ mod tests {
         let cy = layout.plot.top + layout.plot.height() / 2.0;
         let params = CrosshairUpdateParams {
             layout: &layout,
-            price_range: 100.0,
-            center_price: 50000.0,
             candle_count: 100,
         };
         ch.update(cx, cy, params, &viewport);
@@ -239,7 +230,7 @@ mod tests {
 
     #[test]
     fn candle_is_pure_domain() {
-        let c = Candle::new(100.0, 105.0, 99.0, 103.0, 1000.0).expect("vela válida");
+        let c = Candle::new(100.0, 105.0, 99.0, 103.0, 1000.0).expect("valid candle");
         assert_eq!(c.open(), 100.0);
     }
 }

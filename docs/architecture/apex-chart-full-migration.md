@@ -4,8 +4,8 @@
 Complete the extraction of `apex-chart` as a reusable, framework-independent Rust charting library. The application should become an adapter: it owns market/application workflows and the egui/wgpu integration, while chart semantics and interaction behavior live in `apex-chart`.
 
 ## Completion criteria
-- [ ] Move interaction controller and gesture state into `apex-chart`; preserve pan, anchored zoom, axis drag/reset, scroll, lock/auto-scale/inversion, and candle-bound clamping behavior.
-- [ ] Move chart state/configuration ownership into `ChartModel`; remove duplicated legacy `Viewport` state and synchronization bridges.
+- [x] Move interaction controller and gesture state into `apex-chart`; preserve pan, anchored zoom, axis drag/reset, scroll, lock/auto-scale/inversion, and candle-bound clamping behavior.
+- [x] Move chart state/configuration ownership into `ChartModel`; remove duplicated legacy `Viewport` state and synchronization bridges.
 - [ ] Move remaining chart-domain types and transformations needed by chart consumers into the core, without importing application/domain modules.
 - [ ] Move layout, visible-range, crosshair, hit-testing, and coordinate semantics into core APIs where they are chart behavior rather than UI policy.
 - [ ] Make the egui/wgpu renderer a thin backend adapter consuming core scene/geometry; keep GPU resource management and egui primitives outside the core.
@@ -18,3 +18,17 @@ Complete the extraction of `apex-chart` as a reusable, framework-independent Rus
 
 ## Work strategy
 All implementation commits stay on this branch and this single pull request. Prefer coherent internal commits, but do not split the migration into follow-up PRs. Do not remove behavior or weaken tests/CI/protections to make the migration pass.
+
+## Progress (2026-11-30)
+
+- The native `InteractionController` now operates directly on `ChartModel`; the intermediate generic target trait and adapter were removed.
+- `ChartState` no longer stores a second `Viewport`, and its model synchronization/interaction bridges were removed.
+- All ten egui input callsites dispatch events against `chart.model_mut()`.
+- Desktop invalidation snapshots, hit-test contexts, crosshair coordinate conversion, and renderer tests now consume `ChartViewportSnapshot` or the native horizontal/vertical viewport types.
+- Validation on the remote Windows checkout: `cargo test --workspace --locked` passed (194 core unit tests, 201 application unit tests, all integration tests and doc tests); `cargo clippy --workspace --all-targets --locked -- -D warnings`, formatting, architecture checks, and changed-file comment policy passed.
+
+### Remaining migration work
+
+- Move layout, visible-range, hit-testing, crosshair, and other chart behavior into the core crate where appropriate; the application still owns some of these types.
+- Port the legacy viewport/controller integration tests to native viewport/model APIs, then remove `src/domain/viewport.rs` and the test-only legacy controller implementation.
+- Finish the renderer adapter boundary, public API documentation/examples, and benchmark scaffolding review before declaring migration complete.
