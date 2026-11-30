@@ -327,6 +327,30 @@ mod tests {
     }
 
     #[test]
+    fn compatibility_interactions_start_from_and_commit_to_the_native_viewport() {
+        let mut chart = ChartState::new();
+        let (candles, volumes) = (0..20)
+            .map(|index| pair(index * 60_000, 100.0 + index as f64, 20.0))
+            .unzip();
+        chart.replace_paired_points(candles, volumes).unwrap();
+
+        assert!(chart.center_on_time(10 * 60_000, 800.0));
+        let native_offset = chart.model().horizontal_viewport().right_offset();
+        assert_ne!(native_offset, chart.viewport().right_offset());
+
+        chart.apply_interaction(|viewport| {
+            assert_eq!(viewport.right_offset(), native_offset);
+            viewport.set_right_offset(native_offset + 2.0);
+        });
+
+        assert_eq!(
+            chart.model().horizontal_viewport().right_offset(),
+            native_offset + 2.0
+        );
+        assert_eq!(chart.viewport().right_offset(), native_offset + 2.0);
+    }
+
+    #[test]
     fn compatibility_viewport_syncs_into_the_native_chart_model() {
         let mut chart = ChartState::new();
         chart.viewport_mut().set_zoom_x(0.75);
