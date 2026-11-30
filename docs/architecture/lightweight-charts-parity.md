@@ -63,6 +63,27 @@ Browser DOM/container management, HTML/CSS widgets, React/Vue/Web Components wra
 
 ApexTrader-only features (trading, order placement, indicators, exchange connectivity, symbol search, workspace persistence) are not part of upstream parity. They may be implemented as external extensions and must not leak into the core.
 
+## 2.4 Initial ApexChart coverage audit
+
+This is a source-structure audit of the merged main baseline, not a claim of behavioral parity. Status is deliberately conservative.
+
+| v5.3.0 capability family | Current evidence in ApexChart | Initial status |
+|---|---|---|
+| Public chart/pane/series API facade | ChartModel and public Rust model types exist; no equivalent full ChartApi/PaneApi/SeriesApi facade or full lifecycle/event surface | Missing |
+| Data layer | TimePoint, TimeScale, SeriesCollection, typed candlestick and histogram containers exist; no complete shared DataLayer/update response pipeline | Partial |
+| Built-in series | CandlestickSeries and HistogramSeries exist; no native Line, Area, Baseline, Bar or CustomSeries implementations | Partial |
+| Horizontal scales | TimeScale, HorizontalViewport and LogicalRange exist; no complete public ITimeScaleApi/custom behavior/options/yield-curve contract | Partial |
+| Price scales | PriceScale and PriceScaleCollection exist; full modes, options, formatting, axis integration and price-line API require audit/implementation | Partial |
+| Panes | ChartLayout/PaneRect geometry exists; no pane model/identity/lifecycle/PaneApi or independent pane composition | Missing |
+| Interaction | Framework-neutral events/controller and hit testing exist; v5.3 crosshair modes, full event payloads, gesture parity and primitive hit ordering remain | Partial |
+| Scene/rendering | ChartScene, RenderLayer and neutral candle/volume geometry exist; full renderer coverage for every series/plugin and a complete native wgpu backend remain | Partial |
+| Plugins/primitives | No general pane/series primitive runtime or v5.3 first-party plugin implementations in the crate | Missing |
+| Formatters/localization | No complete time/date/price/volume formatter and localization subsystem | Missing |
+| Options/configuration | InteractionOptions exists; complete chart/series/scale option types, defaults, patch/reset semantics and validation remain | Missing |
+| Options chart/yield curve chart | No matching chart modes or horizontal behavior implementations | Missing |
+| Compatibility fixtures | Existing Rust unit/property/integration tests cover parts of current behavior; no full v5.3.0 differential/visual suite | Partial |
+
+The current source inventory therefore confirms substantial work remains. Do not upgrade a family to Verified until its public contract, behavior and regression evidence are present.
 ## 3. Architecture principles
 
 1. **Single ownership:** one authoritative owner for every data set, scale, pane, interaction state, and resource.
