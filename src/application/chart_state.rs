@@ -14,6 +14,7 @@ const HISTOGRAM_SERIES_ID: SeriesId = SeriesId::new(2);
 pub struct ChartState {
     model: ChartModel,
     data_revision: u64,
+    localization: apex_chart::LocalizationOptions,
 }
 
 impl ChartState {
@@ -28,7 +29,16 @@ impl ChartState {
         Self {
             model,
             data_revision: 0,
+            localization: apex_chart::LocalizationOptions::default(),
         }
+    }
+
+    pub fn localization_options(&self) -> &apex_chart::LocalizationOptions {
+        &self.localization
+    }
+
+    pub fn set_localization_options(&mut self, options: apex_chart::LocalizationOptions) {
+        self.localization = options;
     }
 
     pub fn model(&self) -> &ChartModel {
@@ -296,6 +306,17 @@ mod tests {
             .unzip();
         chart.replace_paired_points(candles, volumes).unwrap();
         assert_eq!(chart.visible_indices(800.0), Some(0..=9));
+    }
+
+    #[test]
+    fn chart_state_owns_and_updates_localization_options() {
+        let mut chart = ChartState::new();
+        assert_eq!(chart.localization_options().locale, "en-US");
+        chart.set_localization_options(apex_chart::LocalizationOptions {
+            locale: "es-AR".to_owned(),
+            ..apex_chart::LocalizationOptions::default()
+        });
+        assert_eq!(chart.localization_options().locale, "es-AR");
     }
 
     #[test]

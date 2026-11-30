@@ -480,7 +480,9 @@ impl ChartRenderer for EguiPainterChartRenderer {
             return Ok(());
         }
 
-        let overlay_layer = scene.build_overlay_layer(&layout);
+        let overlay_layer = scene
+            .build_configured_overlay_layer(&layout)
+            .map_err(|error| RendererError::LocalizationFailed(error.to_string()))?;
         draw_chart_surfaces(
             painter,
             &overlay_layer.surfaces,
@@ -973,6 +975,7 @@ mod tests {
                 level: InvalidationReason::Full,
             },
             series_style: Default::default(),
+            localization: apex_chart::LocalizationOptions::default(),
         };
         let mut renderer = EguiPainterChartRenderer::new();
         let context = egui::Context::default();

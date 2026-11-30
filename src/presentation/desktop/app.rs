@@ -499,6 +499,7 @@ impl eframe::App for ApexTraderApp {
                     crosshair_pos,
                     invalidation_mask: mask,
                     max_volume: Some(max_volume),
+                    localization: self.chart.localization_options().clone(),
                     ..Default::default()
                 },
             )
