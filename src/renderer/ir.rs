@@ -1,20 +1,7 @@
 use crate::chart::layout::{ChartLayout, Rect};
-use crate::domain::transforms::ScreenPoint;
-use crate::domain::viewport::Viewport;
-use apex_chart::histogram::HistogramPoint;
-use apex_chart::rendering::{CandleRender, VolumeBarRender};
-use apex_chart::scene::{CrosshairRender, InvalidationMask, PriceAxisLabel, TimeAxisLabel};
-use apex_chart::series::CandlestickPoint;
-use apex_chart::series_rendering::{SeriesRenderContext, build_series_render_data};
+use apex_chart::coordinates::ScreenPoint;
 
-#[derive(Debug, Clone, Default)]
-pub struct RenderLayer {
-    pub candles: Vec<CandleRender>,
-    pub volume_bars: Vec<VolumeBarRender>,
-    pub price_axis_labels: Vec<PriceAxisLabel>,
-    pub time_axis_labels: Vec<TimeAxisLabel>,
-    pub crosshair: Option<CrosshairRender>,
-}
+use apex_chart::scene::{ChartScene, RenderLayer};
 
 #[derive(Debug, Clone)]
 pub struct RenderFrame {
@@ -35,7 +22,7 @@ impl RenderFrame {
     ) -> Self {
         let layout = ChartLayout::compute(width, height);
         let layers = if include_series && layout.is_valid() {
-            vec![build_series_layer(scene, &layout)]
+            vec![scene.build_series_layer(&layout)]
         } else {
             Vec::new()
         };
@@ -49,102 +36,12 @@ impl RenderFrame {
     }
 }
 
-#[derive(Debug, Clone)]
-pub struct ChartScene<'a> {
-    pub candlestick_points: &'a [CandlestickPoint],
-    pub histogram_points: &'a [HistogramPoint],
-    pub viewport: Viewport,
-    pub price_range: f64,
-    pub center_price: f64,
-    pub price_tick_size: f64,
-    pub max_volume: f64,
-    pub candle_count: usize,
-    pub screen_width: f64,
-    pub screen_height: f64,
-    pub crosshair_pos: Option<ScreenPoint>,
-    pub invalidation_mask: InvalidationMask,
-}
-
-impl<'a> ChartScene<'a> {
-    pub fn empty() -> Self {
-        Self {
-            candlestick_points: &[],
-            histogram_points: &[],
-            viewport: Viewport::new(),
-            price_range: 0.0,
-            center_price: 0.0,
-            price_tick_size: 0.01,
-            max_volume: 0.0,
-            candle_count: 0,
-            screen_width: 0.0,
-            screen_height: 0.0,
-            crosshair_pos: None,
-            invalidation_mask: InvalidationMask::none(),
-        }
-    }
-}
-
-impl<'a> Default for ChartScene<'a> {
-    fn default() -> Self {
-        Self::empty()
-    }
-}
-
-fn build_series_layer(scene: &ChartScene<'_>, layout: &ChartLayout) -> RenderLayer {
-    if scene.candlestick_points.is_empty()
-        || scene.histogram_points.len() != scene.candlestick_points.len()
-        || !scene.price_range.is_finite()
-        || scene.price_range <= 0.0
-        || !scene.center_price.is_finite()
-    {
-        return RenderLayer::default();
-    }
-
-    let plot_width = layout.plot_width();
-    let visible = scene
-        .viewport
-        .visible_range(scene.candle_count.checked_sub(1), plot_width);
-    if visible.is_empty() {
-        return RenderLayer::default();
-    }
-
-    let first_center_x = scene.viewport.logical_to_screen(
-        visible.first as f64,
-        scene.candle_count.checked_sub(1),
-        plot_width,
-    ) + layout.plot.left;
-    let (candles, volume_bars) = build_series_render_data(
-        scene.candlestick_points,
-        scene.histogram_points,
-        SeriesRenderContext {
-            visible_range: visible,
-            first_center_x,
-            bar_spacing: scene.viewport.candle_spacing(),
-            plot_top: layout.plot.top,
-            plot_height: layout.plot_height(),
-            volume_panel_height: layout.volume_panel.height(),
-            volume_panel_bottom: layout.volume_panel.bottom,
-            price_range: scene.price_range,
-            center_scale_value: scene.center_price,
-            zoom_y: scene.viewport.zoom_y(),
-            offset_y: scene.viewport.offset_y(),
-            price_scale_type: scene.viewport.price_scale_type(),
-            percentage_base: scene.viewport.price_scale_percentage_base(),
-            inverted: scene.viewport.price_scale_inverted(),
-            max_volume: scene.max_volume,
-        },
-    );
-
-    RenderLayer {
-        candles,
-        volume_bars,
-        ..RenderLayer::default()
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use apex_chart::histogram::HistogramPoint;
+    use apex_chart::scene::InvalidationMask;
+    use apex_chart::series::CandlestickPoint;
     use apex_chart::time_point::TimePoint;
 
     fn sample_scene<'a>(
@@ -154,7 +51,10 @@ mod tests {
         ChartScene {
             candlestick_points: candlesticks,
             histogram_points: histograms,
-            viewport: Viewport::new(),
+            viewport: apex_chart::scene::ChartViewportSnapshot::new(
+                apex_chart::horizontal_viewport::HorizontalViewport::new(),
+                apex_chart::vertical_viewport::VerticalViewport::new(),
+            ),
             price_range: 10.0,
             center_price: 102.0,
             price_tick_size: 0.01,
@@ -164,6 +64,7 @@ mod tests {
             screen_height: 400.0,
             crosshair_pos: None,
             invalidation_mask: InvalidationMask::none(),
+            series_style: Default::default(),
         }
     }
 
@@ -200,7 +101,7 @@ mod tests {
         ];
         let scene = sample_scene(&candles, &volumes);
         let layout = ChartLayout::compute(500.0, 400.0);
-        let layer = build_series_layer(&scene, &layout);
+        let layer = scene.build_series_layer(&layout);
         assert_eq!(layer.candles.len(), 2);
         assert_eq!(layer.volume_bars.len(), 2);
         assert_eq!(layer.candles[1].index, layer.volume_bars[1].index);
@@ -213,6 +114,6 @@ mod tests {
         let candles = [CandlestickPoint::new(time, 100.0, 105.0, 99.0, 103.0).unwrap()];
         let scene = sample_scene(&candles, &[]);
         let layout = ChartLayout::compute(500.0, 400.0);
-        assert!(build_series_layer(&scene, &layout).candles.is_empty());
+        assert!(scene.build_series_layer(&layout).candles.is_empty());
     }
 }

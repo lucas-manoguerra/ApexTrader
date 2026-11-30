@@ -34,6 +34,48 @@ impl ChartState {
         }
     }
 
+    pub fn sync_viewport_to_model(&mut self) {
+        self.viewport.sync_to_chart_model(&mut self.model);
+    }
+
+    pub fn sync_viewport_from_model(&mut self) {
+        self.viewport.sync_from_chart_model(&self.model);
+    }
+
+    pub fn model(&self) -> &ChartModel {
+        &self.model
+    }
+
+    pub fn model_mut(&mut self) -> &mut ChartModel {
+        &mut self.model
+    }
+
+    pub fn candlestick_autoscale_mode(&self) -> CandlestickAutoscaleMode {
+        self.model.candlestick_autoscale_mode()
+    }
+
+    pub fn set_candlestick_autoscale_mode(&mut self, mode: CandlestickAutoscaleMode) {
+        self.model.set_candlestick_autoscale_mode(mode);
+    }
+
+    pub fn zoom_step(&self) -> f64 {
+        self.model.zoom_step()
+    }
+
+    pub fn set_zoom_step(&mut self, value: f64) -> bool {
+        self.model.set_zoom_step(value)
+    }
+
+    pub fn apply_interaction<R>(&mut self, interaction: impl FnOnce(&mut Viewport) -> R) -> R {
+        let mut viewport = self.viewport;
+        viewport.sync_from_chart_model(&self.model);
+        let _ = viewport.set_zoom_step(self.model.zoom_step());
+        let result = interaction(&mut viewport);
+        viewport.sync_to_chart_model(&mut self.model);
+        self.viewport = viewport;
+        result
+    }
+
     pub fn candlestick_series_id(&self) -> SeriesId {
         CANDLESTICK_SERIES_ID
     }
@@ -183,7 +225,7 @@ impl ChartState {
             return false;
         };
         let last_logical_index = self.last_logical_index();
-        self.viewport
+        self.model
             .center_on_logical(logical_index, last_logical_index, screen_width)
     }
 
@@ -202,16 +244,25 @@ impl ChartState {
             return false;
         };
         let last_logical_index = self.last_logical_index();
-        self.viewport
-            .fit_logical_range(first, last, last_logical_index, screen_width)
+        let Some(range) = LogicalRange::new(first, last) else {
+            return false;
+        };
+        self.model
+            .fit_logical_range(range, last_logical_index, screen_width)
+    }
+
+    pub fn visible_indices(&self, screen_width: f64) -> Option<std::ops::RangeInclusive<usize>> {
+        self.model
+            .horizontal_viewport()
+            .visible_range(self.last_logical_index(), screen_width)?
+            .visible_indices(self.len())
     }
 
     pub fn visible_time_range(&self, screen_width: f64) -> Option<(i64, i64)> {
-        self.viewport.visible_time_range(
-            self.last_logical_index(),
-            screen_width,
-            self.model.series().time_scale(),
-        )
+        self.model
+            .horizontal_viewport()
+            .visible_range(self.last_logical_index(), screen_width)?
+            .to_strict_time_range(self.model.series().time_scale())
     }
 
     pub fn viewport(&self) -> &Viewport {
@@ -256,6 +307,25 @@ mod tests {
     }
 
     #[test]
+    fn native_autoscale_mode_and_visible_indices_are_exposed_by_chart_state() {
+        let mut chart = ChartState::new();
+        assert_eq!(
+            chart.candlestick_autoscale_mode(),
+            CandlestickAutoscaleMode::HighLow
+        );
+        chart.set_candlestick_autoscale_mode(CandlestickAutoscaleMode::Close);
+        assert_eq!(
+            chart.model().candlestick_autoscale_mode(),
+            CandlestickAutoscaleMode::Close
+        );
+        let (candles, volumes) = (0..10)
+            .map(|index| pair(index * 60_000, 100.0 + index as f64, 20.0))
+            .unzip();
+        chart.replace_paired_points(candles, volumes).unwrap();
+        assert_eq!(chart.visible_indices(800.0), Some(0..=9));
+    }
+
+    #[test]
     fn chart_state_owns_two_stable_typed_series() {
         let mut chart = ChartState::new();
         let candle_id = chart.candlestick_series_id();
@@ -267,6 +337,91 @@ mod tests {
         assert_eq!(chart.histogram_series_id(), histogram_id);
         assert!(chart.is_empty());
         assert!(chart.is_empty());
+    }
+
+    #[test]
+    fn time_navigation_mutates_the_native_model_viewport() {
+        let mut chart = ChartState::new();
+        let (first, last) = (0..10)
+            .map(|index| pair(index * 60_000, 100.0 + index as f64, 20.0))
+            .unzip();
+        chart.replace_paired_points(first, last).unwrap();
+
+        assert!(chart.center_on_time(5 * 60_000, 800.0));
+        let centered = chart
+            .model()
+            .horizontal_viewport()
+            .coordinate_to_logical(400.0, chart.last_logical_index(), 800.0)
+            .unwrap();
+        assert!((centered - 5.0).abs() < 1e-10);
+
+        assert!(chart.fit_time_range(2 * 60_000, 7 * 60_000, 800.0));
+        let visible = chart.visible_time_range(800.0).unwrap();
+        assert!(visible.0 <= 2 * 60_000);
+        assert!(visible.1 >= 7 * 60_000);
+    }
+
+    #[test]
+    fn mutable_model_access_changes_authoritative_viewport() {
+        let mut chart = ChartState::new();
+        assert!(
+            chart
+                .model_mut()
+                .horizontal_viewport_mut()
+                .set_bar_spacing(12.0)
+        );
+        assert_eq!(chart.model().horizontal_viewport().bar_spacing(), 12.0);
+    }
+
+    #[test]
+    fn compatibility_interactions_start_from_and_commit_to_the_native_viewport() {
+        let mut chart = ChartState::new();
+        let (candles, volumes) = (0..20)
+            .map(|index| pair(index * 60_000, 100.0 + index as f64, 20.0))
+            .unzip();
+        chart.replace_paired_points(candles, volumes).unwrap();
+
+        assert!(chart.center_on_time(10 * 60_000, 800.0));
+        let native_offset = chart.model().horizontal_viewport().right_offset();
+        assert_ne!(native_offset, chart.viewport().right_offset());
+
+        chart.apply_interaction(|viewport| {
+            assert_eq!(viewport.right_offset(), native_offset);
+            viewport.set_right_offset(native_offset + 2.0);
+        });
+
+        assert_eq!(
+            chart.model().horizontal_viewport().right_offset(),
+            native_offset + 2.0
+        );
+        assert_eq!(chart.viewport().right_offset(), native_offset + 2.0);
+    }
+
+    #[test]
+    fn zoom_step_is_owned_by_native_model_and_shared_with_compatibility_interactions() {
+        let mut chart = ChartState::new();
+        assert_eq!(chart.zoom_step(), 0.08);
+        assert!(!chart.set_zoom_step(0.0));
+        assert_eq!(chart.zoom_step(), 0.08);
+        assert!(chart.set_zoom_step(0.16));
+        assert_eq!(chart.model().zoom_step(), 0.16);
+        chart.apply_interaction(|viewport| assert_eq!(viewport.zoom_step(), 0.16));
+        assert_eq!(chart.zoom_step(), 0.16);
+    }
+
+    #[test]
+    fn compatibility_viewport_syncs_into_the_native_chart_model() {
+        let mut chart = ChartState::new();
+        chart.viewport_mut().set_zoom_x(0.75);
+        chart.viewport_mut().set_zoom_y(1.5);
+        chart.viewport_mut().set_offset_x(2.25);
+        chart.viewport_mut().set_offset_y(0.2);
+        chart.sync_viewport_to_model();
+
+        assert_eq!(chart.model().horizontal_viewport().bar_spacing(), 15.0);
+        assert_eq!(chart.model().horizontal_viewport().right_offset(), 2.25);
+        assert_eq!(chart.model().vertical_viewport().zoom(), 1.5);
+        assert_eq!(chart.model().vertical_viewport().offset(), 0.2);
     }
 
     #[test]
@@ -370,8 +525,10 @@ mod tests {
         assert!(chart.center_on_time(3_600_000, 500.0));
         assert!(
             (chart
-                .viewport()
-                .screen_to_logical(250.0, chart.last_logical_index(), 500.0)
+                .model()
+                .horizontal_viewport()
+                .coordinate_to_logical(250.0, chart.last_logical_index(), 500.0)
+                .unwrap()
                 - 2.0)
                 .abs()
                 < 1e-10

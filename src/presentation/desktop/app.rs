@@ -11,7 +11,7 @@ use crate::domain::price::Price;
 #[cfg(test)]
 use crate::domain::price_range::PriceRange;
 use crate::domain::transforms::ScreenPoint;
-use crate::domain::viewport::{PriceScaleMode, PriceScaleType, Viewport};
+use crate::domain::viewport::{PriceScaleType, Viewport};
 use crate::market::candle::MarketCandle;
 use crate::market::errors::MarketError;
 use crate::market::gap_recovery::{HistoricalGap, detect_gap};
@@ -21,6 +21,7 @@ use crate::presentation::input::egui::{self as input_egui, InputHandler};
 use crate::renderer::{
     ChartRenderer, ChartScene, InvalidationMask, InvalidationReason, create_renderer,
 };
+use apex_chart::autoscale::CandlestickAutoscaleMode;
 use eframe::egui;
 #[cfg(test)]
 use rust_decimal::Decimal;
@@ -102,7 +103,8 @@ impl eframe::App for ApexTraderApp {
                 ui.checkbox(&mut self.follow_latest, "Seguir última vela");
                 let mut lock_visible_range = self
                     .chart
-                    .viewport()
+                    .model()
+                    .horizontal_viewport()
                     .lock_visible_time_range_on_resize();
                 if ui
                     .checkbox(
@@ -112,7 +114,8 @@ impl eframe::App for ApexTraderApp {
                     .changed()
                 {
                     self.chart
-                        .viewport_mut()
+                        .model_mut()
+                        .horizontal_viewport_mut()
                         .set_lock_visible_time_range_on_resize(lock_visible_range);
                 }
             });
@@ -121,47 +124,46 @@ impl eframe::App for ApexTraderApp {
                 .default_open(true)
                 .show(ui, |ui| {
                     ui.horizontal_wrapped(|ui| {
-                        let mut auto_scale = self.chart.viewport().price_scale_auto();
+                        let mut auto_scale = self.chart.model().vertical_viewport().is_auto_scaled();
                         if ui.checkbox(&mut auto_scale, "Auto escala de precios").changed() {
-                            self.chart.viewport_mut().set_price_scale_auto(auto_scale);
+                            self.chart.model_mut().vertical_viewport_mut().set_auto_scale(auto_scale);
                         }
 
-                        let mut locked = self.chart.viewport().price_scale_locked();
+                        let mut locked = self.chart.model().vertical_viewport().is_locked();
                         if ui.checkbox(&mut locked, "Bloquear escala vertical").changed() {
-                            self.chart.viewport_mut().set_price_scale_locked(locked);
+                            self.chart.model_mut().vertical_viewport_mut().set_locked(locked);
                         }
 
-                        let mut inverted = self.chart.viewport().price_scale_inverted();
+                        let mut inverted = self.chart.model().vertical_viewport().is_inverted();
                         if ui.checkbox(&mut inverted, "Invertir escala de precios").changed() {
-                            self.chart.viewport_mut().set_price_scale_inverted(inverted);
+                            self.chart.model_mut().vertical_viewport_mut().set_inverted(inverted);
                         }
 
-                        let current_mode = self.chart.viewport().price_scale_mode();
+                        let current_mode = self.chart.candlestick_autoscale_mode();
                         let mut selected_mode = current_mode;
                         egui::ComboBox::from_id_salt("price-scale-auto-mode")
                             .selected_text(match selected_mode {
-                                PriceScaleMode::HighLow => "Máximo/Mínimo (OHLC)",
-                                PriceScaleMode::Close => "Solo cierres",
+                                CandlestickAutoscaleMode::HighLow => "Máximo/Mínimo (OHLC)",
+                                CandlestickAutoscaleMode::Close => "Solo cierres",
                             })
                             .show_ui(ui, |ui| {
                                 ui.selectable_value(
                                     &mut selected_mode,
-                                    PriceScaleMode::HighLow,
+                                    CandlestickAutoscaleMode::HighLow,
                                     "Máximo/Mínimo (OHLC)",
                                 );
                                 ui.selectable_value(
                                     &mut selected_mode,
-                                    PriceScaleMode::Close,
+                                    CandlestickAutoscaleMode::Close,
                                     "Solo cierres",
                                 );
                             });
                         if selected_mode != current_mode {
                             self.chart
-                                .viewport_mut()
-                                .set_price_scale_mode(selected_mode);
+                                .set_candlestick_autoscale_mode(selected_mode);
                         }
 
-                        let current_scale_type = self.chart.viewport().price_scale_type();
+                        let current_scale_type = self.chart.model().vertical_viewport().scale_type();
                         let mut selected_scale_type = current_scale_type;
                         let (logarithmic_supported, initial_percentage_base, latest_percentage_base) = {
                             let points = self.chart.candlestick_points();
@@ -206,17 +208,17 @@ impl eframe::App for ApexTraderApp {
                                 });
                             });
                         if selected_scale_type != current_scale_type {
-                            let viewport = self.chart.viewport_mut();
+                            let viewport = self.chart.model_mut().vertical_viewport_mut();
                             if selected_scale_type == PriceScaleType::Percentage
                                 && let Some(base) = initial_percentage_base
                             {
-                                let _ = viewport.set_price_scale_percentage_base(base);
+                                let _ = viewport.set_percentage_base(base);
                             }
-                            let _ = viewport.set_price_scale_type(selected_scale_type);
+                            let _ = viewport.set_scale_type(selected_scale_type);
                         }
 
                         if selected_scale_type == PriceScaleType::Percentage {
-                            let current_base = self.chart.viewport().price_scale_percentage_base();
+                            let current_base = self.chart.model().vertical_viewport().percentage_base();
                             ui.horizontal_wrapped(|ui| {
                                 if let Some(base) = current_base {
                                     ui.label(format!("Base porcentual: {base}"));
@@ -229,8 +231,9 @@ impl eframe::App for ApexTraderApp {
                                 {
                                     let _ = self
                                         .chart
-                                        .viewport_mut()
-                                        .set_price_scale_percentage_base(base);
+                                        .model_mut()
+                                        .vertical_viewport_mut()
+                                        .set_percentage_base(base);
                                 }
                                 if let Some(base) = latest_percentage_base
                                     && ui
@@ -240,15 +243,16 @@ impl eframe::App for ApexTraderApp {
                                 {
                                     let _ = self
                                         .chart
-                                        .viewport_mut()
-                                        .set_price_scale_percentage_base(base);
+                                        .model_mut()
+                                        .vertical_viewport_mut()
+                                        .set_percentage_base(base);
                                 }
                             });
                         }
                     });
 
                     ui.horizontal_wrapped(|ui| {
-                        let (top_margin, bottom_margin) = self.chart.viewport().price_scale_margins();
+                        let (top_margin, bottom_margin) = self.chart.model().vertical_viewport().margins();
                         let mut top_percent = top_margin * 100.0;
                         let mut bottom_percent = bottom_margin * 100.0;
 
@@ -271,12 +275,16 @@ impl eframe::App for ApexTraderApp {
                             .changed();
 
                         if ui.small_button("Restablecer 5%").clicked() {
-                            self.chart.viewport_mut().reset_price_scale_margins();
+                            let _ = self.chart.model_mut().vertical_viewport_mut().set_margins(
+                                apex_chart::vertical_viewport::VerticalViewport::DEFAULT_MARGIN,
+                                apex_chart::vertical_viewport::VerticalViewport::DEFAULT_MARGIN,
+                            );
                         } else if top_changed || bottom_changed {
                             let _ = self
                                 .chart
-                                .viewport_mut()
-                                .set_price_scale_margins(top_percent / 100.0, bottom_percent / 100.0);
+                                .model_mut()
+                                .vertical_viewport_mut()
+                                .set_margins(top_percent / 100.0, bottom_percent / 100.0);
                         }
                     });
 
@@ -287,8 +295,7 @@ impl eframe::App for ApexTraderApp {
                 .show(ui, |ui| {
                     ui.horizontal_wrapped(|ui| {
                         ui.label("Paso de zoom:");
-                        let viewport = self.chart.viewport_mut();
-                        let mut zoom_step = viewport.zoom_step();
+                        let mut zoom_step = self.chart.zoom_step();
                         let changed = ui
                             .add(
                                 egui::Slider::new(&mut zoom_step, 0.01..=0.50)
@@ -300,8 +307,8 @@ impl eframe::App for ApexTraderApp {
                         if ui.small_button("Restablecer 0.08").clicked() {
                             zoom_step = 0.08;
                         }
-                        if changed || zoom_step != viewport.zoom_step() {
-                            let _ = viewport.set_zoom_step(zoom_step);
+                        if changed || zoom_step != self.chart.zoom_step() {
+                            let _ = self.chart.set_zoom_step(zoom_step);
                         }
                     });
                     ui.small("0.08 es el valor predeterminado. Un valor mayor aumenta la intensidad del zoom.");
@@ -372,7 +379,7 @@ impl eframe::App for ApexTraderApp {
                         previous_rect.height() as f64,
                     );
                     let last_logical_index = self.chart.last_logical_index();
-                    self.chart.viewport_mut().resize_horizontal(
+                    self.chart.model_mut().resize_horizontal(
                         previous_layout.plot_width(),
                         chart_layout.plot_width(),
                         last_logical_index,
@@ -383,7 +390,7 @@ impl eframe::App for ApexTraderApp {
                 let logical_count = self.chart.len();
                 if logical_count > 0 {
                     self.chart
-                        .viewport_mut()
+                        .model_mut()
                         .fit_content(logical_count, chart_layout.plot_width());
                     self.fit_content_pending = false;
                 }
@@ -391,10 +398,13 @@ impl eframe::App for ApexTraderApp {
                 let point_count = self.chart.len();
                 if point_count > 1 && chart_layout.plot_width() > 0.0 {
                     let (was_at_right_edge, current_offset) = {
-                        let viewport = self.chart.viewport();
+                        let viewport = self.chart.model().horizontal_viewport();
                         let previous_last = (point_count - 2) as f64;
-                        let last_x = viewport
-                            .logical_to_screen(previous_last, point_count.checked_sub(1), chart_layout.plot_width());
+                        let last_x = viewport.logical_to_coordinate(
+                            previous_last,
+                            point_count.checked_sub(1),
+                            chart_layout.plot_width(),
+                        ).unwrap_or(f64::NAN);
                         (
                             last_x >= chart_layout.plot_width() * 0.8
                                 && last_x <= chart_layout.plot_width() * 1.05,
@@ -403,33 +413,26 @@ impl eframe::App for ApexTraderApp {
                     };
                     if was_at_right_edge {
                         self.chart
-                            .viewport_mut()
+                            .model_mut()
+                            .horizontal_viewport_mut()
                             .set_right_offset(current_offset + 1.0);
                     }
                 }
             }
             self.follow_latest_pending = false;
 
-            let pre_input_scale_range = {
-                let pre_input_count = self.chart.len();
-                let pre_input_visible = self
-                    .chart
-                    .viewport()
-                    .visible_range(pre_input_count.checked_sub(1), chart_layout.plot_width());
-                if pre_input_visible.is_empty() {
-                    None
-                } else {
-                    self.chart.calculate_visible_price_range(
-                        pre_input_visible.first,
-                        pre_input_visible.last,
-                        self.chart.viewport().price_scale_mode(),
-                    )
-                }
-            };
+            let pre_input_scale_range = self.chart.visible_indices(chart_layout.plot_width()).and_then(|indices| {
+                self.chart.calculate_visible_price_range(
+                    *indices.start(),
+                    *indices.end(),
+                    self.chart.candlestick_autoscale_mode(),
+                )
+            });
             if let Some((min_price, max_price)) = pre_input_scale_range {
                 self.chart
-                    .viewport_mut()
-                    .update_auto_price_scale(min_price, max_price);
+                    .model_mut()
+                    .vertical_viewport_mut()
+                    .update_auto_range(min_price, max_price);
             }
 
             let interaction_rect = chart_rect;
@@ -448,72 +451,66 @@ impl eframe::App for ApexTraderApp {
             let drawing_width = chart_layout.plot_width();
             let drawing_height = chart_layout.plot_height();
             let logical_count = self.chart.len();
-            let visible_before_scale_update = self
-                .chart
-                .viewport()
-                .visible_range(logical_count.checked_sub(1), drawing_width);
+            let visible_before_scale_update = self.chart.visible_indices(drawing_width);
 
-            let auto_scale_range = if self.chart.viewport().price_scale_auto()
-                && !visible_before_scale_update.is_empty()
-            {
-                self.chart.calculate_visible_price_range(
-                    visible_before_scale_update.first,
-                    visible_before_scale_update.last,
-                    self.chart.viewport().price_scale_mode(),
-                )
+            let auto_scale_range = if self.chart.model().vertical_viewport().is_auto_scaled() {
+                visible_before_scale_update.as_ref().and_then(|indices| {
+                    self.chart.calculate_visible_price_range(
+                        *indices.start(),
+                        *indices.end(),
+                        self.chart.candlestick_autoscale_mode(),
+                    )
+                })
             } else {
                 None
             };
             if let Some((min_price, max_price)) = auto_scale_range {
                 self.chart
-                    .viewport_mut()
-                    .update_auto_price_scale(min_price, max_price);
+                    .model_mut()
+                    .vertical_viewport_mut()
+                    .update_auto_range(min_price, max_price);
             }
 
+            self.chart.sync_viewport_from_model();
             let viewport = self.chart.viewport();
-            let points = self.chart.candlestick_points();
             let histogram_points = self.chart.histogram_points();
-            let visible = viewport.visible_range(logical_count.checked_sub(1), drawing_width);
+            let visible = self.chart.visible_indices(drawing_width);
 
             let mask =
                 self.calculate_invalidation_mask(viewport, crosshair_pos, data_revision, chart_rect);
 
-            let max_volume = if visible.is_empty() {
-                0.0
-            } else {
-                let visible_points = &histogram_points[visible.first..=visible.last];
+            let max_volume = if let Some(indices) = visible.as_ref() {
+                let visible_points = &histogram_points[indices.clone()];
                 visible_points
                     .iter()
                     .map(|point| point.value())
                     .fold(0.0_f64, f64::max)
-            };
-            let (price_range, center_price) = if visible.is_empty() {
-                (0.0, 0.0)
             } else {
-                viewport.price_scale_reference()
+                0.0
             };
-
-            let scene = ChartScene {
-                candlestick_points: points,
-                histogram_points,
-                viewport: *viewport,
-                price_range,
-                center_price,
-                price_tick_size: self.price_tick_size,
-                max_volume,
-                candle_count: logical_count,
-                screen_width: drawing_width,
-                screen_height: drawing_height,
-                crosshair_pos,
-                invalidation_mask: mask,
-            };
+            let viewport_snapshot = *viewport;
+            let scene = ChartScene::from_model(
+                self.chart.model(),
+                self.chart.candlestick_series_id(),
+                self.chart.histogram_series_id(),
+                apex_chart::scene::ChartSceneConfig {
+                    price_tick_size: self.price_tick_size,
+                    screen_width: drawing_width,
+                    screen_height: drawing_height,
+                    crosshair_pos,
+                    invalidation_mask: mask,
+                    max_volume: Some(max_volume),
+                    ..Default::default()
+                },
+            )
+            .expect("las series nativas del gráfico deben conservar sus identidades y tipos");
 
             if let Err(e) = self.renderer.draw(&painter, chart_rect, &scene) {
                 tracing::error!("Error renderizando chart: {}", e);
                 ui.colored_label(egui::Color32::RED, format!("Error: {}", e));
             }
 
-            self.prev_viewport = Some(*viewport);
+            self.prev_viewport = Some(viewport_snapshot);
             self.prev_crosshair_pos = crosshair_pos;
             self.prev_data_revision = data_revision;
             self.prev_rect = Some(chart_rect);
@@ -521,10 +518,10 @@ impl eframe::App for ApexTraderApp {
             ui.horizontal_wrapped(|ui| {
                 ui.small(format!(
                     "Zoom X: {:.2}x | Zoom Y: {:.2}x | Offset: ({:.2}, {:.2})",
-                    viewport.zoom_x(),
-                    viewport.zoom_y(),
-                    viewport.right_offset(),
-                    viewport.offset_y()
+                    viewport_snapshot.zoom_x(),
+                    viewport_snapshot.zoom_y(),
+                    viewport_snapshot.right_offset(),
+                    viewport_snapshot.offset_y()
                 ));
                 ui.separator();
                 ui.small(format!(
@@ -533,7 +530,7 @@ impl eframe::App for ApexTraderApp {
                     self.realtime_connection_state
                         .map(RealtimeConnectionState::label)
                         .unwrap_or("inactivo"),
-                    points.len()
+                    logical_count
                 ));
                 if let Some(error) = &self.realtime_error {
                     ui.colored_label(egui::Color32::RED, format!("Realtime: {error}"));
@@ -958,20 +955,25 @@ fn refresh_price_scale_type_for_data(chart: &mut ChartState) {
     let points = chart.candlestick_points();
     let first_close = points.first().map(|point| point.close());
     let logarithmic_supported = points.iter().all(|point| point.low() > 0.0);
-    let scale_type = chart.viewport().price_scale_type();
+    let scale_type = chart.model().vertical_viewport().scale_type();
 
     if scale_type == PriceScaleType::Percentage {
         if let Some(base) = first_close.filter(|price| price.is_finite() && *price > 0.0) {
-            let _ = chart.viewport_mut().set_price_scale_percentage_base(base);
+            let _ = chart
+                .model_mut()
+                .vertical_viewport_mut()
+                .set_percentage_base(base);
         } else {
             let _ = chart
-                .viewport_mut()
-                .set_price_scale_type(PriceScaleType::Linear);
+                .model_mut()
+                .vertical_viewport_mut()
+                .set_scale_type(PriceScaleType::Linear);
         }
     } else if scale_type == PriceScaleType::Logarithmic && !logarithmic_supported {
         let _ = chart
-            .viewport_mut()
-            .set_price_scale_type(PriceScaleType::Linear);
+            .model_mut()
+            .vertical_viewport_mut()
+            .set_scale_type(PriceScaleType::Linear);
     }
 }
 

@@ -1,10 +1,15 @@
+#[cfg(test)]
 use crate::domain::chart::time_scale::TimeScale;
-use crate::domain::transforms::{self, ScreenPoint, screen_to_chart_point};
-use crate::domain::viewport::{PriceScaleType, Viewport};
+use crate::domain::transforms::ScreenPoint;
+#[cfg(test)]
+use crate::domain::viewport::PriceScaleType;
 use crate::errors::RendererError;
 use crate::renderer::{
     ChartGpuCallback, ChartRenderer, ChartScene, GpuVertex, RenderFrame, RenderLayer,
     build_geometry,
+};
+use apex_chart::scene::{
+    AxisTickMarkRender, CurrentPriceMarker, PriceAxisLabel, TimeAxisLabel, VolumeAxisLabel,
 };
 use eframe::egui;
 use std::sync::Arc;
@@ -49,119 +54,20 @@ impl Default for EguiPainterChartRenderer {
     }
 }
 
+#[cfg(test)]
 fn time_label_at_logical(
     candlestick_points: &[apex_chart::series::CandlestickPoint],
     logical_index: f64,
 ) -> String {
-    if candlestick_points.is_empty() || !logical_index.is_finite() {
-        return String::new();
-    }
-
-    let bounded_index = logical_index.clamp(0.0, (candlestick_points.len() - 1) as f64);
-    let left_index = bounded_index.floor() as usize;
-    let right_index = bounded_index.ceil() as usize;
-    let Some(left) = candlestick_points.get(left_index) else {
-        return String::new();
-    };
-
-    if left_index == right_index {
-        return TimeScale::format_time_point(left.time())
-            .trim_end_matches(" UTC")
-            .to_owned();
-    }
-
-    let Some(right) = candlestick_points.get(right_index) else {
-        return String::new();
-    };
-    let fraction = bounded_index - left_index as f64;
-    let start = left.time().open_time_ms() as i128;
-    let end = right.time().open_time_ms() as i128;
-    let timestamp = (start as f64 + (end - start) as f64 * fraction).round();
-
-    if !timestamp.is_finite() || timestamp < i64::MIN as f64 || timestamp > i64::MAX as f64 {
-        return String::new();
-    }
-
-    TimeScale::format_time_label(timestamp as i64)
-        .trim_end_matches(" UTC")
-        .to_owned()
+    TimeScale::format_logical_time_label(candlestick_points, logical_index)
 }
 
-fn nice_tick_step(range: f64, target_ticks: usize) -> f64 {
-    if !range.is_finite() || range <= 0.0 || target_ticks == 0 {
-        return 1.0;
-    }
-
-    let raw_step = range / target_ticks as f64;
-    if !raw_step.is_finite() || raw_step <= 0.0 {
-        return range;
-    }
-
-    let magnitude = 10.0f64.powi(raw_step.log10().floor() as i32);
-    if !magnitude.is_finite() || magnitude <= 0.0 {
-        return raw_step;
-    }
-
-    let residual = raw_step / magnitude;
-    if residual < 1.5 {
-        magnitude
-    } else if residual < 3.0 {
-        2.0 * magnitude
-    } else if residual < 7.0 {
-        5.0 * magnitude
-    } else {
-        10.0 * magnitude
-    }
-}
-
-fn decimal_places_for_increment(increment: f64) -> usize {
-    if !increment.is_finite() || increment <= 0.0 {
-        return 2;
-    }
-
-    for decimals in 0_i32..=12 {
-        let scale = 10.0_f64.powi(decimals);
-        let scaled = increment * scale;
-        if scaled.is_finite()
-            && (scaled - scaled.round()).abs() <= f64::EPSILON * scaled.abs().max(1.0) * 8.0
-        {
-            return decimals as usize;
-        }
-    }
-    12
-}
-
+#[cfg(test)]
 fn format_price_tick(value: f64, step: f64, minimum_tick: f64) -> String {
-    if !value.is_finite() {
-        return String::new();
-    }
-
-    let decimals = decimal_places_for_increment(step)
-        .max(decimal_places_for_increment(minimum_tick))
-        .clamp(2, 12);
-    format!("{:.*}", decimals, value)
+    apex_chart::axes::format_price_tick(value, step, minimum_tick)
 }
 
-fn aligned_price_tick_step(range: f64, target_ticks: usize, minimum_tick: f64) -> f64 {
-    let minimum_tick = if minimum_tick.is_finite() && minimum_tick > 0.0 {
-        minimum_tick
-    } else {
-        0.01
-    };
-    let nice_step = nice_tick_step(range, target_ticks);
-    if !nice_step.is_finite() || nice_step <= 0.0 {
-        return minimum_tick;
-    }
-
-    let multiples = (nice_step / minimum_tick).ceil().max(1.0);
-    let aligned = multiples * minimum_tick;
-    if aligned.is_finite() && aligned > 0.0 {
-        aligned
-    } else {
-        nice_step
-    }
-}
-
+#[cfg(test)]
 #[derive(Debug, Clone, Copy)]
 struct PriceAxisParams {
     center_price: f64,
@@ -174,571 +80,338 @@ struct PriceAxisParams {
     percentage_base: Option<f64>,
 }
 
-#[derive(Debug, Clone, Copy)]
-struct VolumeAxisParams {
-    max_volume: f64,
-}
-
+#[cfg(test)]
 struct TimeAxisParams<'a> {
-    viewport: &'a Viewport,
+    viewport: &'a apex_chart::scene::ChartViewportSnapshot,
     candlestick_points: &'a [apex_chart::series::CandlestickPoint],
     logical_count: usize,
 }
 
 #[derive(Debug, Clone, Copy)]
+#[cfg(test)]
 struct PriceTick {
     value: f64,
-    scale_value: f64,
     y: f64,
-    label_step: f64,
 }
 
 #[derive(Debug, Clone)]
+#[cfg(test)]
 struct TimeAxisTick {
     screen_x: f64,
     label: String,
 }
 
+#[cfg(test)]
 fn price_axis_label(
     value: f64,
     step: f64,
     minimum_tick: f64,
     scale_type: PriceScaleType,
 ) -> String {
-    match scale_type {
-        PriceScaleType::Percentage => format!("{value:+.2}%"),
-        PriceScaleType::Linear | PriceScaleType::Logarithmic => {
-            format_price_tick(value, step, minimum_tick)
-        }
-    }
+    apex_chart::axes::format_price_axis_label(value, step, minimum_tick, scale_type)
 }
 
+#[cfg(test)]
 fn price_axis_ticks(top: f64, bottom: f64, params: PriceAxisParams) -> Vec<PriceTick> {
-    let height = bottom - top;
-    if !height.is_finite()
-        || height <= 0.0
-        || !params.price_range.is_finite()
-        || params.price_range <= 0.0
-        || !params.center_price.is_finite()
-        || !params.offset_y.is_finite()
-        || !params.zoom_y.is_finite()
-        || params.zoom_y <= 0.0
-    {
-        return Vec::new();
-    }
-
-    let half_range_visible = params.price_range / (2.0 * params.zoom_y);
-    let visible_center = params.center_price + params.offset_y * params.price_range;
-    let min_visible = visible_center - half_range_visible;
-    let max_visible = visible_center + half_range_visible;
-    let target_ticks = ((height / 56.0).floor() as usize).clamp(4, 8);
-    let pixels_per_unit = height / params.price_range * params.zoom_y;
-    let direction = if params.inverted { -1.0 } else { 1.0 };
-    let y_for_scale_value =
-        |value: f64| top + height / 2.0 - (value - visible_center) * pixels_per_unit * direction;
-    let mut ticks = Vec::with_capacity(target_ticks + 2);
-
-    match params.scale_type {
-        PriceScaleType::Linear => {
-            let tick_step = aligned_price_tick_step(
-                max_visible - min_visible,
-                target_ticks,
-                params.minimum_tick,
-            );
-            if !tick_step.is_finite() || tick_step <= 0.0 {
-                return Vec::new();
-            }
-
-            let mut value = (min_visible / tick_step).ceil() * tick_step;
-            for _ in 0..(target_ticks + 4) {
-                if !value.is_finite() || value > max_visible + tick_step * 1e-9 {
-                    break;
-                }
-                ticks.push(PriceTick {
-                    value,
-                    scale_value: value,
-                    y: y_for_scale_value(value),
-                    label_step: tick_step,
-                });
-                value += tick_step;
-            }
-        }
-        PriceScaleType::Percentage => {
-            let tick_step = nice_tick_step(max_visible - min_visible, target_ticks);
-            if !tick_step.is_finite() || tick_step <= 0.0 {
-                return Vec::new();
-            }
-
-            let mut value = (min_visible / tick_step).ceil() * tick_step;
-            for _ in 0..(target_ticks + 4) {
-                if !value.is_finite() || value > max_visible + tick_step * 1e-9 {
-                    break;
-                }
-                ticks.push(PriceTick {
-                    value,
-                    scale_value: value,
-                    y: y_for_scale_value(value),
-                    label_step: tick_step,
-                });
-                value += tick_step;
-            }
-        }
-        PriceScaleType::Logarithmic => {
-            let Some(min_price) = params
-                .scale_type
-                .from_scale_value(min_visible, params.percentage_base)
-            else {
-                return Vec::new();
-            };
-            let Some(max_price) = params
-                .scale_type
-                .from_scale_value(max_visible, params.percentage_base)
-            else {
-                return Vec::new();
-            };
-            if min_price <= 0.0 || max_price <= min_price {
-                return Vec::new();
-            }
-
-            let first_decade = min_price.log10().floor() as i32 - 1;
-            let last_decade = max_price.log10().ceil() as i32 + 1;
-            let decade_count = (last_decade - first_decade + 1).max(1) as usize;
-            let decade_stride = decade_count.div_ceil(target_ticks.max(1)).max(1);
-            for exponent in (first_decade..=last_decade).step_by(decade_stride) {
-                let decade = 10.0_f64.powi(exponent);
-                if !decade.is_finite() || decade <= 0.0 {
-                    continue;
-                }
-                for multiplier in [1.0, 2.0, 5.0] {
-                    let price = decade * multiplier;
-                    let Some(scale_value) = params
-                        .scale_type
-                        .to_scale_value(price, params.percentage_base)
-                    else {
-                        continue;
-                    };
-                    if scale_value < min_visible - 1e-10 || scale_value > max_visible + 1e-10 {
-                        continue;
-                    }
-                    ticks.push(PriceTick {
-                        value: price,
-                        scale_value,
-                        y: y_for_scale_value(scale_value),
-                        label_step: params.minimum_tick,
-                    });
-                }
-            }
-            ticks.sort_by(|left, right| left.scale_value.total_cmp(&right.scale_value));
-        }
-    }
-
-    ticks
+    apex_chart::axes::price_axis_ticks(apex_chart::axes::PriceAxisConfig {
+        top,
+        bottom,
+        center_price: params.center_price,
+        offset: params.offset_y,
+        price_range: params.price_range,
+        zoom: params.zoom_y,
+        minimum_tick: params.minimum_tick,
+        scale_type: params.scale_type,
+        inverted: params.inverted,
+        percentage_base: params.percentage_base,
+    })
+    .into_iter()
+    .map(|tick| PriceTick {
+        value: tick.value,
+        y: tick.coordinate,
+    })
+    .collect()
 }
 
+#[cfg(test)]
 fn time_axis_ticks(left: f64, right: f64, params: &TimeAxisParams<'_>) -> Vec<TimeAxisTick> {
-    let width = right - left;
-    if !width.is_finite() || width <= 0.0 || params.logical_count == 0 {
-        return Vec::new();
-    }
-
-    let visible = params
-        .viewport
-        .visible_range(params.logical_count.checked_sub(1), width);
-    if visible.is_empty() {
-        return Vec::new();
-    }
-
-    let target_labels = ((width / 118.0).floor() as usize).clamp(2, 9);
-    let logical_span = visible.last.saturating_sub(visible.first).max(1);
-    let bar_step = nice_tick_step(logical_span as f64, target_labels.saturating_sub(1))
-        .round()
-        .clamp(1.0, usize::MAX as f64) as usize;
-
-    let base_interval_ms = params
-        .candlestick_points
-        .iter()
-        .find(|point| point.time().interval_ms() > 0)
-        .map(|point| point.time().interval_ms())
-        .unwrap_or(1);
-    let tick_interval_ms = base_interval_ms
-        .saturating_mul(bar_step.min(i64::MAX as usize) as i64)
-        .max(1);
-
-    let mut ticks = Vec::with_capacity(target_labels + 1);
-    let mut previous_bucket: Option<i64> = None;
-    let mut previous_tick_timestamp: Option<i64> = None;
-    let mut last_screen_x: Option<f64> = None;
-
-    for (index, point) in params.candlestick_points.iter().enumerate() {
-        if index > visible.last {
-            break;
-        }
-
-        let timestamp = point.timestamp_ms();
-        let bucket = timestamp.div_euclid(tick_interval_ms);
-        if index < visible.first {
-            previous_bucket = Some(bucket);
-            continue;
-        }
-        if previous_bucket == Some(bucket) {
-            continue;
-        }
-        previous_bucket = Some(bucket);
-
-        let screen_x = params.viewport.logical_to_screen(
-            index as f64,
-            params.logical_count.checked_sub(1),
-            width,
-        ) + left;
-        if screen_x < left + 4.0 || screen_x > right - 4.0 {
-            continue;
-        }
-
-        let label =
-            TimeScale::format_time_axis_label(timestamp, tick_interval_ms, previous_tick_timestamp);
-
-        let minimum_spacing = (label.chars().count() as f64 * 7.5 + 24.0).max(72.0);
-        if last_screen_x.is_some_and(|last| screen_x - last < minimum_spacing) {
-            continue;
-        }
-
-        ticks.push(TimeAxisTick { screen_x, label });
-        last_screen_x = Some(screen_x);
-        previous_tick_timestamp = Some(timestamp);
-    }
-
-    ticks
-}
-
-fn screen_rect(rect: crate::chart::layout::Rect, origin: ScreenPoint) -> egui::Rect {
-    egui::Rect::from_min_max(
-        egui::pos2((rect.left + origin.x) as f32, (rect.top + origin.y) as f32),
-        egui::pos2(
-            (rect.right + origin.x) as f32,
-            (rect.bottom + origin.y) as f32,
-        ),
+    apex_chart::axes::time_axis_ticks(
+        apex_chart::axes::TimeAxisConfig {
+            left,
+            right,
+            logical_count: params.logical_count,
+        },
+        params.viewport,
+        params.candlestick_points,
     )
+    .into_iter()
+    .map(|tick| TimeAxisTick {
+        screen_x: tick.coordinate,
+        label: tick.label,
+    })
+    .collect()
 }
 
 fn draw_chart_surfaces(
     painter: &egui::Painter,
-    layout: &crate::chart::layout::ChartLayout,
+    surfaces: &[apex_chart::scene::SurfaceRender],
+    dividers: &[apex_chart::scene::DividerRender],
     origin: ScreenPoint,
 ) {
-    let white = egui::Color32::from_rgb(255, 255, 255);
-    let panel = egui::Color32::from_rgb(249, 250, 252);
-    let volume = egui::Color32::from_rgb(252, 253, 255);
-    let divider = egui::Color32::from_rgb(220, 225, 232);
-
-    painter.rect_filled(
-        screen_rect(layout.full, origin),
-        egui::CornerRadius::ZERO,
-        white,
-    );
-    painter.rect_filled(
-        screen_rect(layout.volume_panel, origin),
-        egui::CornerRadius::ZERO,
-        volume,
-    );
-
-    let right_axis_background = egui::Rect::from_min_max(
-        egui::pos2(
-            (layout.price_axis_right.left + origin.x) as f32,
-            (layout.plot.top + origin.y) as f32,
-        ),
-        egui::pos2(
-            (layout.full.right + origin.x) as f32,
-            (layout.volume_panel.bottom + origin.y) as f32,
-        ),
-    );
-    painter.rect_filled(right_axis_background, egui::CornerRadius::ZERO, panel);
-    painter.rect_filled(
-        screen_rect(layout.time_axis, origin),
-        egui::CornerRadius::ZERO,
-        panel,
-    );
-
-    let plot_left = (layout.plot.left + origin.x) as f32;
-    let plot_right = (layout.plot.right + origin.x) as f32;
-    let plot_top = (layout.plot.top + origin.y) as f32;
-    let plot_bottom = (layout.plot.bottom + origin.y) as f32;
-    let volume_bottom = (layout.volume_panel.bottom + origin.y) as f32;
-    let full_right = (layout.full.right + origin.x) as f32;
-
-    painter.line_segment(
-        [
-            egui::pos2(plot_right, plot_top),
-            egui::pos2(plot_right, volume_bottom),
-        ],
-        egui::Stroke::new(1.0, divider),
-    );
-    painter.line_segment(
-        [
-            egui::pos2(plot_left, plot_bottom),
-            egui::pos2(full_right, plot_bottom),
-        ],
-        egui::Stroke::new(1.0, divider),
-    );
-    painter.line_segment(
-        [
-            egui::pos2(plot_left, volume_bottom),
-            egui::pos2(full_right, volume_bottom),
-        ],
-        egui::Stroke::new(1.0, divider),
-    );
+    for surface in surfaces {
+        let rect = egui::Rect::from_min_max(
+            egui::pos2(
+                surface.left + origin.x as f32,
+                surface.top + origin.y as f32,
+            ),
+            egui::pos2(
+                surface.right + origin.x as f32,
+                surface.bottom + origin.y as f32,
+            ),
+        );
+        let color = egui::Color32::from_rgba_unmultiplied(
+            surface.color.red,
+            surface.color.green,
+            surface.color.blue,
+            surface.color.alpha,
+        );
+        painter.rect_filled(rect, egui::CornerRadius::ZERO, color);
+    }
+    for divider in dividers {
+        let color = egui::Color32::from_rgba_unmultiplied(
+            divider.color.red,
+            divider.color.green,
+            divider.color.blue,
+            divider.color.alpha,
+        );
+        painter.line_segment(
+            [
+                egui::pos2(
+                    divider.start_x + origin.x as f32,
+                    divider.start_y + origin.y as f32,
+                ),
+                egui::pos2(
+                    divider.end_x + origin.x as f32,
+                    divider.end_y + origin.y as f32,
+                ),
+            ],
+            egui::Stroke::new(divider.width, color),
+        );
+    }
 }
 
 fn draw_grid(
     painter: &egui::Painter,
-    layout: &crate::chart::layout::ChartLayout,
+    lines: &[apex_chart::scene::GridLineRender],
     origin: ScreenPoint,
-    price_ticks: &[PriceTick],
-    time_ticks: &[TimeAxisTick],
 ) {
-    let grid = egui::Color32::from_rgb(232, 236, 242);
-    let stroke = egui::Stroke::new(1.0, grid);
-    let left = (layout.plot.left + origin.x) as f32;
-    let right = (layout.plot.right + origin.x) as f32;
-    let top = (layout.plot.top + origin.y) as f32;
-    let volume_bottom = (layout.volume_panel.bottom + origin.y) as f32;
-
-    for tick in price_ticks {
-        if tick.y >= layout.plot.top + origin.y && tick.y <= layout.plot.bottom + origin.y {
-            let y = tick.y as f32;
-            painter.line_segment([egui::pos2(left, y), egui::pos2(right, y)], stroke);
-        }
-    }
-
-    for tick in time_ticks {
-        let x = tick.screen_x as f32;
-        painter.line_segment([egui::pos2(x, top), egui::pos2(x, volume_bottom)], stroke);
+    for line in lines {
+        let color = egui::Color32::from_rgba_unmultiplied(
+            line.color.red,
+            line.color.green,
+            line.color.blue,
+            line.color.alpha,
+        );
+        painter.line_segment(
+            [
+                egui::pos2(
+                    line.start_x + origin.x as f32,
+                    line.start_y + origin.y as f32,
+                ),
+                egui::pos2(line.end_x + origin.x as f32, line.end_y + origin.y as f32),
+            ],
+            egui::Stroke::new(line.width, color),
+        );
     }
 }
 
 fn draw_price_axis(
     painter: &egui::Painter,
-    layout: &crate::chart::layout::ChartLayout,
     origin: ScreenPoint,
-    ticks: &[PriceTick],
-    minimum_tick: f64,
-    scale_type: PriceScaleType,
+    ticks: &[PriceAxisLabel],
+    tick_marks: &[AxisTickMarkRender],
     font_id: egui::FontId,
 ) {
-    let axis_left = (layout.price_axis_right.left + origin.x) as f32;
-    let plot_right = (layout.plot.right + origin.x) as f32;
-    let axis_text = egui::Color32::from_rgb(92, 101, 114);
-    let tick_stroke = egui::Stroke::new(1.0, egui::Color32::from_rgb(191, 198, 208));
-
-    for tick in ticks {
-        if tick.y < layout.plot.top + origin.y || tick.y > layout.plot.bottom + origin.y {
-            continue;
-        }
-        let y = tick.y as f32;
-        painter.line_segment(
-            [egui::pos2(plot_right, y), egui::pos2(plot_right + 5.0, y)],
-            tick_stroke,
+    for mark in tick_marks {
+        let color = egui::Color32::from_rgba_unmultiplied(
+            mark.color.red,
+            mark.color.green,
+            mark.color.blue,
+            mark.color.alpha,
         );
+        painter.line_segment(
+            [
+                egui::pos2(
+                    mark.start_x + origin.x as f32,
+                    mark.start_y + origin.y as f32,
+                ),
+                egui::pos2(mark.end_x + origin.x as f32, mark.end_y + origin.y as f32),
+            ],
+            egui::Stroke::new(mark.width, color),
+        );
+    }
+    for tick in ticks {
+        let y = tick.y + origin.y as f32;
         painter.text(
-            egui::pos2(axis_left + 9.0, y),
+            egui::pos2(tick.x + origin.x as f32, y),
             egui::Align2::LEFT_CENTER,
-            price_axis_label(tick.value, tick.label_step, minimum_tick, scale_type),
+            &tick.text,
             font_id.clone(),
-            axis_text,
+            egui::Color32::from_rgba_unmultiplied(
+                tick.color.red,
+                tick.color.green,
+                tick.color.blue,
+                tick.color.alpha,
+            ),
         );
     }
 }
 
 fn draw_volume_axis(
     painter: &egui::Painter,
-    layout: &crate::chart::layout::ChartLayout,
     origin: ScreenPoint,
-    params: VolumeAxisParams,
+    ticks: &[VolumeAxisLabel],
     font_id: egui::FontId,
 ) {
-    if !params.max_volume.is_finite() || params.max_volume <= 0.0 {
-        return;
-    }
-
-    let top = layout.volume_panel.top;
-    let bottom = layout.volume_panel.bottom;
-    let height = bottom - top;
-    let target_ticks = ((height / 22.0).floor() as usize).clamp(2, 4);
-    let tick_step = nice_tick_step(params.max_volume, target_ticks);
-    if !tick_step.is_finite() || tick_step <= 0.0 {
-        return;
-    }
-
-    let axis_left = (layout.price_axis_right.left + origin.x) as f32;
-    let axis_text = egui::Color32::from_rgb(112, 120, 132);
-    let mut tick = 0.0;
-    for _ in 0..(target_ticks + 2) {
-        if tick > params.max_volume + tick_step * 1e-9 {
-            break;
-        }
-        let fraction = tick / params.max_volume;
-        let y = bottom - fraction * height;
-        let y = (y + origin.y) as f32;
-        let label = if tick >= 1_000_000.0 {
-            format!("{:.1}M", tick / 1_000_000.0)
-        } else if tick >= 1_000.0 {
-            format!("{:.1}K", tick / 1_000.0)
-        } else {
-            format!("{:.0}", tick)
-        };
+    for tick in ticks {
+        let y = tick.y + origin.y as f32;
         painter.text(
-            egui::pos2(axis_left + 9.0, y),
+            egui::pos2(tick.x + origin.x as f32, y),
             egui::Align2::LEFT_CENTER,
-            label,
+            &tick.text,
             font_id.clone(),
-            axis_text,
+            egui::Color32::from_rgba_unmultiplied(
+                tick.color.red,
+                tick.color.green,
+                tick.color.blue,
+                tick.color.alpha,
+            ),
         );
-        tick += tick_step;
     }
 }
 
 fn draw_time_axis(
     painter: &egui::Painter,
-    layout: &crate::chart::layout::ChartLayout,
     origin: ScreenPoint,
-    ticks: &[TimeAxisTick],
+    ticks: &[TimeAxisLabel],
+    tick_marks: &[AxisTickMarkRender],
     font_id: egui::FontId,
 ) {
-    let axis_text = egui::Color32::from_rgb(92, 101, 114);
-    let axis_top = (layout.time_axis.top + origin.y) as f32;
-    for tick in ticks {
-        let x = tick.screen_x as f32;
-        painter.line_segment(
-            [egui::pos2(x, axis_top), egui::pos2(x, axis_top + 5.0)],
-            egui::Stroke::new(1.0, egui::Color32::from_rgb(191, 198, 208)),
+    for mark in tick_marks {
+        let color = egui::Color32::from_rgba_unmultiplied(
+            mark.color.red,
+            mark.color.green,
+            mark.color.blue,
+            mark.color.alpha,
         );
+        painter.line_segment(
+            [
+                egui::pos2(
+                    mark.start_x + origin.x as f32,
+                    mark.start_y + origin.y as f32,
+                ),
+                egui::pos2(mark.end_x + origin.x as f32, mark.end_y + origin.y as f32),
+            ],
+            egui::Stroke::new(mark.width, color),
+        );
+    }
+    for tick in ticks {
+        let x = tick.x + origin.x as f32;
         painter.text(
-            egui::pos2(x, axis_top + 7.0),
+            egui::pos2(x, tick.y + origin.y as f32),
             egui::Align2::CENTER_TOP,
-            tick.label.clone(),
+            tick.text.clone(),
             font_id.clone(),
-            axis_text,
+            egui::Color32::from_rgba_unmultiplied(
+                tick.color.red,
+                tick.color.green,
+                tick.color.blue,
+                tick.color.alpha,
+            ),
         );
     }
 }
 
 fn draw_current_price_marker(
     painter: &egui::Painter,
-    layout: &crate::chart::layout::ChartLayout,
     origin: ScreenPoint,
-    params: PriceAxisParams,
-    price: f64,
-    color: egui::Color32,
+    marker: &CurrentPriceMarker,
 ) {
-    if !price.is_finite() || params.price_range <= 0.0 || params.zoom_y <= 0.0 {
-        return;
-    }
-
-    let top = layout.plot.top;
-    let height = layout.plot_height();
-    let Some(scale_value) = params
-        .scale_type
-        .to_scale_value(price, params.percentage_base)
-    else {
-        return;
-    };
-    let relative_price = scale_value - params.center_price - params.offset_y * params.price_range;
-    let pixels_per_unit = height / params.price_range * params.zoom_y;
-    let direction = if params.inverted { -1.0 } else { 1.0 };
-    let y = top + height / 2.0 - relative_price * pixels_per_unit * direction;
-    if !y.is_finite() || y < top || y > layout.plot.bottom {
-        return;
-    }
-
-    let screen_y = (y + origin.y) as f32;
-    let left = (layout.plot.left + origin.x) as f32;
-    let right = (layout.plot.right + origin.x) as f32;
-    let axis_left = (layout.price_axis_right.left + origin.x) as f32;
-    let axis_right = (layout.price_axis_right.right + origin.x) as f32;
-    let marker_y = screen_y;
-
-    let line_color = egui::Color32::from_rgba_unmultiplied(color.r(), color.g(), color.b(), 150);
+    let screen_y = marker.y + origin.y as f32;
+    let left = marker.line_start_x + origin.x as f32;
+    let right = marker.line_end_x + origin.x as f32;
+    let color = egui::Color32::from_rgba_unmultiplied(
+        marker.color.red,
+        marker.color.green,
+        marker.color.blue,
+        marker.color.alpha,
+    );
+    let line_color = egui::Color32::from_rgba_unmultiplied(
+        marker.line_color.red,
+        marker.line_color.green,
+        marker.line_color.blue,
+        marker.line_color.alpha,
+    );
     painter.line_segment(
         [egui::pos2(left, screen_y), egui::pos2(right, screen_y)],
-        egui::Stroke::new(1.0, line_color),
+        egui::Stroke::new(marker.line_width, line_color),
     );
-
     let marker_rect = egui::Rect::from_min_max(
-        egui::pos2(axis_left + 1.0, marker_y - 9.0),
-        egui::pos2(axis_right - 1.0, marker_y + 9.0),
+        egui::pos2(
+            marker.axis_marker_left + origin.x as f32,
+            marker.axis_marker_top + origin.y as f32,
+        ),
+        egui::pos2(
+            marker.axis_marker_right + origin.x as f32,
+            marker.axis_marker_bottom + origin.y as f32,
+        ),
     );
-    painter.rect_filled(marker_rect, egui::CornerRadius::same(2), color);
+    painter.rect_filled(
+        marker_rect,
+        egui::CornerRadius::same(marker.marker_corner_radius),
+        color,
+    );
     painter.text(
         marker_rect.center(),
         egui::Align2::CENTER_CENTER,
-        price_axis_label(
-            if params.scale_type == PriceScaleType::Percentage {
-                scale_value
-            } else {
-                price
-            },
-            params.minimum_tick,
-            params.minimum_tick,
-            params.scale_type,
+        &marker.label,
+        egui::FontId::proportional(marker.label_font_size),
+        egui::Color32::from_rgba_unmultiplied(
+            marker.label_color.red,
+            marker.label_color.green,
+            marker.label_color.blue,
+            marker.label_color.alpha,
         ),
-        egui::FontId::proportional(11.0),
-        egui::Color32::WHITE,
     );
 }
 
 fn series_layer_shapes(layer: &RenderLayer, origin: ScreenPoint) -> Vec<egui::Shape> {
-    let mut shapes = Vec::with_capacity(layer.candles.len().saturating_mul(3));
-
-    for (candle, volume) in layer.candles.iter().zip(&layer.volume_bars) {
-        let color = egui::Color32::from_rgba_unmultiplied(
-            candle.color.red,
-            candle.color.green,
-            candle.color.blue,
-            candle.color.alpha,
-        );
-        let center_x = candle.center_x + origin.x as f32;
-        let origin_y = origin.y as f32;
-
-        shapes.push(egui::Shape::line_segment(
-            [
-                egui::pos2(center_x, candle.high_y + origin_y),
-                egui::pos2(center_x, candle.low_y + origin_y),
-            ],
-            egui::Stroke::new(1.0, color),
-        ));
-
-        let body_height = (candle.close_y - candle.open_y).abs().max(2.0);
-        let body_y = candle.open_y.min(candle.close_y) + origin_y;
-        let body_rect = egui::Rect::from_min_size(
-            egui::pos2(center_x - candle.body_width / 2.0, body_y),
-            egui::vec2(candle.body_width, body_height),
-        );
-        shapes.push(egui::Shape::rect_filled(
-            body_rect,
-            egui::CornerRadius::same(1),
-            color,
-        ));
-
-        let volume_color = egui::Color32::from_rgba_unmultiplied(
-            volume.color.red,
-            volume.color.green,
-            volume.color.blue,
-            volume.color.alpha,
-        );
-        let volume_rect = egui::Rect::from_min_size(
-            egui::pos2(
-                volume.center_x + origin.x as f32 - candle.body_width / 2.0,
-                volume.base_y + origin_y - volume.height,
-            ),
-            egui::vec2(candle.body_width, volume.height),
-        );
-        shapes.push(egui::Shape::rect_filled(
-            volume_rect,
-            egui::CornerRadius::ZERO,
-            volume_color,
-        ));
+    let geometry = build_geometry(&layer.candles, &layer.volume_bars);
+    if geometry.vertices.is_empty() {
+        return Vec::new();
     }
 
-    shapes
+    let mut mesh = egui::Mesh::default();
+    for triangle in geometry.vertices.as_chunks::<3>().0 {
+        let first = mesh.vertices.len() as u32;
+        for vertex in triangle {
+            mesh.colored_vertex(
+                egui::pos2(
+                    vertex.position[0] + origin.x as f32,
+                    vertex.position[1] + origin.y as f32,
+                ),
+                egui::Color32::from_rgba_unmultiplied(
+                    vertex.color.red,
+                    vertex.color.green,
+                    vertex.color.blue,
+                    vertex.color.alpha,
+                ),
+            );
+        }
+        mesh.add_triangle(first, first + 1, first + 2);
+    }
+
+    vec![egui::Shape::mesh(mesh)]
 }
 
 fn should_rebuild_series(cache_valid: bool, reason: crate::renderer::InvalidationReason) -> bool {
@@ -803,7 +476,6 @@ impl ChartRenderer for EguiPainterChartRenderer {
         let left = layout.plot.left + ox;
         let right = layout.plot.right + ox;
         let top = layout.plot.top + oy;
-        let bottom = layout.plot.bottom + oy;
         let volume_bottom = layout.volume_panel.bottom + oy;
         let drawing_width = layout.plot_width();
 
@@ -815,26 +487,14 @@ impl ChartRenderer for EguiPainterChartRenderer {
             return Ok(());
         }
 
-        let price_params = PriceAxisParams {
-            center_price: scene.center_price,
-            offset_y: scene.viewport.offset_y(),
-            price_range: scene.price_range,
-            zoom_y: scene.viewport.zoom_y(),
-            minimum_tick: scene.price_tick_size,
-            scale_type: scene.viewport.price_scale_type(),
-            inverted: scene.viewport.price_scale_inverted(),
-            percentage_base: scene.viewport.price_scale_percentage_base(),
-        };
-        let price_ticks = price_axis_ticks(top, bottom, price_params);
-        let time_params = TimeAxisParams {
-            viewport: &scene.viewport,
-            candlestick_points: scene.candlestick_points,
-            logical_count: scene.candle_count,
-        };
-        let time_ticks = time_axis_ticks(left, right, &time_params);
-
-        draw_chart_surfaces(painter, layout, frame.origin);
-        draw_grid(painter, layout, frame.origin, &price_ticks, &time_ticks);
+        let overlay_layer = scene.build_overlay_layer(layout);
+        draw_chart_surfaces(
+            painter,
+            &overlay_layer.surfaces,
+            &overlay_layer.dividers,
+            frame.origin,
+        );
+        draw_grid(painter, &overlay_layer.grid_lines, frame.origin);
 
         if rebuild_series {
             self.cached_series_layer = frame.layers.first().cloned().unwrap_or_default();
@@ -876,148 +536,119 @@ impl ChartRenderer for EguiPainterChartRenderer {
         }
 
         let font_id = egui::FontId::proportional(11.0);
-        let last_point = scene.candlestick_points.last();
-        let current_price = last_point.map(|point| {
-            let color = if point.close() >= point.open() {
-                egui::Color32::from_rgb(8, 153, 129)
-            } else {
-                egui::Color32::from_rgb(242, 54, 69)
-            };
-            (point.close(), color)
-        });
-
         draw_price_axis(
             painter,
-            layout,
             frame.origin,
-            &price_ticks,
-            price_params.minimum_tick,
-            price_params.scale_type,
+            &overlay_layer.price_axis_labels,
+            &overlay_layer.price_axis_tick_marks,
             font_id.clone(),
         );
-        if let Some((price, color)) = current_price {
-            draw_current_price_marker(painter, layout, frame.origin, price_params, price, color);
+        if let Some(marker) = overlay_layer.current_price_marker.as_ref() {
+            draw_current_price_marker(painter, frame.origin, marker);
         }
 
         draw_volume_axis(
             painter,
-            layout,
             frame.origin,
-            VolumeAxisParams {
-                max_volume: scene.max_volume,
-            },
+            &overlay_layer.volume_axis_labels,
             font_id.clone(),
         );
-        draw_time_axis(painter, layout, frame.origin, &time_ticks, font_id.clone());
+        draw_time_axis(
+            painter,
+            frame.origin,
+            &overlay_layer.time_axis_labels,
+            &overlay_layer.time_axis_tick_marks,
+            font_id.clone(),
+        );
 
-        if let Some(crosshair) = scene.crosshair_pos {
-            let chart_point = screen_to_chart_point(crosshair, layout.plot.left, layout.plot.top);
-            if chart_point.x >= 0.0
-                && chart_point.x <= layout.plot_width()
-                && chart_point.y >= 0.0
-                && chart_point.y <= layout.plot_height()
-            {
-                let crosshair_screen_x = crosshair.x + ox;
-                let crosshair_screen_y = crosshair.y + oy;
-                let crosshair_color = egui::Color32::from_rgb(104, 116, 132);
-                let crosshair_clip = egui::Rect::from_min_max(
-                    egui::pos2(left as f32, top as f32),
-                    egui::pos2(right as f32, volume_bottom as f32),
-                );
-                let crosshair_painter = painter.with_clip_rect(crosshair_clip);
-                crosshair_painter.line_segment(
-                    [
-                        egui::pos2(crosshair_screen_x as f32, top as f32),
-                        egui::pos2(crosshair_screen_x as f32, volume_bottom as f32),
-                    ],
-                    egui::Stroke::new(1.0, crosshair_color),
-                );
-                crosshair_painter.line_segment(
-                    [
-                        egui::pos2(left as f32, crosshair_screen_y as f32),
-                        egui::pos2(right as f32, crosshair_screen_y as f32),
-                    ],
-                    egui::Stroke::new(1.0, crosshair_color),
-                );
+        if let Some(crosshair) = overlay_layer.crosshair.as_ref() {
+            let crosshair_screen_x = crosshair.x + ox as f32;
+            let crosshair_screen_y = crosshair.y + oy as f32;
+            let crosshair_plot_left = crosshair.plot_left + ox as f32;
+            let crosshair_plot_right = crosshair.plot_right + ox as f32;
+            let crosshair_plot_top = crosshair.plot_top + oy as f32;
+            let crosshair_plot_bottom = crosshair.plot_bottom + oy as f32;
+            let crosshair_color = egui::Color32::from_rgba_unmultiplied(
+                crosshair.color.red,
+                crosshair.color.green,
+                crosshair.color.blue,
+                crosshair.color.alpha,
+            );
+            let crosshair_clip = egui::Rect::from_min_max(
+                egui::pos2(left as f32, top as f32),
+                egui::pos2(right as f32, volume_bottom as f32),
+            );
+            let crosshair_painter = painter.with_clip_rect(crosshair_clip);
+            crosshair_painter.line_segment(
+                [
+                    egui::pos2(crosshair_screen_x, crosshair_plot_top),
+                    egui::pos2(crosshair_screen_x, crosshair_plot_bottom),
+                ],
+                egui::Stroke::new(crosshair.line_width, crosshair_color),
+            );
+            crosshair_painter.line_segment(
+                [
+                    egui::pos2(crosshair_plot_left, crosshair_screen_y),
+                    egui::pos2(crosshair_plot_right, crosshair_screen_y),
+                ],
+                egui::Stroke::new(crosshair.line_width, crosshair_color),
+            );
 
-                let price_scale_value = transforms::screen_y_to_price(
-                    chart_point.y,
-                    layout.plot_height(),
-                    scene.price_range,
-                    scene.viewport.zoom_y(),
-                    scene.viewport.offset_y(),
-                    scene.center_price,
-                );
-                let price_at_cursor = scene
-                    .viewport
-                    .scale_value_to_price(price_scale_value)
-                    .unwrap_or_default();
-                let logical_at_cursor = scene.viewport.screen_to_logical(
-                    chart_point.x,
-                    scene.candle_count.checked_sub(1),
-                    layout.plot_width(),
-                );
-                let time_label = time_label_at_logical(scene.candlestick_points, logical_at_cursor);
+            let price_marker_rect = egui::Rect::from_min_max(
+                egui::pos2(
+                    crosshair.price_marker_left + ox as f32,
+                    crosshair.price_marker_top + oy as f32,
+                ),
+                egui::pos2(
+                    crosshair.price_marker_right + ox as f32,
+                    crosshair.price_marker_bottom + oy as f32,
+                ),
+            );
+            painter.rect_filled(
+                price_marker_rect,
+                egui::CornerRadius::same(crosshair.marker_corner_radius),
+                crosshair_color,
+            );
+            painter.text(
+                price_marker_rect.center(),
+                egui::Align2::CENTER_CENTER,
+                &crosshair.price_label,
+                egui::FontId::proportional(crosshair.label_font_size),
+                egui::Color32::from_rgba_unmultiplied(
+                    crosshair.label_color.red,
+                    crosshair.label_color.green,
+                    crosshair.label_color.blue,
+                    crosshair.label_color.alpha,
+                ),
+            );
 
-                let price_axis_left = (layout.price_axis_right.left + ox) as f32;
-                let price_axis_right = (layout.price_axis_right.right + ox) as f32;
-                let price_marker_rect = egui::Rect::from_min_max(
-                    egui::pos2(price_axis_left + 1.0, crosshair_screen_y as f32 - 9.0),
-                    egui::pos2(price_axis_right - 1.0, crosshair_screen_y as f32 + 9.0),
-                );
-                painter.rect_filled(
-                    price_marker_rect,
-                    egui::CornerRadius::same(2),
-                    egui::Color32::from_rgb(72, 84, 101),
-                );
-                painter.text(
-                    price_marker_rect.center(),
-                    egui::Align2::CENTER_CENTER,
-                    price_axis_label(
-                        if price_params.scale_type == PriceScaleType::Percentage {
-                            price_params
-                                .scale_type
-                                .to_scale_value(price_at_cursor, price_params.percentage_base)
-                                .unwrap_or_default()
-                        } else {
-                            price_at_cursor
-                        },
-                        scene.price_tick_size,
-                        scene.price_tick_size,
-                        price_params.scale_type,
-                    ),
-                    egui::FontId::proportional(11.0),
-                    egui::Color32::WHITE,
-                );
-
-                let time_axis_left = (layout.time_axis.left + ox) as f32;
-                let time_axis_right = (layout.time_axis.right + ox) as f32;
-                let time_axis_width = time_axis_right - time_axis_left;
-                let time_center = if time_axis_width >= 112.0 {
-                    (crosshair_screen_x as f32).clamp(time_axis_left + 56.0, time_axis_right - 56.0)
-                } else {
-                    (time_axis_left + time_axis_right) * 0.5
-                };
-                let time_marker_rect = egui::Rect::from_min_max(
-                    egui::pos2(time_center - 55.0, (layout.time_axis.top + oy + 3.0) as f32),
-                    egui::pos2(
-                        time_center + 55.0,
-                        (layout.time_axis.bottom + oy - 3.0) as f32,
-                    ),
-                );
-                painter.rect_filled(
-                    time_marker_rect,
-                    egui::CornerRadius::same(2),
-                    egui::Color32::from_rgb(72, 84, 101),
-                );
-                painter.text(
-                    time_marker_rect.center(),
-                    egui::Align2::CENTER_CENTER,
-                    time_label,
-                    egui::FontId::proportional(11.0),
-                    egui::Color32::WHITE,
-                );
-            }
+            let time_marker_rect = egui::Rect::from_min_max(
+                egui::pos2(
+                    crosshair.time_marker_left + ox as f32,
+                    crosshair.time_marker_top + oy as f32,
+                ),
+                egui::pos2(
+                    crosshair.time_marker_right + ox as f32,
+                    crosshair.time_marker_bottom + oy as f32,
+                ),
+            );
+            painter.rect_filled(
+                time_marker_rect,
+                egui::CornerRadius::same(crosshair.marker_corner_radius),
+                crosshair_color,
+            );
+            painter.text(
+                time_marker_rect.center(),
+                egui::Align2::CENTER_CENTER,
+                &crosshair.time_label,
+                egui::FontId::proportional(crosshair.label_font_size),
+                egui::Color32::from_rgba_unmultiplied(
+                    crosshair.label_color.red,
+                    crosshair.label_color.green,
+                    crosshair.label_color.blue,
+                    crosshair.label_color.alpha,
+                ),
+            );
         }
 
         tracing::debug!("Renderizado con glow completado correctamente");
@@ -1036,6 +667,7 @@ impl ChartRenderer for EguiPainterChartRenderer {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::domain::viewport::Viewport;
     use crate::renderer::InvalidationReason;
 
     #[test]
@@ -1053,7 +685,7 @@ mod tests {
         let ticks = price_axis_ticks(100.0, 300.0, params);
         let center = ticks
             .iter()
-            .find(|tick| (tick.scale_value - 100.0).abs() < 1e-9)
+            .find(|tick| (tick.value - 100.0).abs() < 1e-9)
             .expect("debe existir un tick en el precio central");
         assert!((center.y - 200.0).abs() < 1e-9);
     }
@@ -1074,11 +706,14 @@ mod tests {
 
         assert!(ticks.len() >= 4);
         assert!(ticks.iter().any(|tick| (tick.value - 10.0).abs() < 1e-9));
-        assert!(
-            ticks
-                .iter()
-                .all(|tick| { (tick.scale_value - tick.value.ln()).abs() < 1e-10 })
-        );
+        assert!(ticks.iter().all(|tick| {
+            (PriceScaleType::Logarithmic
+                .to_scale_value(tick.value, None)
+                .expect("precio positivo")
+                - tick.value.ln())
+            .abs()
+                < 1e-10
+        }));
     }
 
     #[test]
@@ -1140,8 +775,9 @@ mod tests {
         let points = minute_points(9 * 3_600_000, 60_000, 60);
         let mut viewport = Viewport::new();
         viewport.set_right_offset(-2.5);
+        let snapshot = viewport.render_snapshot();
         let params = TimeAxisParams {
-            viewport: &viewport,
+            viewport: &snapshot,
             candlestick_points: &points,
             logical_count: points.len(),
         };
@@ -1167,8 +803,9 @@ mod tests {
         let points = minute_points(DAY_MS - 10 * 60_000, 60_000, 30);
         let mut viewport = Viewport::new();
         viewport.set_offset_x(-14.5);
+        let snapshot = viewport.render_snapshot();
         let params = TimeAxisParams {
-            viewport: &viewport,
+            viewport: &snapshot,
             candlestick_points: &points,
             logical_count: points.len(),
         };
@@ -1189,8 +826,9 @@ mod tests {
 
         let mut viewport = Viewport::new();
         viewport.set_offset_x(-19.5);
+        let snapshot = viewport.render_snapshot();
         let params = TimeAxisParams {
-            viewport: &viewport,
+            viewport: &snapshot,
             candlestick_points: &points,
             logical_count: points.len(),
         };
@@ -1308,7 +946,6 @@ mod tests {
 
     #[test]
     fn each_visible_candle_generates_wick_body_and_volume_shapes() {
-        use crate::domain::viewport::Viewport;
         use apex_chart::histogram::HistogramPoint;
         use apex_chart::series::CandlestickPoint;
         use apex_chart::time_point::TimePoint;
@@ -1326,7 +963,10 @@ mod tests {
         let scene = ChartScene {
             candlestick_points: &candles,
             histogram_points: &volumes,
-            viewport: Viewport::new(),
+            viewport: apex_chart::scene::ChartViewportSnapshot::new(
+                apex_chart::horizontal_viewport::HorizontalViewport::new(),
+                apex_chart::vertical_viewport::VerticalViewport::new(),
+            ),
             price_range: 10.0,
             center_price: 102.0,
             price_tick_size: 0.01,
@@ -1338,6 +978,7 @@ mod tests {
             invalidation_mask: crate::renderer::InvalidationMask {
                 level: InvalidationReason::Full,
             },
+            series_style: Default::default(),
         };
         let mut renderer = EguiPainterChartRenderer::new();
         let context = egui::Context::default();
@@ -1354,7 +995,12 @@ mod tests {
         });
         output.textures_delta.clear();
 
-        assert_eq!(renderer.cached_series_shapes.len(), candles.len() * 3);
+        assert_eq!(renderer.cached_series_shapes.len(), 1);
+        let egui::Shape::Mesh(mesh) = &renderer.cached_series_shapes[0] else {
+            panic!("la geometría compartida debe convertirse en un único mesh egui");
+        };
+        assert_eq!(mesh.vertices.len(), candles.len() * 18);
+        assert_eq!(mesh.indices.len(), candles.len() * 18);
         assert!(renderer.series_cache_valid);
     }
 
