@@ -161,6 +161,84 @@ impl ChartModel {
     pub fn vertical_viewport_mut(&mut self) -> &mut VerticalViewport {
         &mut self.vertical_viewport
     }
+
+    /// Zooms both axes while preserving the data point beneath each screen anchor.
+    pub fn zoom_to_at(
+        &mut self,
+        horizontal_spacing: f64,
+        horizontal_anchor: f64,
+        vertical_zoom: f64,
+        vertical_anchor: f64,
+        last_logical_index: Option<usize>,
+        screen_width: f64,
+    ) -> (bool, bool) {
+        let horizontal_changed = self.horizontal_viewport.zoom_to_at(
+            horizontal_spacing,
+            horizontal_anchor,
+            last_logical_index,
+            screen_width,
+        );
+        let vertical_changed = self
+            .vertical_viewport
+            .zoom_to_at(vertical_zoom, vertical_anchor);
+        (horizontal_changed, vertical_changed)
+    }
+
+    /// Applies a pixel-space pan to the native time and price viewports.
+    pub fn pan_by_pixels(
+        &mut self,
+        delta_x: f64,
+        delta_y: f64,
+        screen_height: f64,
+    ) -> (bool, bool) {
+        (
+            self.horizontal_viewport.pan_by_pixels(delta_x),
+            self.vertical_viewport.pan_by_pixels(delta_y, screen_height),
+        )
+    }
+
+    pub fn center_on_logical(
+        &mut self,
+        logical_index: f64,
+        last_logical_index: Option<usize>,
+        screen_width: f64,
+    ) -> bool {
+        self.horizontal_viewport
+            .center_on_logical(logical_index, last_logical_index, screen_width)
+    }
+
+    pub fn fit_logical_range(
+        &mut self,
+        range: crate::logical_range::LogicalRange,
+        last_logical_index: Option<usize>,
+        screen_width: f64,
+    ) -> bool {
+        self.horizontal_viewport
+            .fit_logical_range(range, last_logical_index, screen_width)
+    }
+
+    pub fn fit_content(&mut self, logical_count: usize, screen_width: f64) -> bool {
+        self.horizontal_viewport
+            .fit_content(logical_count, screen_width)
+    }
+
+    pub fn reset_viewports(&mut self) {
+        self.horizontal_viewport.reset();
+        self.vertical_viewport.reset();
+    }
+
+    pub fn resize_horizontal(
+        &mut self,
+        previous_width: f64,
+        next_width: f64,
+        last_logical_index: Option<usize>,
+    ) -> bool {
+        self.horizontal_viewport.resize_on_container_change(
+            previous_width,
+            next_width,
+            last_logical_index,
+        )
+    }
 }
 
 #[cfg(test)]
@@ -265,5 +343,54 @@ mod tests {
             model.price_scales().scale_for_series(series_id),
             Some(scale_id)
         );
+    }
+
+    #[test]
+    fn native_model_zoom_preserves_both_axis_anchors() {
+        let mut model = ChartModel::new();
+        model.horizontal_viewport_mut().set_bar_spacing(8.0);
+        model.horizontal_viewport_mut().set_right_offset(3.5);
+        model.vertical_viewport_mut().set_reference(100.0, 50.0);
+        model.vertical_viewport_mut().set_auto_scale(false);
+        let logical_before = model
+            .horizontal_viewport()
+            .coordinate_to_logical(275.0, Some(100), 900.0)
+            .unwrap();
+        let price_before = model
+            .vertical_viewport()
+            .coordinate_to_value(0.3, 0.0, 1.0)
+            .unwrap();
+
+        let changed = model.zoom_to_at(16.0, 275.0, 2.0, 0.3, Some(100), 900.0);
+
+        assert_eq!(changed, (true, true));
+        let logical_after = model
+            .horizontal_viewport()
+            .coordinate_to_logical(275.0, Some(100), 900.0)
+            .unwrap();
+        let price_after = model
+            .vertical_viewport()
+            .coordinate_to_value(0.3, 0.0, 1.0)
+            .unwrap();
+        assert!((logical_before - logical_after).abs() < 1e-10);
+        assert!((price_before - price_after).abs() < 1e-10);
+    }
+
+    #[test]
+    fn native_model_pan_and_fit_operations_update_owned_viewports() {
+        let mut model = ChartModel::new();
+        assert_eq!(model.pan_by_pixels(40.0, 20.0, 400.0), (true, true));
+        assert!(model.horizontal_viewport().right_offset() < 0.0);
+        assert_ne!(model.vertical_viewport().offset(), 0.0);
+        assert!(model.fit_content(50, 1_000.0));
+        let visible = model
+            .horizontal_viewport()
+            .visible_range(Some(49), 1_000.0)
+            .unwrap();
+        assert!(visible.from() <= 0.0);
+        assert!(visible.to() >= 49.0);
+        model.reset_viewports();
+        assert_eq!(model.horizontal_viewport().bar_spacing(), 20.0);
+        assert!(model.vertical_viewport().is_auto_scaled());
     }
 }
