@@ -26,13 +26,27 @@ impl From<PriceScaleCollectionError> for ChartModelError {
     }
 }
 
-#[derive(Debug, Clone, Default, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct ChartModel {
     series: SeriesCollection,
     price_scales: PriceScaleCollection,
     horizontal_viewport: HorizontalViewport,
     vertical_viewport: VerticalViewport,
     candlestick_autoscale_mode: CandlestickAutoscaleMode,
+    zoom_step: f64,
+}
+
+impl Default for ChartModel {
+    fn default() -> Self {
+        Self {
+            series: SeriesCollection::default(),
+            price_scales: PriceScaleCollection::default(),
+            horizontal_viewport: HorizontalViewport::default(),
+            vertical_viewport: VerticalViewport::default(),
+            candlestick_autoscale_mode: CandlestickAutoscaleMode::default(),
+            zoom_step: 0.08,
+        }
+    }
 }
 
 impl ChartModel {
@@ -170,6 +184,18 @@ impl ChartModel {
 
     pub fn set_candlestick_autoscale_mode(&mut self, mode: CandlestickAutoscaleMode) {
         self.candlestick_autoscale_mode = mode;
+    }
+
+    pub fn zoom_step(&self) -> f64 {
+        self.zoom_step
+    }
+
+    pub fn set_zoom_step(&mut self, value: f64) -> bool {
+        if !value.is_finite() || !(0.01..=0.50).contains(&value) {
+            return false;
+        }
+        self.zoom_step = value;
+        true
     }
 
     pub fn zoom_to_at(

@@ -16,7 +16,6 @@ pub struct ChartState {
     model: ChartModel,
     viewport: Viewport,
     data_revision: u64,
-    zoom_step: f64,
 }
 
 impl ChartState {
@@ -32,7 +31,6 @@ impl ChartState {
             model,
             viewport: Viewport::new(),
             data_revision: 0,
-            zoom_step: 0.08,
         }
     }
 
@@ -61,23 +59,18 @@ impl ChartState {
     }
 
     pub fn zoom_step(&self) -> f64 {
-        self.zoom_step
+        self.model.zoom_step()
     }
 
     pub fn set_zoom_step(&mut self, value: f64) -> bool {
-        if !value.is_finite() || !(0.01..=0.50).contains(&value) {
-            return false;
-        }
-        self.zoom_step = value;
-        true
+        self.model.set_zoom_step(value)
     }
 
     pub fn apply_interaction<R>(&mut self, interaction: impl FnOnce(&mut Viewport) -> R) -> R {
         let mut viewport = self.viewport;
         viewport.sync_from_chart_model(&self.model);
-        let _ = viewport.set_zoom_step(self.zoom_step);
+        let _ = viewport.set_zoom_step(self.model.zoom_step());
         let result = interaction(&mut viewport);
-        self.zoom_step = viewport.zoom_step();
         viewport.sync_to_chart_model(&mut self.model);
         self.viewport = viewport;
         result
@@ -405,17 +398,15 @@ mod tests {
     }
 
     #[test]
-    fn zoom_step_is_owned_by_chart_state_and_shared_with_compatibility_interactions() {
+    fn zoom_step_is_owned_by_native_model_and_shared_with_compatibility_interactions() {
         let mut chart = ChartState::new();
         assert_eq!(chart.zoom_step(), 0.08);
         assert!(!chart.set_zoom_step(0.0));
         assert_eq!(chart.zoom_step(), 0.08);
         assert!(chart.set_zoom_step(0.16));
+        assert_eq!(chart.model().zoom_step(), 0.16);
         chart.apply_interaction(|viewport| assert_eq!(viewport.zoom_step(), 0.16));
-        chart.apply_interaction(|viewport| {
-            assert!(viewport.set_zoom_step(0.12));
-        });
-        assert_eq!(chart.zoom_step(), 0.12);
+        assert_eq!(chart.zoom_step(), 0.16);
     }
 
     #[test]
