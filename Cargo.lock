@@ -131,7 +131,6 @@ dependencies = [
  "apex-chart",
  "bytemuck",
  "bytemuck_derive",
- "criterion",
  "eframe",
  "egui",
  "pollster",

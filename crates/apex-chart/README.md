@@ -102,7 +102,7 @@ complete and a reproducible release-mode baseline is established. From the
 workspace root, the benchmark command is:
 
 ```sh
-cargo bench --bench chart_transform_benchmark
+cargo bench -p apex-chart --bench transforms
 cargo bench -p apex-chart --bench autoscale
 ```
 

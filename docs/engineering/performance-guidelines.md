@@ -26,13 +26,13 @@
 
 El repositorio mantiene benchmarks Criterion sobre las APIs nativas de `apex-chart`:
 
-- `benches/chart_transform_benchmark.rs`: conversiones de coordenadas con `HorizontalViewport` y `VerticalViewport`.
+- `crates/apex-chart/benches/transforms.rs`: conversiones de coordenadas con `HorizontalViewport` y `VerticalViewport`.
 - `crates/apex-chart/benches/autoscale.rs`: autoscale por escala y rango visible, con distintas cantidades de datos y fracciones visibles.
 
 Los dos targets compilan, pero todav?a no existe una l?nea base de rendimiento medida. Durante la migraci?n no ejecutes benchmarks ni afirmes mejoras de rendimiento. Una vez completada y validada la migraci?n, establec? una l?nea base reproducible en release con:
 
 ```sh
-cargo bench --bench chart_transform_benchmark
+cargo bench -p apex-chart --bench transforms
 cargo bench -p apex-chart --bench autoscale
 ```
 

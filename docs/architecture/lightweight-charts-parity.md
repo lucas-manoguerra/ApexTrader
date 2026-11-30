@@ -1,5 +1,8 @@
 # Hoja de ruta de paridad con Lightweight Charts 5.3
 
+> **Estado actual (2026-11-30):** la extracci?n funcional del chart est? implementada en `crates/apex-chart`; `ChartModel` es el owner ?nico, la interacci?n y el hit-testing son nativos, y egui/wgpu consumen escenas y geometr?a neutrales. La PR integral es [#159](https://github.com/lucas-manoguerra/ApexTrader/pull/159) y permanece Draft hasta completar CI. Este documento conserva el an?lisis y la hoja de ruta hist?rica de paridad; el estado actual de ownership y aceptaci?n se mantiene en [apex-chart-full-migration.md](apex-chart-full-migration.md).
+
+
 ## Propósito y alcance
 
 ApexTrader evolucionará hacia una reimplementación idiomática en Rust de los comportamientos y contratos observables relevantes de TradingView Lightweight Charts 5.3. La biblioteca de referencia define expectativas funcionales; no será una dependencia runtime y no se copiará su implementación TypeScript.
