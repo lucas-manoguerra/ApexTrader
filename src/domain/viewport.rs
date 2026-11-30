@@ -33,6 +33,11 @@ impl Viewport {
         *model.vertical_viewport_mut() = self.vertical;
     }
 
+    pub fn sync_from_chart_model(&mut self, model: &apex_chart::ChartModel) {
+        self.horizontal = *model.horizontal_viewport();
+        self.vertical = *model.vertical_viewport();
+    }
+
     pub fn new() -> Self {
         let mut horizontal = HorizontalViewport::new();
         horizontal.set_bar_spacing_limits(DEFAULT_BAR_SPACING * 0.1, DEFAULT_BAR_SPACING * 2.5);

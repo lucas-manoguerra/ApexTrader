@@ -42,9 +42,17 @@ impl ChartState {
         &self.model
     }
 
-    /// Grants controlled mutation access to the chart's authoritative native model.
     pub fn model_mut(&mut self) -> &mut ChartModel {
         &mut self.model
+    }
+
+    pub fn apply_interaction<R>(&mut self, interaction: impl FnOnce(&mut Viewport) -> R) -> R {
+        let mut viewport = self.viewport;
+        viewport.sync_from_chart_model(&self.model);
+        let result = interaction(&mut viewport);
+        viewport.sync_to_chart_model(&mut self.model);
+        self.viewport = viewport;
+        result
     }
 
     pub fn candlestick_series_id(&self) -> SeriesId {
