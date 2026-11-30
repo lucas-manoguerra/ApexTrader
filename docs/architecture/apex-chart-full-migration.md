@@ -10,7 +10,7 @@ Complete the extraction of `apex-chart` as a reusable, framework-independent Rus
 - [x] Move layout, visible-range, crosshair, hit-testing, and coordinate semantics into core APIs where they are chart behavior rather than UI policy.
 - [x] Make the egui/wgpu renderer a thin backend adapter consuming core scene/geometry; keep GPU resource management and egui primitives outside the core.
 - [x] Migrate every application and presentation callsite to the native model/controller APIs; remove obsolete compatibility modules and dead code.
-- [ ] Publish a stable, documented public API and examples for constructing a model, feeding series data, handling events, building scenes, and rendering through an adapter.
+- [x] Publish a stable, documented public API and examples for constructing a model, feeding series data, handling events, building scenes, and rendering through an adapter.
 - [x] Enforce dependency boundaries in CI: core must not depend on egui, eframe, wgpu, application crates/modules, or application domain types.
 - [x] Preserve and expand behavioral/property tests for transforms, gestures, autoscale, hit testing, layout, and rendering geometry.
 - [x] Keep Criterion scaffolding and benchmark instructions ready; do not tune performance or claim benchmark wins until migration is complete.
@@ -39,4 +39,5 @@ All implementation commits stay on this branch and this single pull request. Pre
 - Integration tests now exercise native coordinate conversion, viewport auto-scale, cursor-anchored zoom, panning, visible ranges, and candle bounds without importing application-domain viewport types.
 - Removed the remaining `src/chart` and `src/domain/chart` re-export facades; app, input, and renderer consumers now import layout, interaction, time-scale, and time-point APIs directly from `apex-chart`.
 - Removed the application-only `RenderFrame` intermediate representation. The egui adapter now computes the core `ChartLayout` and consumes `ChartScene` overlay/series layers directly; egui primitives and WGPU callback/resource ownership remain in the adapter.
+- Replaced the stale crate README with current ownership/module/API guidance, included it as crate-level rustdoc, and added the compiling `native_model_scene` example for feeding typed series into `ChartModel` and building native scene layers.
 - Added Criterion 0.8.2 and migrated the chart transform benchmark to native viewport APIs; `cargo check --bench chart_transform_benchmark` compiles it. Benchmarks have deliberately not been executed.
